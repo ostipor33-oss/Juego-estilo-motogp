@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace TallerAPista.Kart
 {
     /// <summary>
-    /// Lee teclado, gamepad y controles táctiles y los junta en valores simples.
+    /// Lee teclado y gamepad y los junta en valores simples.
     ///
     /// Teclado:  W/S o flechas = acelerar/frenar · A/D o flechas = doblar · Espacio = derrape · R = reiniciar
     /// Gamepad:  RT/R2 = acelerar · LT/L2 = frenar · stick izquierdo = doblar
@@ -89,16 +89,6 @@ namespace TallerAPista.Kart
             float freno = Mathf.Clamp01(accionFrenar.ReadValue<float>());
             bool derrape = accionDerrape.IsPressed();
             if (accionReiniciar.WasPressedThisFrame()) reinicioPendiente = true;
-
-            var tactil = ControlesTactiles.Instancia;
-            if (tactil != null && tactil.Activo)
-            {
-                if (Mathf.Abs(tactil.Direccion) > Mathf.Abs(dir)) dir = tactil.Direccion;
-                acel = Mathf.Max(acel, tactil.Acelerador);
-                freno = Mathf.Max(freno, tactil.Freno);
-                derrape |= tactil.Derrape;
-                if (tactil.ConsumirReinicio()) reinicioPendiente = true;
-            }
 
             Direccion = dir;
             Acelerador = acel;

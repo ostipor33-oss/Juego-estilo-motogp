@@ -48,7 +48,6 @@ namespace TallerAPista.Herramientas
             sistema.AddComponent<ContadorFPS>();
             var hud = sistema.AddComponent<HudDepuracion>();
             hud.kart = kart.GetComponent<ControladorKart>();
-            sistema.AddComponent<ControlesTactiles>();
 
             EditorSceneManager.SaveScene(escena, RutaEscena);
             AgregarAlBuild(RutaEscena);

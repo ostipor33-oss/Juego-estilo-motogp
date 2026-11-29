@@ -13,18 +13,10 @@ namespace TallerAPista.Nucleo
             // Física a 100 Hz: el kart se siente más preciso que con los 50 Hz por defecto.
             Time.fixedDeltaTime = 1f / 100f;
 
-            if (Application.isMobilePlatform)
-            {
-                // Android arranca en 30 FPS si no se le pide otra cosa.
-                QualitySettings.vSyncCount = 0;
-                Application.targetFrameRate = 60;
-                Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            }
-            else
-            {
-                QualitySettings.vSyncCount = 1;
-                Application.targetFrameRate = -1;
-            }
+            // PC: sincronía vertical (sin tearing). Con un monitor de 60 Hz queda clavado en 60 FPS;
+            // con uno de 144 Hz va a 144 si la placa da. Si hay caídas, el contador de FPS lo muestra.
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = -1;
         }
     }
 }
