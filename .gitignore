@@ -1,0 +1,52 @@
+# ── Unity (el proyecto vive en la subcarpeta TallerAPista/) ──
+/TallerAPista/[Ll]ibrary/
+/TallerAPista/[Tt]emp/
+/TallerAPista/[Oo]bj/
+/TallerAPista/[Bb]uild/
+/TallerAPista/[Bb]uilds/
+/TallerAPista/[Ll]ogs/
+/TallerAPista/[Uu]ser[Ss]ettings/
+/TallerAPista/[Mm]emoryCaptures/
+/TallerAPista/[Rr]ecordings/
+/TallerAPista/Assets/Plugins/Editor/JetBrains*
+/TallerAPista/Assets/[Ss]treamingAssets/aa/*
+
+# Builds generados (APK, EXE) fuera del proyecto
+/Builds/
+*.apk
+*.aab
+*.unitypackage
+
+# ── IDEs ──
+.vs/
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# ── Varios ──
+sysinfo.txt
+mono_crash.*
+crashlytics-build.properties
+.DS_Store
+Thumbs.db
+desktop.ini
