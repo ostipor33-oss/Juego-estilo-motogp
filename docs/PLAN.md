@@ -21,8 +21,8 @@ En PC se usa otro perfil de calidad: render scale 100 %, sombras más largas, SS
 ## Etapas
 | # | Etapa | Estado |
 |---|---|---|
-| 0 | Proyecto base: Unity 6 + URP, Android, Git, build de prueba al celular | en curso |
-| 1 | Física del kart (ruedas por raycast, agarre, transferencia de carga, derrape) + controles táctiles, teclado y gamepad + contador de FPS | — |
+| 0 | Proyecto base: Unity 6 + URP, Android, Git, build de prueba al celular | en curso (lo hace el usuario) |
+| 1 | Física del kart (ruedas por raycast, agarre, transferencia de carga, derrape) + controles táctiles, teclado y gamepad + contador de FPS | código listo, a probar |
 | 2 | Cámara y sensación de velocidad | — |
 | 3 | Pista y contrarreloj (checkpoints, cronómetro, HUD) | — |
 | 4 | Pasada visual (iluminación horneada, PBR, posproceso, humo, chispas, marcas de goma) | — |
@@ -30,3 +30,13 @@ En PC se usa otro perfil de calidad: render scale 100 %, sombras más largas, SS
 | 6 | Taller y economía (plata, desgaste, reparación, 3 mejoras visibles y sentidas) | — |
 | 7 | Guardado (JSON) | — |
 | 8 | Audio, menús, optimización final y builds Android + PC | — |
+
+## Controles (Etapa 1, provisorios)
+| Acción | Teclado | Gamepad (Xbox / PlayStation) | Celular |
+|---|---|---|---|
+| Acelerar | W / ↑ | RT / R2 (o A / Cruz) | botón ACELERAR |
+| Frenar / marcha atrás | S / ↓ | LT / L2 (o X / Cuadrado) | botón FRENO |
+| Doblar | A D / ← → | stick izquierdo | botones < > o inclinación |
+| Derrape | Espacio | RB / R1 (o B / Círculo) | botón DERRAPE |
+| Reiniciar kart | R | Y / Triángulo o Select | botón Reiniciar |
+| Mostrar/ocultar datos | F1 | — | — |
