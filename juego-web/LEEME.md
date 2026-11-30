@@ -1,13 +1,18 @@
 # Taller a Pista — versión jugable (web)
 
-`taller-a-pista.html` es el juego completo de la v1. Se abre con doble clic y funciona sin
+`taller-a-pista.html` es el juego completo. Se abre con doble clic y funciona sin
 internet (three.js r128, licencia MIT, va incluido adentro).
 
-- **Loop:** taller → contrarreloj de 3 vueltas → plata → reparar y mejorar → guardado automático.
-- **Mejoras (4 niveles):** motor, gomas y frenos. Cada una cambia el manejo y se ve en el kart.
-- **Desgaste:** cada carrera gasta las piezas; si no las reparás, el kart rinde menos.
-- **Cámaras:** persecución o primera persona (tecla C, Select del gamepad o botón Cámara).
-- **Controles:** teclado, gamepad y controles táctiles en celular.
-- **Guardado:** en el navegador (localStorage) de cada dispositivo.
+- **Campeonato (modo principal):** Copa Taller a Pista, 5 fechas contra 5 rivales manejados
+  por la compu. Puntos 10-8-6-5-4-3, premio según el puesto y bono al campeón. Grilla
+  invertida (el puntero larga último). Cada temporada los rivales vienen mejores.
+- **Tienda online (El Pistón):** comprás motor, gomas o frenos de cualquier nivel; podés
+  ahorrar y saltearte niveles. La pieza llega en una caja al taller.
+- **Montaje a mano:** cada pieza se instala paso a paso (tuercas, ruedas, cadena, escape,
+  caliper, disco) con minijuegos de habilidad: llave de torque, alinear, tensar la cadena y
+  purgar los frenos. La calidad del trabajo define con qué estado arranca la pieza.
+- **Contrarreloj y práctica libre**, desgaste por carrera y reparación.
+- **Cámaras:** persecución o primera persona (C, Select o botón Cámara).
+- **Controles:** teclado, gamepad y táctil. **Guardado** automático en el navegador.
 
 La física es la misma de `ControladorKart.cs` (Etapa 1 de Unity).
