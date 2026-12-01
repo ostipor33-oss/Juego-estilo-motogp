@@ -4,8 +4,8 @@ Shooter 3D en primera persona con look de VHS y cámara corporal (bodycam).
 Es un solo archivo: abrí `index.html` en Chrome, Edge o Firefox (necesita internet para cargar Three.js y la fuente).
 
 ## Historia
-1. **Cinemática:** la nave de carga *Calisto-9* va a Europa con 5 tripulantes. Suena una alarma, algo cambia el rumbo y la nave cae en Júpiter.
-2. **Juego:** despertás en la bodega con la cámara del pecho. Las llaves negras entran por las grietas del casco.
+1. **Cinemática:** la nave de carga *Calisto-9* va a Europa con 5 tripulantes: Darren Watkins Jr. (vos), Case Oh, Forrest Waldron, Joseph J. Bartolozzi y Mateo O. Algo. Joe, con el cerebro lavado, cambia el rumbo a Júpiter, bloquea los controles y la nave cae.
+2. **Juego:** despertás en la bodega con la cámara del pecho. Joe desapareció. Al rato su voz aparece por la radio y empiezan a entrar las llaves negras por las grietas del casco.
    - **Principal:** prendé los 3 generadores (A, B y C) y encendé los motores desde el puente.
    - **Secundaria (opcional):** salí por la esclusa del este y arreglá la antena. Afuera tenés oxígeno limitado.
 3. **Final:** la nave sale de Júpiter. El final cambia según si arreglaste la antena.
