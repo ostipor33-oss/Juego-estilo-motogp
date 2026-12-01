@@ -1,30 +1,45 @@
 # Las Llaves de Júpiter
 
-Shooter 3D en primera persona con look de VHS y cámara corporal (bodycam).
+Shooter y supervivencia en 3D, en primera persona, con look de VHS y cámara corporal (bodycam).
 Es un solo archivo: abrí `index.html` en Chrome, Edge o Firefox (necesita internet para cargar Three.js y la fuente).
 
 ## Historia
-1. **Cinemática:** la nave de carga *Calisto-9* va a Europa con 5 tripulantes: Darren Watkins Jr. (vos), Case Oh, Forrest Waldron, Joseph J. Bartolozzi y Mateo O. Algo. Joe, con el cerebro lavado, cambia el rumbo a Júpiter, bloquea los controles y la nave cae.
-2. **Juego:** despertás en la bodega con la cámara del pecho. Joe desapareció. Al rato su voz aparece por la radio y empiezan a entrar las llaves negras por las grietas del casco.
-   - **Principal:** prendé los 3 generadores (A, B y C) y encendé los motores desde el puente.
-   - **Secundaria (opcional):** salí por la esclusa del este y arreglá la antena. Afuera tenés oxígeno limitado.
-3. **Final:** la nave sale de Júpiter. El final cambia según si arreglaste la antena.
+1. **Cinemática:** la nave *Calisto-9* va a Europa con 5 tripulantes. Joe, con el cerebro lavado, cambia el rumbo a Júpiter, bloquea los controles y la nave cae.
+2. **Juego:** los cinco sobreviven al choque y siguen juntos. Al rato entran las llaves negras por las grietas del casco.
+3. **Final:** no hay salida. Prenden la baliza en la superficie, Joe se escapa solo en la cápsula de escape a la órbita y las llaves rodean al grupo.
+
+## Personajes y roles (elegís con quién jugar)
+| Personaje | Rol | Qué hace |
+|---|---|---|
+| Darren Watkins Jr. | Mecánico | Arregla un 50% más rápido. |
+| Case Oh | Tirador | El **único con arma**: fusil de asalto de 30 balas. Si no lo manejás vos, dispara solo. |
+| Forrest Waldron | Técnico | En el reactor y la baliza, la zona verde es más ancha. |
+| Joseph J. Bartolozzi | Navegante | Le lavaron el cerebro: cada reparación tiene **15% de chances** de que la desarregle. |
+| Mateo O. Algo | Médico | Cura al grupo de a poco y levanta rápido a los que agarran. |
+
+Los demás te siguen y arreglan con vos. Si sos Case Oh, ellos van solos a la tarea que sigue y vos los cuidás.
+Sin arma, el clic es un **empujón** que aleja y frena a las llaves. Si agarran a alguien, mantené E al lado para levantarlo.
+
+## Objetivos
+1. Arreglar los generadores A y B (mantener E con el grupo).
+2. Arreglar el reactor: minijuego de habilidad, apretá E cuando la aguja pasa por lo verde.
+3. Bajar por la rampa de carga a la **superficie de Júpiter** y prender la baliza (otro minijuego, con oleada de llaves).
+4. Opcional: salir por la esclusa a la pasarela y arreglar la antena (oxígeno limitado).
 
 ## Controles
 | Acción | PC | Celular |
 |---|---|---|
-| Moverse | WASD | joystick izquierdo |
+| Moverse | WASD | joystick (tocá en la mitad izquierda) |
 | Mirar | mouse (o flechas) | arrastrar en la mitad derecha |
-| Disparar | clic | FUEGO |
+| Disparar / empujar | clic (mantener para ráfaga) | FUEGO / EMPUJAR |
 | Recargar | R | R |
-| Usar (mantener) | E | USAR |
+| Arreglar / usar | E (o Espacio) | USAR |
 | Correr | Shift | CORRER |
 | Linterna | F | — |
 | Plano de la nave | Tab o M | MAPA |
 | Pausa | P (o Esc) | — |
 | Saltar cinemática | Enter, Espacio o Esc | SALTAR |
 
-## Cambiar a los tripulantes
-Al principio del `<script>` está la lista `TRIPULACION`. Ahí cambiás cada `nombre` y `color`.
-En `foto` va una imagen incrustada (`data:image/...`) que se pega en el visor del casco. Las URLs externas pueden no cargar por seguridad del navegador.
-`JUGADOR` dice quién lleva la cámara (0 = el primero de la lista).
+## Cambiar cosas
+Al principio del `<script>` está la lista `TRIPULACION` (nombre, rol, color, foto, quién está armado y quién es el traidor)
+y `SABOTAJE` (la chance de que Joe desarregle, 0.15 = 15%).
