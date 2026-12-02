@@ -1335,7 +1335,7 @@ function resetGame(full) {
   for (let k = PICKUPS.length - 1; k >= 0; k--) if (!PICKUPS[k].fixed) { world.remove(PICKUPS[k].mesh); PICKUPS.splice(k, 1); }
   AIRLOCK.open = false; AIRLOCK.t = 0;
   if (task('reactor').done) { RAMP.locked = false; RAMP.open = true; RAMP.t = 1; }
-  sparks.clear(); shards.clear(); holes.forEach(h => h.visible = false);
+  clearProjectiles(); sparks.clear(); shards.clear(); holes.forEach(h => h.visible = false);
   resetPlayer(); setViewModel(); updateWeaponUI();
   placeMates(START.x, START.z);
   updateTaskVisuals();
@@ -1856,6 +1856,7 @@ function startEnding(kind) {
   else startRescue(kind);
 }
 function hideForCine() {
+  clearProjectiles();
   show(ui.hud, false); show(ui.prompt, false); show(ui.touch, false); show(ui.mapwrap, false); show(ui.skill, false); show(ui.dead, false);
   enemies.slice().forEach(removeEnemy); G.skill = null; G.radioQ.length = 0; show(ui.sub, false); subTimer = 0; input.fire = false;
 }
@@ -2060,7 +2061,7 @@ function updateMates(dt) {
     if (m.state === 'down' || m.state === 'dead') {
       inner.rotation.x = lerp(inner.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 8)); inner.position.y = lerp(inner.position.y, 0.25, 1 - Math.exp(-dt * 8));
       m.fig.position.set(m.x, 0, m.z); m.tag.position.set(m.x, 1.0, m.z); m.tag.visible = m.state === 'down';
-      if (m.state === 'down' && (G.finalFight || MODE === 'infinito')) { m.downT += dt; if (m.downT > 15) killMate(m); }
+      if (m.state === 'down' && (G.finalFight || MODE === 'infinito')) { m.downT += dt * (1 + 2 * enemies.filter(o => o.kind !== 'colosal' && Math.hypot(o.x - m.x, o.z - m.z) < 2.5).length); if (m.downT > 15) killMate(m); }
       continue;
     }
     if (m.hostile) {
@@ -2117,7 +2118,7 @@ function updateMates(dt) {
     }
     m.working = mode === 'work' && d <= stopR + 0.5 ? curTask : null;
     if (m.working) m.yaw = lerpAngle(m.yaw, Math.atan2(curTask.x - m.x, curTask.z - m.z), 1 - Math.exp(-dt * 8));
-    if (mode === 'revive' && Math.hypot(downed.x - m.x, downed.z - m.z) < 1.7) { downed.reviveT += dt / 1.8; if (downed.reviveT >= 1) reviveMate(downed); }
+    if (mode === 'revive' && Math.hypot(downed.x - m.x, downed.z - m.z) < 1.7) { downed.reviveT += dt / (fightish() ? 4 : 1.8); if (downed.reviveT >= 1) reviveMate(downed); }
     if (m.weapon) { const shooting = updateGunner(m, dt); if (shooting && m.k !== ARMADO) m.working = null; }
     // animación
     const spd = moved / Math.max(dt, 1e-4);
@@ -2278,10 +2279,10 @@ function pickSpawn(list) {
 }
 // ---------- tipos de llave: cuanto más rápida, menos vida ----------
 const KEY_TYPES = {
-  normal:  { name: 'LLAVE',        hp: 4,   speed: [2.6, 3.5], sc: [1.0, 1.15], dmg: 13, y: 1.45, rim: [0.86, 0.84, 0.78], atk: 1.0 },
+  normal:  { name: 'LLAVE',        hp: 4,   speed: [2.6, 3.5], sc: [1.0, 1.15], dmg: 13, y: 1.45, rim: [0.86, 0.84, 0.78], atk: 1.0, throwDmg: 6 },
   rapida:  { name: 'LLAVE RÁPIDA', hp: 2,   speed: [5.2, 6.2], sc: [0.65, 0.75], dmg: 8, y: 1.05, rim: [1.0, 0.35, 0.25], atk: 0.7 },
-  grande:  { name: 'LLAVE GRANDE', hp: 12,  speed: [2.0, 2.2], sc: [1.4, 1.4], dmg: 24, y: 1.75, rim: [0.75, 0.7, 1.0], atk: 1.3 },
-  gigante: { name: 'LLAVE GIGANTE', hp: 30, speed: [1.3, 1.5], sc: [2.1, 2.1], dmg: 35, y: 2.6, rim: [1.0, 0.8, 0.3], atk: 1.6 },
+  grande:  { name: 'LLAVE GRANDE', hp: 12,  speed: [2.0, 2.2], sc: [1.4, 1.4], dmg: 24, y: 1.75, rim: [0.75, 0.7, 1.0], atk: 1.3, throwDmg: 12 },
+  gigante: { name: 'LLAVE GIGANTE', hp: 30, speed: [1.3, 1.5], sc: [2.1, 2.1], dmg: 35, y: 2.6, rim: [1.0, 0.8, 0.3], atk: 1.6, throwDmg: 20 },
   mini:    { name: 'MINI LLAVE',   hp: 1,   speed: [4.5, 5.5], sc: [0.42, 0.48], dmg: 5, y: 0.8, rim: [0.6, 1.0, 0.85], atk: 0.6 },
   colosal: { name: 'LLAVE MADRE',  hp: 220, speed: [0, 0], sc: [5.5, 5.5], dmg: 0, y: 6.4, rim: [1.0, 0.15, 0.15], atk: 99 },
 };
@@ -2328,12 +2329,95 @@ function updateBar(e) {
   e.bar.quaternion.copy(camera.quaternion); e.bar.scale.set(w, 1, 1);
   e.bar.userData.fg.scale.x = f; e.bar.userData.fg.position.x = -(1 - f) / 2;
 }
+// ---------- cosas que tiran las llaves ----------
+// dientes: proyectiles rectos que tiran las llaves normales, grandes y gigantes
+// llaves bomba: la llave madre las lanza en arco; marcan en el piso dónde van a caer
+const projectiles = [];
+const fightish = () => G.finalFight || MODE === 'infinito';
+const toothGeo = new THREE.BoxGeometry(0.1, 0.32, 0.05), toothRimGeo = new THREE.BoxGeometry(0.16, 0.4, 0.04);
+const toothMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }), toothRimMat = new THREE.MeshBasicMaterial({ color: 0xffd0c0, fog: false });
+const markGeo = new THREE.RingGeometry(3.6, 4.6, 36).rotateX(-Math.PI / 2);
+function throwTooth(e, tx, ty, tz, dmg) {
+  const g = new THREE.Group(); g.add(new THREE.Mesh(toothRimGeo, toothRimMat)); g.add(new THREE.Mesh(toothGeo, toothMat)); g.scale.setScalar(Math.max(1, e.sc));
+  const x = e.grp.position.x, y = e.grp.position.y + 0.4 * e.sc, z = e.grp.position.z;
+  const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.hypot(dx, dy, dz) || 1, sp = 15;
+  g.position.set(x, y, z); world.add(g);
+  projectiles.push({ kind: 'tooth', g, x, y, z, vx: dx / l * sp, vy: dy / l * sp, vz: dz / l * sp, dmg, life: 3 });
+  const pf = panFor(x, z); SFX.jingle(pf.pan, 0.2 + pf.vol * 0.5);
+}
+function throwBomb(e, tx, tz) {
+  const km = keyMaterials(); km.uni.rimCol.value.setRGB(1, 0.2, 0.15); km.uni.jit.value = 0.1;
+  const g = new THREE.Group(); g.add(new THREE.Mesh(KEY_GEOS[1].rim, km.rim)); g.add(new THREE.Mesh(KEY_GEOS[1].body, km.body)); g.scale.setScalar(1.1); g.userData.uni = km.uni;
+  const x = e.x, y = e.y + 3.5 * 1.1, z = e.z, T0 = 1.8, GR = 14, ty = terrainH(tx, tz);
+  g.position.set(x, y, z); world.add(g);
+  const mark = new THREE.Mesh(markGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.7, depthWrite: false, fog: false }));
+  mark.position.set(tx, ty + 0.08, tz); world.add(mark);
+  projectiles.push({ kind: 'bomb', g, mark, km, x, y, z, vx: (tx - x) / T0, vy: (ty - y + 0.5 * GR * T0 * T0) / T0, vz: (tz - z) / T0, life: 4, owner: e });
+  const pf = panFor(x, z); SFX.glitch(pf.pan, 0.3 + pf.vol * 0.5);
+}
+function removeProjectile(p) {
+  world.remove(p.g); if (p.mark) { world.remove(p.mark); p.mark.material.dispose(); } if (p.km) { p.km.body.dispose(); p.km.rim.dispose(); }
+  const k = projectiles.indexOf(p); if (k >= 0) projectiles.splice(k, 1);
+}
+function clearProjectiles() { projectiles.slice().forEach(removeProjectile); }
+function hurtCrewAt(m, dmg) { if (m.state === 'down' || m.state === 'dead' || m.hostile) return; m.hp -= dmg; m.hurtT = 0.4; if (m.hp <= 0) downMate(m); }
+function explodeBomb(p) {
+  const R = 4.6;
+  for (let k = 0; k < 60; k++) shards.spawn(p.x + rand(-1, 1), p.y + 0.3, p.z + rand(-1, 1), rand(-7, 7), rand(2, 9), rand(-7, 7), rand(0.6, 1.4));
+  for (let k = 0; k < 20; k++) sparks.spawn(p.x, p.y + 0.5, p.z, rand(-6, 6), rand(1, 7), rand(-6, 6), rand(0.2, 0.6));
+  const pf = panFor(p.x, p.z); SFX.keyDie(pf.pan, 0.5 + pf.vol * 0.5); G.shake = Math.max(G.shake, 0.25 * pf.vol + 0.05);
+  const dP = Math.hypot(P.x - p.x, P.z - p.z); if (dP < R && !P.dead) hurtPlayer(10 + 22 * (1 - dP / R), { x: p.x, z: p.z });
+  mates.forEach(m => { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < R) hurtCrewAt(m, 14 + 26 * (1 - d / R)); });
+  if (p.owner && enemies.includes(p.owner) && Math.random() < 0.6) { const mi = spawnEnemy({ x: p.x, z: p.z }, 'mini'); if (mi) mi.owner = p.owner; }
+}
+function updateProjectiles(dt) {
+  for (const p of projectiles.slice()) {
+    p.life -= dt;
+    if (p.kind === 'bomb') p.vy -= 14 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.g.position.set(p.x, p.y, p.z); p.g.rotation.x += dt * 9; p.g.rotation.y += dt * 5;
+    if (p.km) p.km.uni.time.value = T;
+    if (p.mark) p.mark.material.opacity = 0.35 + 0.35 * Math.abs(Math.sin(T * 10));
+    if (p.kind === 'tooth') {
+      sparks.spawn(p.x, p.y, p.z, 0, 0, 0, 0.08);
+      let hit = false;
+      if (!P.dead && Math.hypot(P.x - p.x, P.z - p.z) < 0.7 && Math.abs(p.y - 1.2) < 0.9) { hurtPlayer(p.dmg, { x: p.x - p.vx, z: p.z - p.vz }); hit = true; }
+      if (!hit) for (const m of mates) { if (m.state === 'down' || m.state === 'dead' || m.hostile) continue; if (Math.hypot(m.x - p.x, m.z - p.z) < 0.65 && Math.abs(p.y - 1.2) < 0.9) { hurtCrewAt(m, p.dmg); hit = true; break; } }
+      const wall = blockedShot(Math.floor(p.x / C), Math.floor(p.z / C)) || p.y < 0.05 || (p.y > WH && !isOutsideCell(Math.floor(p.x / C), Math.floor(p.z / C)));
+      if (hit || wall || p.life <= 0) { for (let k = 0; k < 8; k++) shards.spawn(p.x, p.y, p.z, rand(-2, 2), rand(0, 3), rand(-2, 2), 0.5); removeProjectile(p); }
+    } else {
+      const ground = terrainH(p.x, p.z);
+      if (p.y <= Math.max(ground, 0) + 0.2 || p.life <= 0) { explodeBomb(p); removeProjectile(p); }
+    }
+  }
+}
+// cada llave que tira cosas decide cuándo hacerlo (avisa titilando antes)
+function enemyThrow(e, dt, tg, dist) {
+  const K = KEY_TYPES[e.kind]; if (!K.throwDmg) return;
+  if (e.throwT === undefined) e.throwT = rand(2, 6);
+  e.throwT -= dt;
+  if (e.throwT < 0.4 && e.throwT > 0) e.stat = Math.max(e.stat, 0.7);
+  if (e.throwT > 0) return;
+  e.throwT = fightish() ? rand(2.5, 5) : rand(6, 11);
+  if (dist < 5 || dist > 24) return;
+  const tx = tg ? tg.x : P.x, tz = tg ? tg.z : P.z;
+  if (!hasLOS(e.x, e.z, tx, tz)) return;
+  const lead = tg ? 0 : 0.25;
+  throwTooth(e, tx + P.vx * lead * (tg ? 0 : 1), 1.25, tz + P.vz * lead * (tg ? 0 : 1), K.throwDmg * (fightish() ? 1.3 : 1));
+}
 // la llave madre: no se mueve, fabrica mini llaves cuando hay alguien cerca
 function updateColossus(e, dt) {
   if (e.state === 'emerge') { e.grow = Math.min(1, e.grow + dt / 3); e.stat = 1 - e.grow; e.y = lerp(0.2, e.ty, e.grow); if (e.grow >= 1) e.state = 'chase'; }
   else {
     const near = Math.hypot(P.x - e.x, P.z - e.z) < 70 || mates.some(m => m.state !== 'dead' && Math.hypot(m.x - e.x, m.z - e.z) < 50);
     e.spawnT -= dt;
+    e.bombT = (e.bombT === undefined ? 3 : e.bombT) - dt;
+    if (near && e.bombT <= 0) {
+      e.bombT = fightish() ? rand(2.2, 3.5) : rand(3.5, 5);
+      let tx = P.x + P.vx * 0.8, tz = P.z + P.vz * 0.8;
+      if (P.dead || Math.hypot(P.x - e.x, P.z - e.z) > 60 || Math.random() < 0.35) { const ms = mates.filter(o => o.state !== 'dead' && !o.hostile && Math.hypot(o.x - e.x, o.z - e.z) < 55); if (ms.length) { const m = ms[Math.floor(Math.random() * ms.length)]; tx = m.x; tz = m.z; } }
+      throwBomb(e, tx + rand(-1.5, 1.5), tz + rand(-1.5, 1.5));
+    }
     if (near && e.spawnT <= 0) {
       e.spawnT = 2.4;
       if (enemies.filter(o => o.owner === e).length < 10) {
@@ -2404,6 +2488,7 @@ function endlessObjective() {
     `<div class="side">PUNTOS: ${G.score} · RÉCORD: ${Math.max(G.best, G.score)}</div><div class="lab small">+5 por llave · +100 por ronda · si agarran a alguien, tienen 15 s para levantarlo</div>`;
 }
 function endlessOver() {
+  clearProjectiles();
   state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
   show(ui.hud, false); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false);
   const best = readRecord(), nuevo = G.score > best;
@@ -2441,7 +2526,7 @@ function updateEnemy(e, dt) {
   e.tgtT -= dt;
   if (e.tgtT <= 0) {
     e.tgtT = 0.5; e.tgt = null; let bd = Math.hypot(P.x - e.x, P.z - e.z);
-    for (const m of mates) { if (m.state === 'down' || m.state === 'dead' || m.hostile) continue; const d = Math.hypot(m.x - e.x, m.z - e.z); if (d < bd - 1 && d < 14 && hasLOS(e.x, e.z, m.x, m.z)) { bd = d; e.tgt = m; } }
+    for (const m of mates) { if (m.state === 'down' || m.state === 'dead' || m.hostile) continue; const d = Math.hypot(m.x - e.x, m.z - e.z); if (d < bd - 1 && d < (fightish() ? 22 : 14) && hasLOS(e.x, e.z, m.x, m.z)) { bd = d; e.tgt = m; } }
   }
   const tg = e.tgt && e.tgt.state !== 'down' && e.tgt.state !== 'dead' && !e.tgt.hostile ? e.tgt : null;
   const gx0 = tg ? tg.x : P.x, gz0 = tg ? tg.z : P.z;
@@ -2456,6 +2541,7 @@ function updateEnemy(e, dt) {
     const sp = e.speed * burst * (G.final ? 1.15 : 1);
     for (const o of enemies) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz); if (od < 1.4 && od > 0.001) { mx += ox / od * 0.8; mz += oz / od * 0.8; } }
     if (dist > 1.2 * e.sc) moveEnt(e, mx * sp * dt, mz * sp * dt, e.rad);
+    enemyThrow(e, dt, tg, dist);
     e.blink -= dt;
     if (e.blink <= 0 && dist > 7 && !playerLooksAt(e.x, e.z)) {
       const bx = e.x + mx * 3.2, bz = e.z + mz * 3.2;
@@ -2465,8 +2551,8 @@ function updateEnemy(e, dt) {
     e.atk -= dt;
     if (dist < 1.75 * e.sc && e.atk <= 0) {
       e.atk = e.atkCd; e.lunge = 1;
-      if (tg) { tg.hp -= e.dmg * 0.75; tg.hurtT = 0.4; const pf = panFor(tg.x, tg.z); SFX.glitch(pf.pan, 0.3 + pf.vol * 0.3); if (tg.hp <= 0) downMate(tg); }
-      else hurtPlayer(e.dmg, e);
+      if (tg) { tg.hp -= e.dmg * (fightish() ? 1.35 : 0.75); tg.hurtT = 0.4; const pf = panFor(tg.x, tg.z); SFX.glitch(pf.pan, 0.3 + pf.vol * 0.3); if (tg.hp <= 0) downMate(tg); }
+      else hurtPlayer(e.dmg * (fightish() ? 1.25 : 1), e);
     }
     e.jingleT -= dt;
     if (e.jingleT <= 0) { e.jingleT = rand(2, 5); const pf = panFor(e.x, e.z); if (pf.vol > 0.05) SFX.jingle(pf.pan, pf.vol * 0.35); }
@@ -2765,9 +2851,9 @@ function updatePlay(dt) {
   // médico: cura al grupo de a poco
   const med = JUGADOR === MEDICO ? P : mateOf(MEDICO);
   if (med && (med === P ? !P.dead : (med.state !== 'down' && med.state !== 'dead' && !med.hostile))) {
-    if (med !== P && Math.hypot(P.x - med.x, P.z - med.z) < 7 && !P.dead) P.hp = Math.min(100, P.hp + dt * 1.5);
+    if (med !== P && Math.hypot(P.x - med.x, P.z - med.z) < 7 && !P.dead) P.hp = Math.min(100, P.hp + dt * (fightish() ? 0.5 : 1.5));
     if (med === P) P.hp = Math.min(100, P.hp + dt * 0.8);
-    mates.forEach(m => { if (m.state !== 'down' && m.state !== 'dead' && !m.hostile && m !== med && Math.hypot(m.x - med.x, m.z - med.z) < 7) m.hp = Math.min(100, m.hp + dt * 1.5); });
+    mates.forEach(m => { if (m.state !== 'down' && m.state !== 'dead' && !m.hostile && m !== med && Math.hypot(m.x - med.x, m.z - med.z) < 7) m.hp = Math.min(100, m.hp + dt * (fightish() ? 0.5 : 1.5)); });
   }
   // interacción
   currentInteract = null;
@@ -2828,6 +2914,7 @@ function updatePlay(dt) {
   updateMates(dt);
   updateTasks(dt);
   enemies.slice().forEach(e => updateEnemy(e, dt));
+  updateProjectiles(dt);
   // director de llaves
   const n = ['genA', 'genB', 'reactor'].filter(id => task(id).done).length;
   const surf = isSurfaceCell(pi, pj) || P.z > SHIP_D;
@@ -2915,7 +3002,7 @@ function updateHUD(dt) {
   // objetivos
   const gA = task('genA').done, gB = task('genB').done, n = (gA ? 1 : 0) + (gB ? 1 : 0);
   let o = '<div class="lab">OBJETIVO</div>';
-  if (G.finalFight) { const sl = Math.max(0, Math.ceil(G.fightT)); o += `<div>PELEA FINAL · El rescate llega en ${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')}</div><div class="lab small">Si agarran a alguien y nadie lo levanta en 15 s, muere.</div>`; }
+  if (G.finalFight) { const sl = Math.max(0, Math.ceil(G.fightT)); o += `<div>PELEA FINAL · El rescate llega en ${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')}</div><div class="lab small">Si agarran a alguien y nadie lo levanta en 15 s, muere (más rápido si tiene una llave encima). Esquivá lo que tiran: el círculo rojo marca dónde cae.</div>`; }
   else if (n < 2) o += `<div>Arreglen los generadores (${n}/2)</div>`;
   else if (!task('reactor').done) o += '<div>Arreglen el reactor (ingeniería)</div>';
   else o += '<div>Bajen por la rampa y prendan la baliza en la superficie</div>';

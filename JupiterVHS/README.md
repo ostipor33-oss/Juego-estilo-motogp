@@ -47,6 +47,9 @@ Cuanto más rápida, menos vida. Cada una tiene su color de contorno y una barra
 | Mini | 1 | rápida | verde, las fabrica la llave madre |
 | **Llave madre** | 220 | no se mueve | roja enorme: fabrica mini llaves cuando hay alguien cerca. Barra de vida arriba de la pantalla. Hay una en la superficie y al romperla tira botiquines y balas. |
 
+**Cosas que tiran:** las llaves normales, grandes y gigantes a veces tiran dientes desde lejos (antes titilan para avisar). La llave madre lanza llaves bomba en arco: un círculo rojo en el piso marca dónde van a caer, explotan y a veces largan una mini llave.
+En la pelea final y en el modo infinito las llaves pegan más fuerte, Mateo cura y levanta más lento, y si una llave está encima de alguien caído lo remata más rápido.
+
 ## Modo infinito
 En el menú, **∞ MODO INFINITO**: elegís personaje y arrancás en la superficie con el grupo (si no sos Case Oh, con una pistola).
 Las llaves vienen por rondas y cada ronda trae más y más difíciles (rápidas desde la ronda 2, grandes desde la 3, gigantes desde la 5, y una llave madre cada 5 rondas).
