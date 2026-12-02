@@ -84,7 +84,9 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
 #breload{right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:62px;height:62px}
 #buse{right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));width:62px;height:62px}
 #brun{right:calc(40px + env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:62px;height:62px}
-#bmap{right:calc(18px + env(safe-area-inset-right,0px));top:calc(128px + env(safe-area-inset-top,0px));width:54px;height:54px;border-radius:6px!important}
+#bmap{display:none!important}
+#mini{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));top:calc(188px + env(safe-area-inset-top,0px));width:150px;height:150px;border-radius:50%;border:2px solid rgba(125,255,154,.55);background:rgba(2,10,4,.55);pointer-events:auto;cursor:pointer}
+@media (max-width:700px),(max-height:500px){#mini{width:78px;height:78px;top:calc(120px + env(safe-area-inset-top,0px))}}
 #touch .tb.on{background:rgba(236,230,214,.5);color:#000}
 #boss{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(420px,60vw);text-align:center;font-size:20px;color:var(--red)}
 #boss .bb{height:10px;border:1px solid var(--red);margin-top:3px}#boss .bb i{display:block;height:100%;width:100%;background:var(--red)}
@@ -129,6 +131,7 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
     <div id="skill" hidden><div class="sk-t">REACTOR</div><div class="sk-bar"><div class="sk-zone"></div><div class="sk-needle"></div></div><div class="sk-h">Apretá E / USAR cuando la aguja pase por lo verde</div></div>
     <div id="obj"></div>
     <div id="marker"></div>
+    <canvas id="mini" width="300" height="300"></canvas>
     <div id="cross"></div>
     <div id="hitm"></div>
     <div id="prompt" hidden><span id="ptxt"></span><div class="bar" id="pbar"><i></i></div></div>
@@ -535,7 +538,7 @@ function buildMap() {
   // muchos lugares por donde salen llaves afuera
   for (let k = 0; k < 40 ; k++) { const x = 2 + Math.floor(RR() * 66), y = 28 + Math.floor(RR() * 48); if (m[y][x] !== 'u' || (Math.abs(x - 16) < 6 && y < 33) || (Math.abs(x - BX) < 7 && Math.abs(y - BY) < 7)) continue; put(x, y, 'q'); }
   // cajas de balas y botiquines por la superficie
-  for (let k = 0; k < 16; k++) { const x = 2 + Math.floor(RR() * 66), y = 27 + Math.floor(RR() * 49); if (m[y][x] !== 'u') continue; put(x, y, k % 2 ? 'h' : 'a'); }
+  for (let k = 0; k < 16; k++) { const x = 2 + Math.floor(RR() * 66), y = 27 + Math.floor(RR() * 49); if (m[y][x] !== 'u') continue; put(x, y, k % 4 === 0 ? 'h' : 'a'); }
   // lugares de armas: siempre libres
   many(['14,33', '24,39', '30,40', '52,35', '60,55', '25,62', '48,70', '8,50', '44,47'], 'u');
   [[58, 40], [10, 66], [60, 70], [22, 46]].forEach(([x, y]) => carve(x - 1, y - 1, x + 1, y + 1, 'u'));
@@ -546,7 +549,7 @@ function buildMap() {
   put(31, 3, 'k'); put(31, 19, 'k'); put(30, 13, 'k');
   many(['6,13', '2,10', '10,19', '23,18', '21,23', '28,21', '3,22', '12,13', '21,10'], 'S');
   many(['12,18', '13,18', '19,22', '20,22', '22,20', '11,23', '7,17'], 'c');
-  [['14,22', 'a'], ['5,9', 'a'], ['26,23', 'a'], ['20,10', 'a'], ['14,3', 'a'], ['28,10', 'h'], ['22,21', 'h'], ['6,21', 'h'], ['31,16', 'a'], ['20,32', 'a'], ['11,37', 'h'], ['25,41', 'a'], ['14,27', 'h']].forEach(([s, ch]) => { const [x, y] = s.split(',').map(Number); put(x, y, ch); });
+  [['14,22', 'a'], ['5,9', 'a'], ['26,23', 'a'], ['20,10', 'a'], ['14,3', 'a'], ['28,10', 'h'], ['31,16', 'a'], ['20,32', 'a'], ['11,37', 'h'], ['25,41', 'a'], ['14,27', 'a']].forEach(([s, ch]) => { const [x, y] = s.split(',').map(Number); put(x, y, ch); });
   put(16, 21, 'P');
   return m;
 }
@@ -1323,7 +1326,7 @@ function resetPlayer() {
 }
 function resetGame(full) {
   if (full) {
-    Object.assign(G, { colosoMuerto: false, finalFight: false, endKind: null, fightSnap: null, myKills: 0, cineKind: null, keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
+    Object.assign(G, { sideChosen: false, colosoMuerto: false, finalFight: false, endKind: null, fightSnap: null, myKills: 0, cineKind: null, keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
     resetWeaponPickups(); mates.forEach(m => { if (m.k !== ARMADO) removeMateWeapon(m); });
     TASKS.forEach(t => Object.assign(t, { prog: 0, done: false, sab: null, rolled: false }));
     RAMP.locked = true; RAMP.open = false; RAMP.t = 0;
@@ -1351,7 +1354,7 @@ PICKUPS.forEach(pickupMesh);
 const ui = {
   hud: $('#hud'), sub: $('#sub'), cine: $('#cine'), cap: $('#cap'), alert: $('#alert'), bigtxt: $('#bigtxt'), labels: $('#labels'), osd: $('#osd'), counter: $('#counter'),
   obj: $('#obj'), marker: $('#marker'), prompt: $('#prompt'), ptxt: $('#ptxt'), pbar: $('#pbar i'), pbarWrap: $('#pbar'), hpbar: $('#hpbar'), o2bar: $('#o2bar'), o2row: $('#o2row'), hprow: $('#hprow'),
-  ammo: $('#ammo'), reloading: $('#reloading'), ts: $('#ts'), warn: $('#warn'), hitm: $('#hitm'), camid: $('#camid'), mapwrap: $('#mapwrap'), mapcv: $('#mapcv'), touch: $('#touch'),
+  ammo: $('#ammo'), reloading: $('#reloading'), ts: $('#ts'), warn: $('#warn'), hitm: $('#hitm'), camid: $('#camid'), mapwrap: $('#mapwrap'), mapcv: $('#mapcv'), mini: $('#mini'), touch: $('#touch'),
   title: $('#title'), pause: $('#pause'), dead: $('#dead'), end: $('#end'), select: $('#select'), crew: $('#crew'),
   boss: $('#boss'), bossFill: $('#boss .bb i'), wname: $('#wname'), skill: $('#skill'), skZone: $('#skill .sk-zone'), skNeedle: $('#skill .sk-needle'), skTitle: $('#skill .sk-t'),
 };
@@ -2028,6 +2031,7 @@ function aiTask() {
   let near = null, nd = 1e9;
   TASKS.forEach(t => { if (!taskReady(t)) return; const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < nd) { nd = d; near = t; } });
   if (near && nd < 13) return near;
+  if (G.sideChosen && taskReady(task('antena'))) return task('antena');
   for (const id of MAIN_ORDER) { const t = task(id); if (taskReady(t)) return t; }
   return null;
 }
@@ -2179,7 +2183,7 @@ function progressTask(t, amount) {
 function onTaskStart(t) {
   if (!G.keysIn) keysArrive();
   if (G.spawned[t.id]) return; G.spawned[t.id] = true;
-  if (t.id === 'antena') { for (let i = 0; i < 3; i++) spawnEnemy(pickSpawn(SPAWNS_OUT), i === 0); }
+  if (t.id === 'antena') { chooseSide(); for (let i = 0; i < 3; i++) spawnEnemy(pickSpawn(SPAWNS_OUT), i === 0); }
   else if (t.id === 'beacon') { G.final = true; for (let i = 0; i < 4; i++) spawnEnemy(pickSpawn(SPAWNS_SURF), i < 2); radio(voz('case', 'darren'), '¡Vienen de todos lados! ¡Rápido con esa baliza!'); }
   else { spawnEnemy(pickSpawn(SPAWNS_IN), false); spawnEnemy(pickSpawn(SPAWNS_IN), t.id === 'reactor'); }
 }
@@ -2213,7 +2217,7 @@ function completeTask(t) {
     radio(voz('case', 'mateo'), 'Entonces bajemos. Se abrió la rampa de carga. Hay que prender la baliza de emergencia afuera, en la superficie.');
   }
   if (t.id === 'antena') {
-    G.side = 'done'; P.hp = 100; P.reserve += 60; P.o2 = 1; antenna.led.material.color.setHex(0x40ff80);
+    G.side = 'done'; G.sideChosen = false; P.hp = 100; P.reserve += 60; P.o2 = 1; antenna.led.material.color.setHex(0x40ff80);
     mates.forEach(m => { if (m.state !== 'down') m.hp = 100; });
     radio(voz('forrest', 'mateo'), '¡La antena anda! Mandamos un pedido de auxilio. Y nos curamos un poco con el botiquín de afuera.');
   }
@@ -2510,12 +2514,13 @@ function damageEnemy(e, dmg, at, dir, byPlayer) {
 function killEnemy(e, byPlayer) {
   if (!enemies.includes(e)) return;
   G.kills++; if (MODE === 'infinito') G.score += 5;
-  if (e.kind === 'colosal') { for (let k = 0; k < 5; k++) { const p = { type: k % 2 ? 'med' : (soyArmado() ? 'ammo' : 'med'), x: e.x + rand(-4, 4), z: e.z + rand(-4, 4), active: true, t: 0, fixed: false }; if (!collides(p.x, p.z, 0.3)) { pickupMesh(p); PICKUPS.push(p); } } for (let k = 0; k < 120; k++) shards.spawn(e.x + rand(-2, 2), e.y + rand(-5, 5), e.z + rand(-2, 2), rand(-6, 6), rand(0, 8), rand(-6, 6), rand(1, 2.5)); G.shake = 0.4; SFX.crash(); if (MODE !== 'infinito') { G.colosoMuerto = true; radio(aliveVoz('mateo', 'forrest', 'darren', 'case', 'joe'), '¡Rompimos a la LLAVE MADRE!', 2.2); } warn('¡LLAVE MADRE DESTRUIDA!', 2.5); }
+  if (e.kind === 'colosal') { for (let k = 0; k < 5; k++) { const p = { type: k === 0 ? 'med' : 'ammo', x: e.x + rand(-4, 4), z: e.z + rand(-4, 4), active: true, t: 0, fixed: false }; if (!collides(p.x, p.z, 0.3)) { pickupMesh(p); PICKUPS.push(p); } } for (let k = 0; k < 120; k++) shards.spawn(e.x + rand(-2, 2), e.y + rand(-5, 5), e.z + rand(-2, 2), rand(-6, 6), rand(0, 8), rand(-6, 6), rand(1, 2.5)); G.shake = 0.4; SFX.crash(); if (MODE !== 'infinito') { G.colosoMuerto = true; radio(aliveVoz('mateo', 'forrest', 'darren', 'case', 'joe'), '¡Rompimos a la LLAVE MADRE!', 2.2); } warn('¡LLAVE MADRE DESTRUIDA!', 2.5); }
   if (byPlayer) { G.myKills++; if (JUGADOR === ARMADO && G.myKills === 10) warn('¡10 LLAVES! EN LA PELEA FINAL VAS A TENER LA MINIGUN', 3); }
   for (let k = 0; k < (e.kind === 'mini' ? 12 : 40); k++) shards.spawn(e.x + rand(-0.3, 0.3), e.y + rand(-0.8, 0.8) * e.sc, e.z + rand(-0.3, 0.3), rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.6, 1.6));
   for (let k = 0; k < 12; k++) sparks.spawn(e.x, e.y, e.z, rand(-4, 4), rand(-1, 4), rand(-4, 4), rand(0.2, 0.5));
   const pf = panFor(e.x, e.z); SFX.keyDie(pf.pan, 0.4 + pf.vol * 0.5);
-  if (e.kind !== 'mini' && e.kind !== 'colosal' && Math.random() < (e.big ? 1 : 0.25)) { const p = { type: soyArmado() && Math.random() < 0.7 ? 'ammo' : 'med', x: e.x, z: e.z, active: true, t: 0, fixed: false }; pickupMesh(p); PICKUPS.push(p); }
+  const dropMed = Math.random() < (e.big ? 0.15 : 0.04);
+  if (e.kind !== 'mini' && e.kind !== 'colosal' && (dropMed || (soyArmado() && Math.random() < (e.big ? 1 : 0.25)))) { const p = { type: dropMed ? 'med' : 'ammo', x: e.x, z: e.z, active: true, t: 0, fixed: false }; pickupMesh(p); PICKUPS.push(p); }
   removeEnemy(e);
   if (!G.firstKill) { G.firstKill = true; radio(voz('darren', 'mateo'), '¿Qué SON esas cosas? ¡Se rompen como vidrio!', 2.6); }
 }
@@ -2662,8 +2667,14 @@ function interactables() {
   for (const m of mates) if (m.state === 'down') L.push({ key: 'rev' + m.k, x: m.x, z: m.z, r: 2.8, hold: 1, mate: m, text: `[E] MANTENÉ PARA LEVANTAR A ${m.c.nombre}` });
   return L;
 }
-function toggleDoor() { if (AIRLOCK.open && Math.floor(P.x / C) === AIRLOCK.i && Math.floor(P.z / C) === AIRLOCK.j) return; AIRLOCK.open = !AIRLOCK.open; SFX.door(); if (AIRLOCK.open && G.side === 'hidden') activateSide(); }
-function activateSide() { G.side = 'active'; radio(voz('forrest', 'darren'), 'La antena de afuera está rota. Si la arreglamos, mandamos un pedido de auxilio. Se sale por la esclusa del este. Ojo con el oxígeno.'); }
+function toggleDoor() { if (AIRLOCK.open && Math.floor(P.x / C) === AIRLOCK.i && Math.floor(P.z / C) === AIRLOCK.j) return; AIRLOCK.open = !AIRLOCK.open; SFX.door(); if (AIRLOCK.open && G.side === 'hidden') activateSide(); if (AIRLOCK.open && G.side === 'active') chooseSide(); }
+function chooseSide() {
+  if (G.sideChosen || G.side !== 'active' || MODE === 'infinito') return;
+  G.sideChosen = true; AIRLOCK.open = true;
+  radio(voz('forrest', 'mateo', 'darren'), '¡Vamos todos a la antena! Después seguimos con lo otro.', 2.4);
+  warn('MISIÓN OPCIONAL · VAN TODOS A LA ANTENA', 2.5);
+}
+function activateSide() { G.side = 'active'; radio(voz('forrest', 'darren'), 'La antena de afuera está rota. Si la arreglamos, mandamos un pedido de auxilio. Se sale por la esclusa del este: si la abrís, vamos todos. Ojo con el oxígeno.'); }
 let currentInteract = null;
 function pressUse() {
   const it = currentInteract; if (!it) return;
@@ -2753,6 +2764,9 @@ tbtn('#breload', () => startReload());
 tbtn('#buse', () => { touchUse = true; pressUse(); }, () => { touchUse = false; });
 tbtn('#brun', () => { touchRun = !touchRun; $('#brun').classList.toggle('on', touchRun); }, () => $('#brun').classList.toggle('on', touchRun));
 tbtn('#bmap', () => { G.mapOpen = !G.mapOpen; show(ui.mapwrap, G.mapOpen); });
+const toggleMap = e => { e.preventDefault(); e.stopPropagation(); if (state !== 'play') return; G.mapOpen = !G.mapOpen; show(ui.mapwrap, G.mapOpen); };
+$('#mini').addEventListener('touchstart', toggleMap, { passive: false });
+$('#mini').addEventListener('mousedown', e => { if (!locked) toggleMap(e); });
 
 // ============================ elegir personaje ============================
 let pick = 0;
@@ -2846,6 +2860,7 @@ function updatePlay(dt) {
   else P.o2 = Math.min(1, P.o2 + dt / 4);
   G.lightT -= dt; if (G.lightT <= 0) { G.lightT = rand(5, 13); G.flash = 1; if (P.outside > 0.3) SFX.thunder(); }
   G.flash = Math.max(0, G.flash - dt * 3.5);
+  if (G.sideChosen && G.side === 'active') AIRLOCK.open = true;
   // puertas
   DOORS.forEach(d => { d.t = clamp(d.t + (d.open ? dt : -dt) * (d === RAMP ? 0.6 : 1.2), 0, 1); d.mesh.position.y = WH / 2 + d.t * (WH - 0.3); });
   // médico: cura al grupo de a poco
@@ -2905,7 +2920,7 @@ function updatePlay(dt) {
     p.mesh.rotation.y += dt; p.mesh.position.y = 0.45 + Math.sin(T * 2 + p.x) * 0.05;
     if (Math.hypot(p.x - P.x, p.z - P.z) < 1.3 && !P.dead) {
       if (p.type === 'ammo' && P.reserve < WEAPONS[P.weapon].mag * 8) { P.reserve = Math.min(WEAPONS[P.weapon].mag * 8, P.reserve + WEAPONS[P.weapon].mag * (P.weapon === 'escopeta' ? 2 : 1)); }
-      else if (p.type === 'med' && P.hp < 100) { P.hp = Math.min(100, P.hp + 40); }
+      else if (p.type === 'med' && P.hp < 100) { P.hp = 100; }
       else return;
       SFX.pickup(); p.active = false; p.mesh.visible = false; p.t = 35;
       if (!p.fixed) { world.remove(p.mesh); PICKUPS.splice(PICKUPS.indexOf(p), 1); }
@@ -3047,6 +3062,30 @@ function updateHUD(dt) {
   ui.hitm.style.opacity = G.hitT > 0 ? 1 : 0;
   if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) show(ui.sub, false); }
   if (G.mapOpen) drawMap();
+  drawMini();
+}
+// minimapa: siempre a la vista, gira con vos (adelante es arriba)
+function drawMini() {
+  const cv = ui.mini, g = cv.getContext('2d'), S = cv.width, c = S / 2, R = 34, k = c / R;
+  g.clearRect(0, 0, S, S);
+  g.save(); g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.clip();
+  g.fillStyle = 'rgba(2,10,4,0.85)'; g.fillRect(0, 0, S, S);
+  g.translate(c, c); g.rotate(P.yaw);
+  const i0 = Math.floor((P.x - R * 1.5) / C), i1 = Math.floor((P.x + R * 1.5) / C), j0 = Math.floor((P.z - R * 1.5) / C), j1 = Math.floor((P.z + R * 1.5) / C);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const ch = cellAt(i, j); if (ch === '#') continue;
+    g.fillStyle = ch === 's' ? '#2a1c10' : SURF.has(ch) ? '#5a3e1e' : OUTS.has(ch) ? '#4a3816' : ch === 'c' ? '#173a20' : '#1f5a2e';
+    g.fillRect((i * C - P.x) * k, (j * C - P.z) * k, C * k + 0.6, C * k + 0.6);
+  }
+  const dot = (x, z, r, col) => { g.fillStyle = col; g.beginPath(); g.arc((x - P.x) * k, (z - P.z) * k, r, 0, 7); g.fill(); };
+  TASKS.forEach(t => { if (!t.done && taskReady(t)) { g.fillStyle = t.side ? '#ffbf5a' : '#7dff9a'; g.fillRect((t.x - P.x) * k - 5, (t.z - P.z) * k - 5, 10, 10); } });
+  WEAPON_PICKUPS.forEach(w => { if (!w.taken) dot(w.x, w.z, 4, '#ffbf5a'); });
+  PICKUPS.forEach(p => { if (p.active && p.type === 'med') dot(p.x, p.z, 3.5, '#ffffff'); });
+  enemies.forEach(e => dot(e.x, e.z, e.kind === 'colosal' ? 9 : e.big ? 5 : 3.5, '#ff3b2f'));
+  projectiles.forEach(p => { if (p.kind === 'bomb') { g.strokeStyle = '#ff3b2f'; g.beginPath(); g.arc((p.mark.position.x - P.x) * k, (p.mark.position.z - P.z) * k, 4.6 * k, 0, 7); g.stroke(); } });
+  mates.forEach(m => dot(m.x, m.z, 4.5, m.state === 'dead' ? '#555' : m.hostile ? '#ff00ff' : m.state === 'down' ? '#ff3b2f' : '#' + m.c.color.toString(16).padStart(6, '0')));
+  g.restore();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(c, c - 9); g.lineTo(c + 6, c + 6); g.lineTo(c - 6, c + 6); g.closePath(); g.fill();
 }
 function drawMap() {
   const cv = ui.mapcv, s = Math.max(5, Math.floor(Math.min(innerWidth * 0.9 / MW, innerHeight * 0.78 / MH)));

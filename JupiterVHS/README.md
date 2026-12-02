@@ -72,7 +72,11 @@ Si agarrás un arma mejor que la tuya, la vieja se la das al compañero desarmad
 2. Arreglar el reactor: minijuego de habilidad, apretá E cuando la aguja pasa por lo verde.
 3. Bajar por la rampa de carga a la **superficie de Júpiter** (es enorme y está llena de llaves), cruzarla y prender la baliza (otro minijuego).
 4. Aguantar la pelea final hasta que llegue el rescate.
-5. Opcional: salir por la esclusa a la pasarela y arreglar la antena (oxígeno limitado).
+5. Opcional: arreglar la antena de afuera (oxígeno limitado). Cuando abrís la esclusa, el grupo entero va con vos a hacerla y después vuelven a la misión principal.
+
+## Pantalla
+- **Minimapa** arriba a la derecha: gira con vos (adelante es arriba). Verde: la nave; marrón: afuera; puntos rojos: llaves; círculos rojos: dónde caen las bombas; amarillo: armas y la antena; blanco: botiquines; los compañeros con su color. Tocándolo (o con Tab) se abre el plano grande.
+- **Botiquines:** hay pocos, pero te curan al 100%.
 
 ## Controles
 | Acción | PC | Celular |
