@@ -6,7 +6,23 @@ Es un solo archivo: abrí `index.html` en Chrome, Edge o Firefox (necesita inter
 ## Historia
 1. **Cinemática:** la nave *Calisto-9* va a Europa con 5 tripulantes. Joe, con el cerebro lavado, cambia el rumbo a Júpiter, bloquea los controles y la nave cae.
 2. **Juego:** los cinco sobreviven al choque y siguen juntos. Al rato entran las llaves negras por las grietas del casco.
-3. **Final:** prenden la baliza en la superficie, pero llega una horda y mueren todos menos Case Oh y Joe. Joe vuelve en sí: le habían lavado el cerebro, no era malo. Al ver lo que pasó, se sacrifica: manda a Case Oh a la órbita en la cápsula de escape y se queda con las llaves para llevárselas con él.
+3. **Pelea final:** al prender la baliza viene una nave de rescate, pero hay que aguantar 1:30 contra una horda. Ahí sí se puede morir: si agarran a alguien y nadie lo levanta en 15 segundos, muere de verdad.
+
+## Los 7 finales
+Dependen de quién sobrevive la pelea final. Mientras más del grupo tenga armas, más chances de que vuelvan todos.
+| Final | Cómo se llega |
+|---|---|
+| Volvieron todos (feliz) | Sobreviven los cinco. |
+| Joe volvió a ser Joe (feliz) | Las llaves controlaron a Joe, lo bajaron sin matarlo y sobrevivieron los cinco. |
+| Volvieron X de 5 (agridulce) | Sobreviven algunos. |
+| Joe se sacrificó (agridulce) | Solo quedan Case Oh y Joe: Joe vuelve en sí, se queda con las llaves y Case escapa a la órbita. |
+| Se llevaron a Joe (malo) | Joe sigue controlado cuando llega el rescate. |
+| Volviste solo (malo) | Sos el único que sobrevive. |
+| Nadie volvió (malo) | Te matan en la pelea final. |
+
+**Joe controlado:** si Joe tiene un arma en la pelea final, hay chances de que las llaves lo controlen y empiece a dispararle al grupo. Bajalo sin matarlo y después levantalo.
+**Minigun:** si jugás con Case Oh y matás 10 llaves antes de la pelea final, la arrancás con una minigun.
+Al terminar podés reintentar solo la pelea final. El juego recuerda cuántos finales descubriste.
 
 ## Personajes y roles (elegís con quién jugar)
 | Personaje | Rol | Qué hace |
@@ -24,21 +40,23 @@ Sin arma, el clic es un **empujón** que aleja y frena a las llaves. Si agarran 
 Hay armas tiradas por la nave y la superficie (en el plano aparecen como triángulos amarillos):
 - **Pistola** (12 balas): en el puente y en ingeniería.
 - **Escopeta** (6 cartuchos, mata de cerca): en la sala este y en la superficie.
-- **Fusil de asalto** (30 balas, ráfaga): en la superficie, cerca de la baliza.
+- **Fusil de asalto** (30 balas, ráfaga): en la superficie.
+- Hay más pistolas, escopetas y fusiles repartidos por la superficie.
 
 Si agarrás un arma mejor que la tuya, la vieja se la das al compañero desarmado más cercano. Si ya tenés una mejor, el arma nueva va para ese compañero, que empieza a disparar solo.
 
 ## Objetivos
 1. Arreglar los generadores A y B (mantener E con el grupo).
 2. Arreglar el reactor: minijuego de habilidad, apretá E cuando la aguja pasa por lo verde.
-3. Bajar por la rampa de carga a la **superficie de Júpiter** y prender la baliza (otro minijuego, con oleada de llaves).
-4. Opcional: salir por la esclusa a la pasarela y arreglar la antena (oxígeno limitado).
+3. Bajar por la rampa de carga a la **superficie de Júpiter** (es enorme y está llena de llaves), cruzarla y prender la baliza (otro minijuego).
+4. Aguantar la pelea final hasta que llegue el rescate.
+5. Opcional: salir por la esclusa a la pasarela y arreglar la antena (oxígeno limitado).
 
 ## Controles
 | Acción | PC | Celular |
 |---|---|---|
 | Moverse | WASD | joystick (tocá en la mitad izquierda) |
-| Mirar | mouse (o flechas) | arrastrar en la mitad derecha |
+| Mirar | mouse (o flechas) | arrastrar en la mitad derecha, o deslizar el dedo mientras apretás FUEGO |
 | Disparar / empujar | clic (mantener para ráfaga) | FUEGO / EMPUJAR |
 | Recargar | R | R |
 | Arreglar / usar | E (o Espacio) | USAR |

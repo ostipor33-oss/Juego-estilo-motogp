@@ -180,7 +180,7 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
     <div class="wrap panel"><div class="tape">CAM-01 · SIN SEÑAL</div><h2>SEÑAL PERDIDA</h2><button class="btn" id="btn-retry">↻ REINTENTAR</button><div class="ctrls">Volvés a la bodega con el grupo. Lo que arreglaron sigue arreglado.</div></div>
   </div>
   <div id="end" class="screen" hidden>
-    <div class="wrap panel"><div class="tape">FIN DE LA CINTA 07</div><h2 id="endtitle">SE QUEDARON EN JÚPITER</h2><div class="ctrls" id="endnote"></div><div class="stats" id="stats"></div><button class="btn" id="btn-again">↻ JUGAR DE NUEVO</button></div>
+    <div class="wrap panel"><div class="tape" id="endtag">FIN DE LA CINTA 07</div><h2 id="endtitle">SE QUEDARON EN JÚPITER</h2><div class="ctrls" id="endnote"></div><div class="stats" id="stats"></div><button class="btn" id="btn-refight" hidden>↻ REINTENTAR LA PELEA FINAL</button><button class="btn" id="btn-again">↻ JUGAR DE NUEVO</button></div>
   </div>
 </div>
 
@@ -213,7 +213,7 @@ const JOE = TRIPULACION[TRAIDOR].nombre;
 const yo = () => TRIPULACION[JUGADOR];
 const soyArmado = () => !!(P && P.weapon); // tenés un arma en la mano (Case Oh empieza con el fusil)
 // el primero de la lista que no sea el jugador (para que nadie se hable a sí mismo)
-function voz(...ids) { for (const id of ids) { const k = byId(id); if (k !== JUGADOR) return TRIPULACION[k].nombre; } return 'RADIO'; }
+function voz(...ids) { for (const id of ids) { const k = byId(id); if (k === JUGADOR) continue; const mm = typeof mates !== 'undefined' && mates.find(x => x.k === k); if (mm && (mm.state === 'dead' || mm.hostile)) continue; return TRIPULACION[k].nombre; } return 'RADIO'; }
 // en la intro hablan siempre los mismos
 const N = i => ['CASE OH', 'FORREST', 'MATEO'][i % 3];
 
@@ -491,7 +491,7 @@ const cloudFloorMat = new THREE.ShaderMaterial({
 });
 
 // ============================ escena: mundo (nave + superficie) ============================
-const C = 4, WH = 3.6, MW = 34, MH = 47, SHIP_D = 25 * C;
+const C = 4, WH = 3.6, MW = 70, MH = 79, SHIP_D = 25 * C;
 function buildMap() {
   const m = Array.from({ length: MH }, () => Array(MW).fill('#'));
   const carve = (x0, y0, x1, y1, ch = '.') => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m[y][x] = ch; };
@@ -518,12 +518,20 @@ function buildMap() {
   for (let x = 30; x <= 33; x++) { put(x, 2, 'r'); put(x, 20, 'r'); }
   // superficie de Júpiter (se baja por la rampa de la bodega)
   put(16, 24, 'R');
-  carve(6, 25, 28, 44, 'u');
-  for (let y = 25; y <= 45; y++) { put(5, y, 's'); put(29, y, 's'); }
-  for (let x = 5; x <= 29; x++) put(x, 45, 's');
-  many(['9,29', '10,29', '24,28', '13,34', '21,36', '22,36', '8,39', '26,38', '19,30', '11,42'], 's');
-  put(17, 42, 'Y');
-  many(['7,30', '27,30', '7,43', '27,43', '12,44', '22,44'], 'q');
+  carve(1, 25, 68, 76, 'u');
+  for (let y = 24; y <= 77; y++) { put(0, y, 's'); put(69, y, 's'); }
+  for (let x = 0; x <= 69; x++) put(x, 77, 's');
+  for (let x = 30; x <= 69; x++) put(x, 24, 's');
+  // rocas sueltas (semilla fija) sin tapar la rampa ni la baliza
+  const RR = mulberry32(2024), BX = 40, BY = 60;
+  for (let k = 0; k < 130; k++) { const x = 2 + Math.floor(RR() * 66), y = 27 + Math.floor(RR() * 49); if (Math.abs(x - 16) < 3 && y < 31) continue; if (Math.abs(x - BX) < 5 && Math.abs(y - BY) < 5) continue; put(x, y, 's'); }
+  put(BX, BY, 'Y');
+  // muchos lugares por donde salen llaves afuera
+  for (let k = 0; k < 40 ; k++) { const x = 2 + Math.floor(RR() * 66), y = 28 + Math.floor(RR() * 48); if (m[y][x] !== 'u' || (Math.abs(x - 16) < 6 && y < 33) || (Math.abs(x - BX) < 7 && Math.abs(y - BY) < 7)) continue; put(x, y, 'q'); }
+  // cajas de balas y botiquines por la superficie
+  for (let k = 0; k < 16; k++) { const x = 2 + Math.floor(RR() * 66), y = 27 + Math.floor(RR() * 49); if (m[y][x] !== 'u') continue; put(x, y, k % 2 ? 'h' : 'a'); }
+  // lugares de armas: siempre libres
+  many(['14,33', '24,39', '30,40', '52,35', '60,55', '25,62', '48,70', '8,50', '44,47'], 'u');
   put(3, 8, 'Z');
   put(16, 2, 'B');
   put(4, 18, 'G'); put(28, 23, 'G');
@@ -596,7 +604,7 @@ const texCrust = canvasTex(256, 256, (g, w, h) => {
     for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 60; y += (R() - 0.5) * 60; g.lineTo(x, y); } g.stroke();
   }
 }, true);
-texCrust.repeat.set(40, 40);
+texCrust.repeat.set(70, 70);
 const matCrust = new THREE.MeshStandardMaterial({ map: texCrust, roughness: 0.95, metalness: 0.05, color: 0xd8b8a0 });
 const matRock = new THREE.MeshStandardMaterial({ color: 0x2a211c, roughness: 0.9, metalness: 0.1, flatShading: true });
 
@@ -614,7 +622,7 @@ let START = { x: 0, z: 0 }, CONSOLE = null, ANTENNA = null, REACTOR = null, BEAC
       if (near) (nearOut ? hullWalls : walls).push([x, z]);
       continue;
     }
-    if (ch === 's') { const R = mulberry32(i * 131 + j * 17); const ring = i === 5 || i === 29 || j === 45; (R() < 0.25 && !ring ? debris : rocks).push([x, z, ring ? 1.5 + R() * 0.8 : 0.9 + R() * 0.5, R() * 6, R()]); continue; }
+    if (ch === 's') { const R = mulberry32(i * 131 + j * 17); const ring = i === 0 || i === 69 || j === 77 || j === 24; (R() < 0.25 && !ring ? debris : rocks).push([x, z, ring ? 1.5 + R() * 0.8 : 0.9 + R() * 0.5, R() * 6, R()]); continue; }
     if (ch === 'r') {
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj]) => {
         const nc = cellAt(i + di, j + dj); if (!'okX'.includes(nc) || nc === '#') return;
@@ -679,19 +687,19 @@ let START = { x: 0, z: 0 }, CONSOLE = null, ANTENNA = null, REACTOR = null, BEAC
   inst(unit, matHullBig, debris, (r) => { p.set(r[0], 0.9, r[1]); s.set(3.6, 0.35, 2.4); q.setFromEuler(new THREE.Euler(0.5 + r[4] * 0.4, r[3], 0.3)); });
   const deco = [];
   const RD = mulberry32(77);
-  for (let k = 0; k < 70; k++) {
-    const a = RD() * Math.PI * 2, d = 50 + RD() * 110, x = cx(17) + Math.cos(a) * d * 1.2, z = cx(35) + Math.sin(a) * d;
+  for (let k = 0; k < 120; k++) {
+    const a = RD() * Math.PI * 2, d = 120 + RD() * 140, x = cx(35) + Math.cos(a) * d * 1.3, z = cx(50) + Math.sin(a) * d;
     if (z < SHIP_D + 6) continue; deco.push([x, z, 2 + RD() * 4, RD() * 6, RD()]);
   }
   q.identity(); s.set(1, 1, 1);
   inst(rockG, matRock, deco, (r) => { p.set(r[0], terrainH(r[0], r[1]) + r[2] * 0.5, r[1]); s.set(r[2], r[2] * (0.6 + r[4]), r[2]); q.setFromEuler(new THREE.Euler(r[4], r[3], 0)); });
   q.identity(); s.set(1, 1, 1);
   // terreno
-  const tg = new THREE.PlaneGeometry(420, 420, 120, 120).rotateX(-Math.PI / 2);
+  const tg = new THREE.PlaneGeometry(760, 640, 150, 128).rotateX(-Math.PI / 2);
   const pos = tg.attributes.position;
-  for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + cx(17), z = pos.getZ(k) + cx(35); pos.setY(k, terrainH(x, z)); }
+  for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + cx(35), z = pos.getZ(k) + cx(50); pos.setY(k, terrainH(x, z)); }
   tg.computeVertexNormals();
-  const terr = new THREE.Mesh(tg, matCrust); terr.position.set(cx(17), 0, cx(35)); world.add(terr);
+  const terr = new THREE.Mesh(tg, matCrust); terr.position.set(cx(35), 0, cx(50)); world.add(terr);
   // casco exterior gigante
   const hx = 30 * C;
   const sup = new THREE.Mesh(new THREE.BoxGeometry(hx, 9, SHIP_D), matHullBig); sup.position.set(hx / 2, WH + 4.52, SHIP_D / 2); world.add(sup);
@@ -710,7 +718,7 @@ let START = { x: 0, z: 0 }, CONSOLE = null, ANTENNA = null, REACTOR = null, BEAC
 function terrainH(x, z) {
   const n = Math.sin(x * 0.11) * Math.cos(z * 0.09) * 0.5 + Math.sin(x * 0.031 + z * 0.047) * 0.5 + 0.5;
   if (z < SHIP_D - 4) return -30 - n * 6;
-  const d = Math.max(0, 6 * C - x, x - 29 * C, z - 45 * C);
+  const d = Math.max(0, 1 * C - x, x - 69 * C, z - 77 * C);
   if (z < SHIP_D + 2) return lerp(-30, d > 0 ? d * 0.4 : -0.02, sstep(SHIP_D - 4, SHIP_D + 2, z));
   return d > 0 ? d * 0.4 + n * d * 0.18 : n * 0.06 - 0.03;
 }
@@ -742,9 +750,9 @@ for (let k = 0; k < 14; k++) {
   w.position.set(rand(150, 400), rand(-30, 30), rand(-200, 300)); w.rotation.y = -Math.PI / 2; world.add(w); wisps.push(w);
 }
 const floaters = [];
-for (let k = 0; k < 9; k++) {
-  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(3, 9), 0), matRock);
-  const a = k / 9 * Math.PI * 2; r.position.set(cx(17) + Math.cos(a) * rand(90, 160), rand(25, 70), cx(35) + 40 + Math.sin(a) * rand(80, 150)); world.add(r); floaters.push(r);
+for (let k = 0; k < 14; k++) {
+  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(3, 12), 0), matRock);
+  const a = k / 14 * Math.PI * 2; r.position.set(cx(35) + Math.cos(a) * rand(170, 260), rand(25, 80), cx(50) + Math.sin(a) * rand(150, 240)); world.add(r); floaters.push(r);
 }
 
 // luces
@@ -837,8 +845,8 @@ podWorld.position.copy(POD_HOME); world.add(podWorld);
 // ============================ armas, partículas ============================
 // gun = lo que tenés en las manos: el fusil (solo Case Oh) o la llave inglesa (los demás)
 const gun = new THREE.Group(); camera.add(gun);
-const rifle = new THREE.Group(), wrench = new THREE.Group(), pistol = new THREE.Group(), shotgun = new THREE.Group(); [rifle, wrench, pistol, shotgun].forEach(g => gun.add(g));
-const RIFLE_BASE = new THREE.Vector3(0.1, -0.125, -0.26), WRENCH_BASE = new THREE.Vector3(0.16, -0.16, -0.3), PISTOL_BASE = new THREE.Vector3(0.1, -0.115, -0.3), SHOTGUN_BASE = new THREE.Vector3(0.1, -0.13, -0.26);
+const rifle = new THREE.Group(), wrench = new THREE.Group(), pistol = new THREE.Group(), shotgun = new THREE.Group(), minigun = new THREE.Group(); [rifle, wrench, pistol, shotgun, minigun].forEach(g => gun.add(g));
+const RIFLE_BASE = new THREE.Vector3(0.1, -0.125, -0.26), WRENCH_BASE = new THREE.Vector3(0.16, -0.16, -0.3), PISTOL_BASE = new THREE.Vector3(0.1, -0.115, -0.3), SHOTGUN_BASE = new THREE.Vector3(0.1, -0.13, -0.26), MINIGUN_BASE = new THREE.Vector3(0.11, -0.16, -0.24);
 let GUN_BASE = RIFLE_BASE;
 const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x25272b, roughness: 0.95 });
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.9 });
@@ -897,19 +905,25 @@ const bandMat = new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.9
   arm(shotgun, [0.012, -0.1, 0.12], [0.08, -0.42, 0.3], 0.07); arm(shotgun, [-0.02, -0.06, -0.24], [-0.16, -0.36, 0.06], 0.065);
   shotgun.userData.muzzle = new THREE.Vector3(0, 0.015, -0.58);
   rifle.userData.muzzle = new THREE.Vector3(0, 0.006, -0.6);
+  // minigun
+  B(minigun, 0.1, 0.11, 0.3, metal, 0, -0.01, 0.03); B(minigun, 0.05, 0.13, 0.06, poly, 0, 0.1, 0.02); B(minigun, 0.08, 0.09, 0.14, tan, 0.08, -0.03, 0.06);
+  const barrels = new THREE.Group(); barrels.position.set(0, 0, -0.32); minigun.add(barrels);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.44, 6), metal); c.rotation.x = Math.PI / 2; c.position.set(Math.cos(a) * 0.03, Math.sin(a) * 0.03, -0.08); barrels.add(c); }
+  [-0.02, -0.26].forEach(z => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 6, 12), metal); r.position.z = z; barrels.add(r); });
+  B(minigun, 0.055, 0.065, 0.09, glove, 0.01, -0.09, 0.1, -0.3); B(minigun, 0.06, 0.05, 0.1, glove, -0.02, 0.1, 0.0);
+  arm(minigun, [0.012, -0.1, 0.12], [0.09, -0.42, 0.3], 0.075); arm(minigun, [-0.02, 0.08, 0.02], [-0.18, -0.3, 0.2], 0.07);
+  minigun.userData.barrels = barrels; minigun.userData.muzzle = new THREE.Vector3(0, 0, -0.64);
 })();
 gun.position.copy(GUN_BASE);
 const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFlash, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
 muzzle.scale.set(0.2, 0.2, 1); muzzle.visible = false; rifle.add(muzzle);
 function setViewModel() {
   const w = P.weapon || null;
-  rifle.visible = w === 'fusil'; pistol.visible = w === 'pistola'; shotgun.visible = w === 'escopeta'; wrench.visible = !w;
-  GUN_BASE = w === 'fusil' ? RIFLE_BASE : w === 'pistola' ? PISTOL_BASE : w === 'escopeta' ? SHOTGUN_BASE : WRENCH_BASE;
-  const grp = w === 'fusil' ? rifle : w === 'pistola' ? pistol : w === 'escopeta' ? shotgun : null;
-  if (grp) { grp.add(muzzle); muzzle.position.copy(grp.userData.muzzle); }
+  const VM = { fusil: [rifle, RIFLE_BASE], pistola: [pistol, PISTOL_BASE], escopeta: [shotgun, SHOTGUN_BASE], minigun: [minigun, MINIGUN_BASE] };
+  [rifle, pistol, shotgun, minigun].forEach(g => g.visible = false); wrench.visible = !w;
+  if (w) { const [g, b] = VM[w]; g.visible = true; GUN_BASE = b; g.add(muzzle); muzzle.position.copy(g.userData.muzzle); } else GUN_BASE = WRENCH_BASE;
   bandMat.color.setHex(yo().color);
 }
-
 class PPool {
   constructor(n, color, size, additive) {
     this.n = n; this.pos = new Float32Array(n * 3).fill(-999); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.k = 0;
@@ -1302,7 +1316,7 @@ function resetPlayer() {
 }
 function resetGame(full) {
   if (full) {
-    Object.assign(G, { keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
+    Object.assign(G, { finalFight: false, endKind: null, fightSnap: null, myKills: 0, cineKind: null, keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
     resetWeaponPickups(); mates.forEach(m => { if (m.k !== ARMADO) removeMateWeapon(m); });
     TASKS.forEach(t => Object.assign(t, { prog: 0, done: false, sab: null, rolled: false }));
     RAMP.locked = true; RAMP.open = false; RAMP.t = 0;
@@ -1506,6 +1520,7 @@ SFX.launch = function () { if (!A.ctx) return; const t = now(), o = out(0, 1, 0.
 const WEAPONS = {
   pistola:  { name: 'PISTOLA', mag: 12, cd: 0.17, auto: false, dmg: 1.4, pellets: 1, spread: 0.004, reload: 1.5, rank: 1, kick: 0.022, ai: { cd: 0.45, range: 22, hit: 0.75, dmg: 1.4, burst: 1 } },
   escopeta: { name: 'ESCOPETA', mag: 6, cd: 0.8, auto: false, dmg: 0.8, pellets: 8, spread: 0.055, reload: 2.4, rank: 2, kick: 0.06, ai: { cd: 1.0, range: 12, hit: 0.9, dmg: 4, burst: 1 } },
+  minigun:  { name: 'MINIGUN', mag: 250, cd: 0.045, auto: true, dmg: 1, pellets: 1, spread: 0.016, reload: 3.5, rank: 4, kick: 0.004, ai: { cd: 0.06, range: 30, hit: 0.9, dmg: 1, burst: 8 } },
   fusil:    { name: 'FUSIL DE ASALTO', mag: 30, cd: 0.09, auto: true, dmg: 1, pellets: 1, spread: 0.006, reload: 2.0, rank: 3, kick: 0.012, ai: { cd: 0.1, range: 30, hit: 0.9, dmg: 1, burst: 5 } },
 };
 SFX.pistol = function (pan = 0, vol = 1) { if (!A.ctx) return; const t = now(), o = out(pan, vol, 0.7); noiseHit(o, t, 'lowpass', 7000, 300, 0.002, 1.0, 0.25); tone(o, t, 'sine', 150, 38, 0.002, 0.9, 0.2); };
@@ -1530,7 +1545,9 @@ const WEAPON_LIST = [
   { i: 7, j: 12, type: 'pistola' },   // ingeniería
   { i: 25, j: 22, type: 'escopeta' }, // sala este
   { i: 14, j: 33, type: 'escopeta' }, // superficie
-  { i: 24, j: 39, type: 'fusil' },    // superficie, cerca de la baliza
+  { i: 24, j: 39, type: 'fusil' },    // superficie
+  { i: 30, j: 40, type: 'pistola' }, { i: 52, j: 35, type: 'escopeta' }, { i: 60, j: 55, type: 'fusil' },
+  { i: 25, j: 62, type: 'escopeta' }, { i: 48, j: 70, type: 'fusil' }, { i: 8, j: 50, type: 'pistola' }, { i: 44, j: 47, type: 'pistola' },
 ];
 const WEAPON_PICKUPS = WEAPON_LIST.map(w => {
   const x = cx(w.i), z = cx(w.j), g = weaponProp(w.type, true); g.position.set(x, 0.9, z); world.add(g);
@@ -1594,7 +1611,7 @@ const VICTIMS = ['darren', 'forrest', 'mateo'];
 function faceTint(f, r) { const fc = f.userData.face; if (fc) fc.material.color.setRGB(1, r, r); }
 function startOutro() {
   show(ui.hud, false); show(ui.prompt, false); show(ui.touch, false); show(ui.mapwrap, false); show(ui.skill, false);
-  enemies.slice().forEach(removeEnemy); G.skill = null; G.radioQ.length = 0; show(ui.sub, false); subTimer = 0;
+  hideForCine();
   outroFigs.forEach(f => world.remove(f)); outroFigs = []; cast = {};
   TRIPULACION.forEach((c, k) => {
     let f;
@@ -1608,7 +1625,8 @@ function startOutro() {
   faceTint(cast.joe, 0.4); // todavía con el cerebro lavado
   podWorld.position.copy(POD_HOME); podWorld.userData.flame.visible = false; podWorld.userData.v = 0;
   blast.visible = false; I.deaths = {}; I.launched = false; I.boom = false;
-  startCine('outro');
+  startCine('outro'); G.cineKind = 'sacrificio'; G.endKind = G.endKind || 'sacrificio';
+  I.t = 12; I.fired = I.cues.findIndex(c => c[0] >= 12);
 }
 function downVictims() { VICTIMS.forEach(id => { const inner = cast[id].userData.inner; inner.rotation.x = -Math.PI / 2; inner.position.y = 0.25; }); }
 function hordeAt(s, tx, tz) {
@@ -1710,21 +1728,208 @@ function updateOutro(dt) {
   present(scene, cam);
 }
 function finishGame() {
-  state = 'end'; space.add(ship); podSpace.visible = false; horde.forEach(g => g.visible = false); blast.visible = false; flare.material.opacity = 0; I.launched = false;
-  show(ui.cine, false); show(ui.bigtxt, false); show(ui.sub, false); ui.cap.innerHTML = '';
+  state = 'end'; space.add(ship); podSpace.visible = false; horde.forEach(g => g.visible = false); blast.visible = false; flare.material.opacity = 0; rescueShip.visible = false; I.launched = false;
+  show(ui.cine, false); show(ui.bigtxt, false); show(ui.sub, false); ui.cap.innerHTML = ''; show($('#osd'), true);
   if (document.pointerLockElement) document.exitPointerLock();
-  const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
-  const acc = G.shots ? Math.round(100 * G.hits / G.shots) : 0;
-  const t = JUGADOR === ARMADO ? ['SALISTE VIVO', 'Joe se sacrificó para que vos pudieras escapar.']
-    : JUGADOR === TRAIDOR ? ['TE SACRIFICASTE', 'Te lavaron el cerebro, pero al final salvaste a Case Oh.']
-    : ['TU SEÑAL SE PERDIÓ', 'Solo Case Oh salió de Júpiter. Joe se sacrificó por él.'];
-  $('#endtitle').textContent = t[0];
-  $('#endnote').textContent = t[1] + (G.side === 'done' ? ' La antena mandó la señal: alguien va a ir a buscar a Case.' : '');
-  $('#stats').innerHTML = `<span>Jugaste con</span><span>${yo().nombre}</span><span>Tiempo</span><span>${m}:${String(s).padStart(2, '0')}</span><span>Llaves destruidas</span><span>${G.kills}</span><span>Armas encontradas</span><span>${G.weaponsFound}</span>` +
-    (G.shots ? `<span>Puntería</span><span>${acc}%</span>` : '') + `<span>Sabotajes de Joe</span><span>${G.sabotages}</span><span>Antena (secundaria)</span><span>${G.side === 'done' ? 'ARREGLADA' : 'SIN ARREGLAR'}</span><span>Señales perdidas</span><span>${G.deaths}</span>`;
+  const kind = G.endKind || 'sacrificio', keys = Object.keys(ENDINGS);
+  let found = 1;
+  try { const d = JSON.parse(localStorage.getItem('llaves_finales') || '[]'); if (!d.includes(kind)) d.push(kind); localStorage.setItem('llaves_finales', JSON.stringify(d)); found = d.length; } catch (e) { /* sin guardado */ }
+  const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60), acc = G.shots ? Math.round(100 * G.hits / G.shots) : 0;
+  $('#endtag').textContent = `${ENDINGS[kind].tipo} · FINAL ${keys.indexOf(kind) + 1} DE ${keys.length} · DESCUBRISTE ${found} DE ${keys.length}`;
+  $('#endtitle').textContent = endingTitle(kind);
+  $('#endnote').textContent = endingNote(kind) + (G.side === 'done' ? ' La antena también mandó la señal.' : '');
+  $('#stats').innerHTML = `<span>Jugaste con</span><span>${yo().nombre}</span><span>Sobrevivieron</span><span>${aliveCrew().length} de 5</span><span>Tiempo</span><span>${m}:${String(s).padStart(2, '0')}</span><span>Llaves destruidas</span><span>${G.kills} (vos: ${G.myKills})</span><span>Armas encontradas</span><span>${G.weaponsFound}</span>` +
+    (G.shots ? `<span>Puntería</span><span>${acc}%</span>` : '') + `<span>Sabotajes de Joe</span><span>${G.sabotages}</span><span>Señales perdidas</span><span>${G.deaths}</span>`;
+  show($('#btn-refight'), !!G.fightSnap);
   outroFigs.forEach(f => world.remove(f)); outroFigs = [];
   mates.forEach(mm => { mm.fig.visible = true; mm.fig.userData.inner.rotation.set(0, 0, 0); mm.fig.userData.inner.position.set(0, 0, 0); faceTint(mm.fig, 1); });
   show(ui.end, true); $('#btn-again').focus();
+}
+// ============================ pelea final y los 7 finales ============================
+const ENDINGS = {
+  todos:       { t: 'VOLVIERON TODOS', n: 'Los cinco subieron a la nave de rescate.', tipo: 'FINAL FELIZ' },
+  joe_libre:   { t: 'JOE VOLVIÓ A SER JOE', n: 'Las llaves lo controlaron, pero lo trajeron de vuelta. Volvieron los cinco.', tipo: 'FINAL FELIZ' },
+  algunos:     { t: 'VOLVIERON {n} DE 5', n: 'No todos lo lograron: {dead}.', tipo: 'FINAL AGRIDULCE' },
+  sacrificio:  { t: 'JOE SE SACRIFICÓ', n: 'Solo quedaban Case Oh y Joe. Joe se quedó con las llaves para que Case pudiera escapar.', tipo: 'FINAL AGRIDULCE' },
+  joe_perdido: { t: 'SE LLEVARON A JOE', n: 'Las llaves se quedaron con Joe. Los demás escaparon sin él.', tipo: 'FINAL MALO' },
+  solo:        { t: 'VOLVISTE SOLO', n: 'Sos el único que subió a la nave de rescate.', tipo: 'FINAL MALO' },
+  nadie:       { t: 'NADIE VOLVIÓ', n: 'Tu cámara se apagó en la superficie de Júpiter. Nadie sabe qué pasó con los demás.', tipo: 'FINAL MALO' },
+};
+function aliveCrew() { const L = []; if (!P.dead) L.push(JUGADOR); mates.forEach(m => { if (m.state !== 'dead' && !m.hostile) L.push(m.k); }); return L; }
+function aliveVoz(...ids) { const al = aliveCrew(); for (const id of ids) { const k = byId(id); if (al.includes(k)) return TRIPULACION[k].nombre; } return al.length ? TRIPULACION[al[0]].nombre : 'RADIO'; }
+function endingTitle(kind) {
+  const al = aliveCrew(); let t = ENDINGS[kind].t.replace('{n}', al.length);
+  if (kind === 'sacrificio' && JUGADOR === TRAIDOR) t = 'TE SACRIFICASTE';
+  if (kind === 'nadie' && mates.some(m => m.state !== 'dead')) t = 'TU SEÑAL SE PERDIÓ';
+  return t;
+}
+function endingNote(kind) {
+  const al = aliveCrew(); const dead = TRIPULACION.filter((c, k) => !al.includes(k)).map(c => c.nombre).join(', ');
+  return ENDINGS[kind].n.replace('{dead}', dead || 'nadie');
+}
+function startFinalFight() {
+  if (G.finalFight) return;
+  G.finalFight = true; G.fightT = 90; G.final = true; G.joeWasControlled = false; G.joeFreed = false; G.joeControlAt = null;
+  G.fightSnap = { x: P.x, z: P.z, myWeapon: G.myWeapon, weapons: mates.map(m => [m.k, m.weapon]) };
+  const j = mateOf(TRAIDOR);
+  if (j && j.weapon && Math.random() < 0.6) G.joeControlAt = rand(58, 74); // si Joe tiene arma, las llaves pueden agarrarlo
+  radio(aliveVoz('forrest', 'darren'), '¡La baliza está transmitiendo! Viene una nave de rescate.');
+  radio(aliveVoz('case', 'mateo'), '¡Hay que aguantar hasta que llegue! ¡No se separen!');
+  warn('PELEA FINAL · AGUANTEN HASTA QUE LLEGUE EL RESCATE', 3);
+  if (JUGADOR === ARMADO && G.myKills >= 10) { equipPlayer('minigun'); warn('¡MATASTE 10 LLAVES! TE GANASTE LA MINIGUN', 3.5); radio(aliveVoz('mateo', 'darren'), '¿¡De dónde sacaste ESO, Case!?', 2.2); }
+  for (let i = 0; i < 5; i++) spawnEnemy(pickSpawn(SPAWNS_SURF), i < 2);
+}
+function killMate(m) {
+  m.state = 'dead'; m.hp = 0; m.working = null; m.waiting = false; m.tag.visible = false;
+  const fc = m.fig.userData.face; if (fc) fc.material.color.setRGB(0.3, 0.3, 0.3);
+  radio(aliveVoz('mateo', 'case', 'forrest', 'darren', 'joe'), `¡No! ¡Perdimos a ${m.c.nombre}!`, 2.4);
+  warn(`${m.c.nombre} MURIÓ`, 2.5);
+}
+function controlJoe() {
+  const j = mateOf(TRAIDOR); if (!j || j.state === 'dead' || !j.weapon) return;
+  j.state = 'follow'; j.hostile = true; j.bossHp = 45; j.glitchT = 3; j.working = null; j.waiting = false; G.joeWasControlled = true;
+  j.grp = { position: new THREE.Vector3(j.x, 1.3, j.z) }; j.grow = 1; j.cd = 1.5;
+  G.glitch = 1; SFX.sabotage();
+  radio(JOE, '...no... ellas me están hablando otra vez... ¡CORRAN!', 2.6);
+  radio(aliveVoz('mateo', 'forrest', 'darren', 'case'), `¡${JOE} nos está apuntando! ¡Las llaves lo controlan! ¡Bájenlo sin matarlo!`, 3);
+  warn('LAS LLAVES CONTROLAN A JOE', 3.5);
+}
+function hitJoe(j, d) {
+  if (!j.hostile) return; j.bossHp -= d; j.hurtT = 0.3;
+  if (j.bossHp <= 0) {
+    j.hostile = false; G.joeFreed = true; j.state = 'down'; j.downT = 0; j.reviveT = 0; j.hp = 0; j.tgt = null;
+    radio(JOE, '...¿qué pasó? Perdón... perdón...', 2.2);
+    radio(aliveVoz('mateo', 'forrest', 'darren', 'case'), '¡Joe volvió! ¡Levántenlo rápido!', 2.2);
+    warn('¡LIBERARON A JOE!', 2.5);
+  }
+}
+// Joe controlado: se mueve a media distancia y le dispara al grupo
+function updateHostileJoe(m, dt) {
+  const W = WEAPONS[m.weapon].ai;
+  let best = null, bd = 1e9;
+  if (!P.dead) { bd = Math.hypot(P.x - m.x, P.z - m.z); best = P; }
+  mates.forEach(o => { if (o === m || o.state === 'down' || o.state === 'dead') return; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < bd) { bd = d; best = o; } });
+  let moved = 0;
+  m.cd -= dt; m.flashT -= dt;
+  if (best) {
+    m.yaw = lerpAngle(m.yaw, Math.atan2(best.x - m.x, best.z - m.z), 1 - Math.exp(-dt * 8));
+    const want = bd > 10 ? 1 : bd < 5 ? -1 : 0;
+    if (want) {
+      const [gx, gz] = want > 0 ? nextStep(m, best.x, best.z) : [m.x - (best.x - m.x), m.z - (best.z - m.z)];
+      let mx = gx - m.x, mz = gz - m.z; const l = Math.hypot(mx, mz) || 1; const x0 = m.x, z0 = m.z;
+      moveEnt(m, mx / l * 3 * dt, mz / l * 3 * dt, 0.33); moved = Math.hypot(m.x - x0, m.z - z0);
+    }
+    if (m.cd <= 0 && bd < W.range && hasLOS(m.x, m.z, best.x, best.z)) {
+      m.cd = Math.max(0.35, W.cd * 2.5); m.flashT = 0.05;
+      const hit = Math.random() < 0.45;
+      const rf = m.fig.userData.rifle; if (rf) rf.getWorldPosition(_v1); else _v1.set(m.x, 1.4, m.z);
+      _v2.set(best.x + (hit ? 0 : rand(-1, 1)), 1.3 + rand(-0.3, 0.3), best.z + (hit ? 0 : rand(-1, 1)));
+      tracer(_v1, _v2); const pf = panFor(m.x, m.z); weaponSound(m.weapon, pf.pan, 0.3 + pf.vol * 0.5);
+      if (hit) { const dmg = m.weapon === 'escopeta' ? 14 : 7; if (best === P) hurtPlayer(dmg, null); else { best.hp -= dmg; best.hurtT = 0.4; if (best.hp <= 0) downMate(best); } }
+    }
+  }
+  const fl = m.fig.userData.flash; if (fl) fl.visible = m.flashT > 0;
+  m.grp.position.set(m.x, 1.3, m.z);
+  return moved;
+}
+function endFight() {
+  const al = aliveCrew(), j = mateOf(TRAIDOR);
+  let kind;
+  if (j && j.hostile) kind = 'joe_perdido';
+  else if (al.length === 5) kind = G.joeWasControlled && G.joeFreed ? 'joe_libre' : 'todos';
+  else if (al.length === 2 && al.includes(ARMADO) && al.includes(TRAIDOR)) kind = 'sacrificio';
+  else if (al.length === 1) kind = 'solo';
+  else kind = 'algunos';
+  startEnding(kind);
+}
+function startEnding(kind) {
+  G.endKind = kind; G.finalFight = false;
+  if (kind === 'sacrificio') startOutro();
+  else if (kind === 'nadie') startLost();
+  else startRescue(kind);
+}
+function hideForCine() {
+  show(ui.hud, false); show(ui.prompt, false); show(ui.touch, false); show(ui.mapwrap, false); show(ui.skill, false); show(ui.dead, false);
+  enemies.slice().forEach(removeEnemy); G.skill = null; G.radioQ.length = 0; show(ui.sub, false); subTimer = 0; input.fire = false;
+}
+// rescate: aterriza la nave y se van los que quedaron vivos
+const rescueShip = makeShip(); rescueShip.scale.setScalar(0.45); rescueShip.visible = false; rescueShip.userData.plasma.material.opacity = 0; world.add(rescueShip);
+function rescueCues(kind) {
+  const al = aliveCrew(), dead = TRIPULACION.filter((c, k) => !al.includes(k)).map(c => c.nombre);
+  const v = (...ids) => aliveVoz(...ids);
+  const L = [[0.6, v('case', 'mateo', 'forrest', 'darren', 'joe'), '¡Ahí viene! ¡La nave de rescate!', 2.2]];
+  if (kind === 'todos') L.push([3.2, v('mateo', 'forrest'), '¡Estamos todos! ¡Nadie se quedó atrás!', 2.4], [7.6, JOE, 'Perdón por todo, chicos.', 2], [10, v('darren', 'case'), 'Ya está, Joe. Ya pasó.', 2]);
+  if (kind === 'joe_libre') L.push([3.2, JOE, '...gracias por no dejarme con ellas.', 2.4], [7.6, v('case', 'darren'), 'Nunca te íbamos a dejar, Joe.', 2.2]);
+  if (kind === 'algunos') L.push([3.2, v('mateo', 'forrest', 'darren', 'case', 'joe'), `Perdimos a ${dead.join(', ')}...`, 2.6], [7.6, v('case', 'darren', 'forrest', 'mateo', 'joe'), 'Nos salvaron. No los vamos a olvidar.', 2.6]);
+  if (kind === 'joe_perdido') L.push([3.2, v('mateo', 'forrest', 'darren', 'case'), `¡${JOE}! ...ya no es Joe. Vámonos.`, 2.4], [7.6, v('case', 'darren', 'forrest', 'mateo'), 'Las llaves se quedaron con él.', 2.2]);
+  if (kind === 'solo') L.push([3.2, yo().nombre, '...volví solo.', 2], [7.6, yo().nombre, 'Ellos no.', 1.8]);
+  return L;
+}
+function startRescue(kind) {
+  hideForCine();
+  outroFigs.forEach(f => world.remove(f)); outroFigs = [];
+  const al = aliveCrew();
+  al.forEach((k, i) => {
+    let f; if (k === JUGADOR) { f = makeCrew(TRIPULACION[k], 'stand'); world.add(f); outroFigs.push(f); } else f = mateOf(k).fig;
+    f.visible = true; f.userData.inner.rotation.set(0, 0, 0); f.userData.inner.position.set(0, 0, 0);
+    f.position.set(BEACON.x + (i - (al.length - 1) / 2) * 1.8, 0, BEACON.z - 3); f.rotation.y = Math.atan2(18, -11);
+  });
+  mates.forEach(m => { m.tag.visible = false; if (m.hostile) m.fig.visible = false; });
+  rescueShip.visible = true; I.boom = false;
+  startCine('outro'); G.cineKind = 'rescue'; I.cues = rescueCues(kind); I.fired = 0;
+}
+function updateRescue(dt) {
+  I.t += dt; const t = I.t; cineCommon(dt);
+  jupMat.uniforms.time.value = T; skyMat.uniforms.time.value = T;
+  let scene = world, cam = cineCam, stat = 0, rumble = 0.1;
+  U.distort.value = 0.14; U.tint.value = 0; U.glitch.value = 0; U.flash.value = 0; U.fade.value = 0;
+  ui.osd.textContent = Math.floor(T * 1.5) % 2 ? 'PLAY ▶' : 'PLAY'; ui.labels.style.display = 'none';
+  beaconMesh.beam.material.opacity = 0.35 + 0.1 * Math.sin(T * 3);
+  P.outside = 1; updateLights(dt, true); sparks.update(dt, 3);
+  const LX = BEACON.x + 18, LZ = BEACON.z - 11;
+  if (t < 7) {
+    const k = sstep(0, 6, t);
+    rescueShip.position.set(LX, lerp(130, 14, k), LZ); rescueShip.rotation.set(0, 0.8, 0);
+    rescueShip.userData.exh.forEach((c, i) => { c.scale.set(1, 1.6 + Math.sin(T * 40 + i) * 0.3, 1); c.material.color.setHex(0xffb070); });
+    const rr = lerp(22, 30, k);
+    horde.forEach((g, i) => { g.visible = t < 5.6; const a = i / horde.length * Math.PI * 2; const x = BEACON.x + Math.cos(a) * rr, z = BEACON.z + Math.sin(a) * rr; g.position.set(x, terrainH(x, z) + 1.6, z); g.rotation.y = Math.atan2(BEACON.x - x, BEACON.z - z) + Math.PI; g.userData.uni.time.value = T; });
+    if (t > 5.6 && !I.boom) { I.boom = true; SFX.launch(); }
+    if (t > 5.6) U.flash.value = Math.max(0, 0.8 - (t - 5.6) * 1.2);
+    cineCam.position.set(BEACON.x + 4, 1.8, BEACON.z + 10); cineCam.lookAt(LX, rescueShip.position.y * 0.8 + 2, LZ);
+    rumble = 0.25 + k * 0.3; stat = t < 0.4 ? 1 - t / 0.4 : 0;
+  } else if (t < 16) {
+    scene = space; cam = spaceCam; const s = t - 7;
+    if (ship.parent !== space) space.add(ship);
+    const up = new THREE.Vector3(1, 0.55, 1).normalize();
+    const base = JUP_C.clone().add(up.clone().multiplyScalar(JUP_R + 30 + s * 30));
+    ship.position.copy(base); ship.lookAt(base.clone().sub(up)); setThrust(2.2, T); ship.userData.plasma.material.opacity = 0;
+    camLook(spaceCam, base.x + 90 - Math.min(s, 5.5) * 6, base.y + 30, base.z - 60, base.x, base.y, base.z);
+    stat = s < 0.3 ? 1 - s / 0.3 : (s > 5.5 ? 0.15 + (s - 5.5) * 0.25 : 0);
+    show(ui.bigtxt, s > 5.5); ui.bigtxt.innerHTML = endingTitle(G.endKind);
+  } else { finishGame(); return; }
+  U.stat.value = Math.min(1, stat); setLoops(0.05, rumble, 0.1, 0.012 + Math.min(1, stat) * 0.18);
+  present(scene, cam);
+}
+// nadie volvió: se corta tu cámara
+function startLost() { hideForCine(); startCine('outro'); G.cineKind = 'lost'; I.cues = []; I.fired = 0; show($('#osd'), false); }
+function updateLost(dt) {
+  I.t += dt; const t = I.t;
+  U.distort.value = 0.38; U.glitch.value = 0.6; U.stat.value = Math.min(1, 0.6 + t * 0.2); U.flash.value = 0; U.tint.value = 0.2;
+  show(ui.bigtxt, t > 1.2); ui.bigtxt.innerHTML = '<span style="color:var(--red)">SEÑAL PERDIDA</span><br><span style="font-size:.45em">NADIE VOLVIÓ A SABER DE LA CALISTO-9</span>';
+  setLoops(0.03, 0, 0.1, 0.25);
+  if (t > 5) { show($('#osd'), true); finishGame(); return; }
+  present(world, camera);
+}
+// volver a jugar solo la pelea final
+function refight() {
+  const snap = G.fightSnap; if (!snap) return;
+  show(ui.end, false); state = 'play';
+  startPlay(false); G.radioQ.length = 0; show(ui.sub, false);
+  G.myWeapon = snap.myWeapon; resetPlayer(); setViewModel(); updateWeaponUI(); P.x = BEACON.x; P.z = BEACON.z - 3.5; P.yaw = P.yawT = Math.PI; P.wake = 0.7;
+  snap.weapons.forEach(([k, w]) => { const m = mateOf(k); if (!m) return; if (w) giveMateWeapon(m, w); else removeMateWeapon(m); });
+  placeMates(P.x, P.z); G.keysIn = true;
+  if (!touchMode && !fallbackMouse) { paused = false; show(ui.pause, false); requestLock(); }
+  startFinalFight();
 }
 
 // ============================ jugar ============================
@@ -1807,7 +2012,7 @@ function setupMates() {
 }
 function placeMates(x, z) {
   const offs = [[-1.8, 1.4], [1.8, 1.4], [-1.8, -1.4], [1.8, -1.4]];
-  mates.forEach((m, i) => { let px = x + offs[i][0], pz = z + offs[i][1]; if (collides(px, pz, 0.35)) { px = x; pz = z; } Object.assign(m, { x: px, z: pz, hp: 100, state: 'follow', working: null, waiting: false, reviveT: 0, tgt: null, mag: m.weapon ? WEAPONS[m.weapon].mag : 0, reload: 0, yaw: 0 }); m.fig.visible = true; });
+  mates.forEach((m, i) => { let px = x + offs[i][0], pz = z + offs[i][1]; if (collides(px, pz, 0.35)) { px = x; pz = z; } Object.assign(m, { x: px, z: pz, hp: 100, state: 'follow', working: null, waiting: false, reviveT: 0, tgt: null, mag: m.weapon ? WEAPONS[m.weapon].mag : 0, reload: 0, yaw: 0, hostile: false, bossHp: 0, downT: 0 }); m.fig.visible = true; m.fig.userData.inner.rotation.set(0, 0, 0); m.fig.userData.inner.position.set(0, 0, 0); const fc = m.fig.userData.face; if (fc) fc.material.color.setRGB(1, 1, 1); });
 }
 const mateOf = k => mates.find(m => m.k === k);
 // en qué tarea trabajan los que arreglan
@@ -1825,9 +2030,9 @@ function workSlot(t, m) {
   }
   return [t.x + 2.9, t.z];
 }
-function vozExc(exclude, ...ids) { for (const id of ids) { const k = byId(id); if (k !== JUGADOR && k !== exclude && !(mateOf(k) && mateOf(k).state === 'down')) return TRIPULACION[k].nombre; } return 'RADIO'; }
+function vozExc(exclude, ...ids) { for (const id of ids) { const k = byId(id); if (k !== JUGADOR && k !== exclude && !(mateOf(k) && (mateOf(k).state === 'down' || mateOf(k).state === 'dead' || mateOf(k).hostile))) return TRIPULACION[k].nombre; } return 'RADIO'; }
 function downMate(m) {
-  m.state = 'down'; m.hp = 0; m.working = null; m.reviveT = 0;
+  m.state = 'down'; m.hp = 0; m.working = null; m.reviveT = 0; m.downT = 0;
   radio(vozExc(m.k, 'mateo', 'forrest', 'darren', 'case'), m.weapon ? `¡Agarraron a ${m.c.nombre}! ¡Se quedó tirada su ${WEAPONS[m.weapon].name.toLowerCase()}! ¡Levántenlo!` : `¡Agarraron a ${m.c.nombre}! ¡Levántenlo!`, 2.8);
 }
 function reviveMate(m) { m.state = 'follow'; m.hp = 50; m.reviveT = 0; radio(m.c.nombre, 'Gracias... pensé que no la contaba.', 2.2); SFX.ok(); }
@@ -1839,16 +2044,25 @@ function updateMates(dt) {
   // el grupo va solo a la misión; si te quedás muy atrás, frena y te espera (antes si tenés arma)
   const waitR = P.weapon ? 13 : 22;
   let gx = 0, gz = 0, gn = 0;
-  mates.forEach(o => { if (o.k !== ARMADO && o.state !== 'down') { gx += o.x; gz += o.z; gn++; } });
+  mates.forEach(o => { if (o.k !== ARMADO && o.state !== 'down' && o.state !== 'dead' && !o.hostile) { gx += o.x; gz += o.z; gn++; } });
   if (gn) { gx /= gn; gz /= gn; }
   G.waitTold = Math.max(0, (G.waitTold || 0) - dt);
   for (const m of mates) {
     const inner = m.fig.userData.inner, L = m.fig.userData.limbs;
     m.hurtT = Math.max(0, m.hurtT - dt); m.glitchT = Math.max(0, m.glitchT - dt);
-    if (m.state === 'down') {
+    if (m.state === 'down' || m.state === 'dead') {
       inner.rotation.x = lerp(inner.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 8)); inner.position.y = lerp(inner.position.y, 0.25, 1 - Math.exp(-dt * 8));
-      m.fig.position.set(m.x, 0, m.z); m.tag.position.set(m.x, 1.0, m.z); m.tag.visible = true;
+      m.fig.position.set(m.x, 0, m.z); m.tag.position.set(m.x, 1.0, m.z); m.tag.visible = m.state === 'down';
+      if (m.state === 'down' && G.finalFight) { m.downT += dt; if (m.downT > 15) killMate(m); }
       continue;
+    }
+    if (m.hostile) {
+      const moved = updateHostileJoe(m, dt), spd = moved / Math.max(dt, 1e-4); m.walk += dt * spd * 2.4;
+      const sw = Math.sin(m.walk) * Math.min(1, spd / 3) * 0.7; L.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw);
+      inner.rotation.x = lerp(inner.rotation.x, 0, 1 - Math.exp(-dt * 8)); inner.position.y = lerp(inner.position.y, 0, 1 - Math.exp(-dt * 8));
+      m.fig.position.set(m.x, 0, m.z); m.fig.rotation.y = m.yaw + (Math.random() < 0.2 ? rand(-0.4, 0.4) : 0);
+      const fc = m.fig.userData.face; if (fc) fc.material.color.setRGB(1, 0.25 + Math.random() * 0.15, 0.25);
+      m.tag.position.set(m.x, 2.4, m.z); m.tag.visible = true; continue;
     }
     inner.rotation.x = lerp(inner.rotation.x, 0, 1 - Math.exp(-dt * 8)); inner.position.y = lerp(inner.position.y, 0, 1 - Math.exp(-dt * 8));
     let tx, tz, stopR, mode;
@@ -1920,9 +2134,10 @@ function updateGunner(m, dt) {
   m.cd -= dt; m.tgtT -= dt; m.flashT -= dt;
   const fl = m.fig.userData.flash; if (fl) fl.visible = m.flashT > 0;
   if (m.reload > 0) { m.reload -= dt; if (m.reload <= 0) m.mag = WW.mag; return false; }
-  if (m.tgtT <= 0 || !m.tgt || !enemies.includes(m.tgt)) {
+  if (m.tgtT <= 0 || !m.tgt || (!enemies.includes(m.tgt) && !m.tgt.hostile)) {
     m.tgtT = 0.25; m.tgt = null; let bd = W.range;
     for (const e of enemies) { if (e.grow < 0.6) continue; const d = Math.hypot(e.x - m.x, e.z - m.z); if (d < bd && hasLOS(m.x, m.z, e.x, e.z)) { bd = d; m.tgt = e; } }
+    for (const o of mates) { if (!o.hostile || o === m) continue; const d = Math.hypot(o.x - m.x, o.z - m.z) - 3; if (d < bd && hasLOS(m.x, m.z, o.x, o.z)) { bd = d; m.tgt = o; } }
   }
   const e = m.tgt; if (!e) return false;
   m.yaw = lerpAngle(m.yaw, Math.atan2(e.x - m.x, e.z - m.z), 1 - Math.exp(-dt * 14));
@@ -1936,7 +2151,7 @@ function updateGunner(m, dt) {
   _v2.set(e.grp.position.x + (hit ? 0 : rand(-1.2, 1.2)), e.grp.position.y + (hit ? rand(-0.4, 0.4) : rand(-1, 1)), e.grp.position.z + (hit ? 0 : rand(-1.2, 1.2)));
   tracer(_v1, _v2);
   const pf = panFor(m.x, m.z); weaponSound(m.weapon, pf.pan, 0.25 + pf.vol * 0.55);
-  if (hit) damageEnemy(e, W.dmg, _v2, new THREE.Vector3(e.x - m.x, 0, e.z - m.z).normalize());
+  if (hit) { if (e.hostile) hitJoe(e, W.dmg * 0.6); else damageEnemy(e, W.dmg, _v2, new THREE.Vector3(e.x - m.x, 0, e.z - m.z).normalize()); }
   else sparks.spawn(_v2.x, Math.max(0.1, _v2.y), _v2.z, rand(-2, 2), rand(0, 2), rand(-2, 2), 0.2);
   if (m.mag <= 0) { m.reload = WW.reload + 0.2; if (Math.random() < 0.5) radio(m.c.nombre, '¡Recargo! ¡Cúbranse!', 1.4); }
   return true;
@@ -1994,7 +2209,7 @@ function completeTask(t) {
     mates.forEach(m => { if (m.state !== 'down') m.hp = 100; });
     radio(voz('forrest', 'mateo'), '¡La antena anda! Mandamos un pedido de auxilio. Y nos curamos un poco con el botiquín de afuera.');
   }
-  if (t.id === 'beacon') { beaconMesh.beam.material.opacity = 0.4; setTimeout(() => { if (state === 'play') startOutro(); }, 1200); }
+  if (t.id === 'beacon') { beaconMesh.beam.material.opacity = 0.4; startFinalFight(); }
 }
 function updateTaskVisuals() {
   genMeshes.forEach((m, k) => m.ringMat.color.setHex(task(k ? 'genB' : 'genA').done ? 0x40ff80 : 0xff2a10));
@@ -2051,7 +2266,7 @@ function spawnListFor() {
   return SPAWNS_IN;
 }
 function pickSpawn(list) {
-  const scored = list.map(s => { const d = Math.hypot(s.x - P.x, s.z - P.z); const los = d < 40 && hasLOS(s.x, s.z, P.x, P.z); return { s, score: (d < 9 ? -100 : 0) + (los ? -10 : 0) + Math.min(d, 40) * 0.3 + Math.random() * 6 }; });
+  const scored = list.map(s => { const d = Math.hypot(s.x - P.x, s.z - P.z); const los = d < 40 && hasLOS(s.x, s.z, P.x, P.z); return { s, score: (d < 9 ? -100 : 0) + (los ? -10 : 0) + Math.min(d, 40) * 0.3 - Math.max(0, d - 55) * 0.5 + Math.random() * 6 }; });
   scored.sort((a, b) => b.score - a.score); return scored.length ? scored[0].s : null;
 }
 function spawnEnemy(sp, big) {
@@ -2066,15 +2281,15 @@ function spawnEnemy(sp, big) {
   const pf = panFor(e.x, e.z); SFX.glitch(pf.pan, 0.15 + pf.vol * 0.4);
 }
 function removeEnemy(e) { world.remove(e.grp); e.mats.body.dispose(); e.mats.rim.dispose(); const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1); }
-function damageEnemy(e, dmg, at, dir) {
+function damageEnemy(e, dmg, at, dir, byPlayer) {
   e.hp -= dmg; e.flash = 1; e.stat = Math.max(e.stat, 0.6);
-  for (let k = 0; k < 6; k++) shards.spawn(at.x, at.y, at.z, -dir.x * rand(1, 4) + rand(-1, 1), rand(0, 3), -dir.z * rand(1, 4) + rand(-1, 1), rand(0.4, 1));
+  for (let k = 0; k < 6; k++) shards.spawn(at.x, at.y, at.z, dir.x * rand(1, 4) + rand(-1, 1), rand(0, 3), dir.z * rand(1, 4) + rand(-1, 1), rand(0.4, 1));
   if (e.state === 'chase') moveEnt(e, dir.x * 0.12, dir.z * 0.12, 0.45);
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0) killEnemy(e, byPlayer);
 }
-function killEnemy(e) {
+function killEnemy(e, byPlayer) {
   if (!enemies.includes(e)) return;
-  G.kills++;
+  G.kills++; if (byPlayer) { G.myKills++; if (JUGADOR === ARMADO && G.myKills === 10) warn('¡10 LLAVES! EN LA PELEA FINAL VAS A TENER LA MINIGUN', 3); }
   for (let k = 0; k < 40; k++) shards.spawn(e.x + rand(-0.3, 0.3), e.y + rand(-0.8, 0.8) * e.sc, e.z + rand(-0.3, 0.3), rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.6, 1.6));
   for (let k = 0; k < 12; k++) sparks.spawn(e.x, e.y, e.z, rand(-4, 4), rand(-1, 4), rand(-4, 4), rand(0.2, 0.5));
   const pf = panFor(e.x, e.z); SFX.keyDie(pf.pan, 0.4 + pf.vol * 0.5);
@@ -2088,9 +2303,9 @@ function updateEnemy(e, dt) {
   e.tgtT -= dt;
   if (e.tgtT <= 0) {
     e.tgtT = 0.5; e.tgt = null; let bd = Math.hypot(P.x - e.x, P.z - e.z);
-    for (const m of mates) { if (m.state === 'down') continue; const d = Math.hypot(m.x - e.x, m.z - e.z); if (d < bd - 1 && d < 14 && hasLOS(e.x, e.z, m.x, m.z)) { bd = d; e.tgt = m; } }
+    for (const m of mates) { if (m.state === 'down' || m.state === 'dead' || m.hostile) continue; const d = Math.hypot(m.x - e.x, m.z - e.z); if (d < bd - 1 && d < 14 && hasLOS(e.x, e.z, m.x, m.z)) { bd = d; e.tgt = m; } }
   }
-  const tg = e.tgt && e.tgt.state !== 'down' ? e.tgt : null;
+  const tg = e.tgt && e.tgt.state !== 'down' && e.tgt.state !== 'dead' && !e.tgt.hostile ? e.tgt : null;
   const gx0 = tg ? tg.x : P.x, gz0 = tg ? tg.z : P.z;
   const dx = gx0 - e.x, dz = gz0 - e.z, dist = Math.hypot(dx, dz);
   if (e.state === 'emerge') { e.grow = Math.min(1, e.grow + dt / 0.9); e.stat = 1 - e.grow; e.y = lerp(0.2, e.big ? 1.75 : 1.45, e.grow); if (e.grow >= 1) e.state = 'chase'; }
@@ -2157,6 +2372,7 @@ function shove() {
 function shoot() {
   const W = WEAPONS[P.weapon]; if (!W) return;
   if (P.reload > 0 || P.cd > 0) return;
+  if (P.weapon === 'minigun' && P.spin < 0.6) return;
   if (P.ammo <= 0) { SFX.click(); P.cd = 0.25; if (P.reserve > 0) startReload(); return; }
   P.ammo--; P.cd = W.cd; P.recoil = 1; G.shots++; P.spray = Math.min(1, P.spray + (W.auto ? 0.12 : 0.3)); if (P.weapon === 'escopeta') P.pump = 1;
   weaponSound(P.weapon, 0, 1); muzzle.visible = true; muzzle.material.rotation = Math.random() * 6; muzzleLight.intensity = P.weapon === 'escopeta' ? 4.5 : 3; G.muzzleT = 0.05;
@@ -2189,7 +2405,10 @@ function firePellet(o, dir, W, k) {
   }
   const hp = new THREE.Vector3().copy(o).addScaledVector(dir, hitE ? hitT : Math.min(t, 60));
   if (k < 3) { muzzle.getWorldPosition(_v1); tracer(_v1, hp); }
-  if (hitE) { damageEnemy(hitE, W.dmg, hp, dir); if (k === 0) { const pf = panFor(hitE.x, hitE.z); SFX.glitch(pf.pan, 0.2); } return true; }
+  let hitJ = null;
+  for (const mj of mates) { if (!mj.hostile) continue; for (const [oy, r] of [[1.25, 0.45], [1.85, 0.25]]) { const lx = o.x - mj.x, ly = o.y - oy, lz = o.z - mj.z, b = lx * dir.x + ly * dir.y + lz * dir.z, c = lx * lx + ly * ly + lz * lz - r * r, disc = b * b - c; if (disc < 0) continue; const tt = -b - Math.sqrt(disc); if (tt > 0 && tt < hitT) { hitT = tt; hitE = null; hitJ = mj; } } }
+  if (hitJ) { hitJoe(hitJ, W.dmg); const hj = new THREE.Vector3().copy(o).addScaledVector(dir, hitT); if (k < 3) { muzzle.getWorldPosition(_v1); tracer(_v1, hj); } for (let q = 0; q < 4; q++) sparks.spawn(hj.x, hj.y, hj.z, rand(-2, 2), rand(0, 2), rand(-2, 2), 0.3); return true; }
+  if (hitE) { damageEnemy(hitE, W.dmg, hp, dir, true); if (k === 0) { const pf = panFor(hitE.x, hitE.z); SFX.glitch(pf.pan, 0.2); } return true; }
   if (kind !== 'none' && k < 3) {
     for (let q = 0; q < 6; q++) sparks.spawn(hp.x, hp.y, hp.z, nrm[0] * rand(1, 4) + rand(-1.5, 1.5), nrm[1] * rand(1, 3) + rand(0, 2.5), nrm[2] * rand(1, 4) + rand(-1.5, 1.5), rand(0.15, 0.45));
     const h = holes[holeK]; holeK = (holeK + 1) % holes.length;
@@ -2234,9 +2453,9 @@ addEventListener('keydown', e => {
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
-  if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { openSelect(); return; }
-  if (state === 'select' && e.code === 'Enter') { startFromSelect(); return; }
-  if ((state === 'intro' || state === 'outro') && ['Enter', 'Space', 'Escape'].includes(e.code)) { skipCine(); return; }
+  if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); openSelect(); return; }
+  if (state === 'select' && e.code === 'Enter') { e.preventDefault(); startFromSelect(); return; }
+  if ((state === 'intro' || state === 'outro') && ['Enter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); skipCine(); return; }
   if (state === 'play') {
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyF') P.flashOn = !P.flashOn;
@@ -2294,14 +2513,17 @@ renderer.domElement.addEventListener('touchstart', e => {
 addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === stick.id) moveStick(t);
+    if (t.identifier === fireTouch.id && state === 'play' && !paused) { const dx = t.clientX - fireTouch.x, dy = t.clientY - fireTouch.y; fireTouch.x = t.clientX; fireTouch.y = t.clientY; P.yawT -= dx * 0.005; P.pitchT = clamp(P.pitchT - dy * 0.005, -1.35, 1.35); P.lookVX = dx; P.lookVY = dy; }
     if (t.identifier === look.id && state === 'play' && !paused) { const dx = t.clientX - look.x, dy = t.clientY - look.y; look.x = t.clientX; look.y = t.clientY; P.yawT -= dx * 0.005; P.pitchT = clamp(P.pitchT - dy * 0.005, -1.35, 1.35); P.lookVX = dx; P.lookVY = dy; }
   }
 }, { passive: true });
 addEventListener('touchend', e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) endStick(); if (t.identifier === look.id) look.id = null; } }, { passive: true });
-addEventListener('touchcancel', () => { endStick(); look.id = null; input.fire = false; }, { passive: true });
+addEventListener('touchcancel', () => { endStick(); look.id = null; input.fire = false; fireTouch.id = null; }, { passive: true });
 const tbtn = (id, down, up) => { const el = $(id); el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); down(); }, { passive: false }); el.addEventListener('touchend', e => { e.preventDefault(); el.classList.remove('on'); if (up) up(); }, { passive: false }); };
 let touchRun = false, touchUse = false;
-tbtn('#bfire', () => { input.fire = true; attack(); }, () => { input.fire = false; });
+const fireTouch = { id: null, x: 0, y: 0 }, bfire = $('#bfire');
+bfire.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); const t = e.changedTouches[0]; fireTouch.id = t.identifier; fireTouch.x = t.clientX; fireTouch.y = t.clientY; bfire.classList.add('on'); input.fire = true; attack(); }, { passive: false });
+bfire.addEventListener('touchend', e => { e.preventDefault(); bfire.classList.remove('on'); input.fire = false; fireTouch.id = null; }, { passive: false });
 tbtn('#breload', () => startReload());
 tbtn('#buse', () => { touchUse = true; pressUse(); }, () => { touchUse = false; });
 tbtn('#brun', () => { touchRun = !touchRun; $('#brun').classList.toggle('on', touchRun); }, () => $('#brun').classList.toggle('on', touchRun));
@@ -2348,6 +2570,7 @@ $('#skip').addEventListener('click', e => { e.stopPropagation(); skipCine(); });
 $('#btn-resume').addEventListener('click', resumeGame);
 $('#btn-retry').addEventListener('click', retry);
 $('#btn-again').addEventListener('click', openSelect);
+$('#btn-refight').addEventListener('click', refight);
 ui.pause.addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') resumeGame(); });
 
 // ============================ update de juego ============================
@@ -2398,10 +2621,10 @@ function updatePlay(dt) {
   DOORS.forEach(d => { d.t = clamp(d.t + (d.open ? dt : -dt) * (d === RAMP ? 0.6 : 1.2), 0, 1); d.mesh.position.y = WH / 2 + d.t * (WH - 0.3); });
   // médico: cura al grupo de a poco
   const med = JUGADOR === MEDICO ? P : mateOf(MEDICO);
-  if (med && (med === P ? !P.dead : med.state !== 'down')) {
+  if (med && (med === P ? !P.dead : (med.state !== 'down' && med.state !== 'dead' && !med.hostile))) {
     if (med !== P && Math.hypot(P.x - med.x, P.z - med.z) < 7 && !P.dead) P.hp = Math.min(100, P.hp + dt * 1.5);
     if (med === P) P.hp = Math.min(100, P.hp + dt * 0.8);
-    mates.forEach(m => { if (m.state !== 'down' && m !== med && Math.hypot(m.x - med.x, m.z - med.z) < 7) m.hp = Math.min(100, m.hp + dt * 1.5); });
+    mates.forEach(m => { if (m.state !== 'down' && m.state !== 'dead' && !m.hostile && m !== med && Math.hypot(m.x - med.x, m.z - med.z) < 7) m.hp = Math.min(100, m.hp + dt * 1.5); });
   }
   // interacción
   currentInteract = null;
@@ -2431,6 +2654,7 @@ function updatePlay(dt) {
   P.pump = Math.max(0, P.pump - dt * 3);
   if (P.weapon) {
     const W = WEAPONS[P.weapon];
+    P.spin = clamp((P.spin || 0) + (input.fire && P.weapon === 'minigun' ? dt * 2 : -dt * 1.5), 0, 1);
     if (input.fire && !paused && W.auto) attack();
     if (P.reload > 0) {
       P.reload -= dt; if (P.reload < 0.6 && !P.reloadSfx) { P.reloadSfx = 1; SFX.reload(1); }
@@ -2463,15 +2687,17 @@ function updatePlay(dt) {
   enemies.slice().forEach(e => updateEnemy(e, dt));
   // director de llaves
   const n = ['genA', 'genB', 'reactor'].filter(id => task(id).done).length;
-  const maxAlive = G.final ? 9 : 3 + n, interval = G.final ? 3 : [8.5, 6.5, 5.5, 4.5][n];
+  const surf = isSurfaceCell(pi, pj) || P.z > SHIP_D;
+  const maxAlive = G.finalFight ? 14 : G.final ? 9 : 3 + n + (surf ? 5 : 0), interval = G.finalFight ? 1.5 : G.final ? 3 : [8.5, 6.5, 5.5, 4.5][n] * (surf ? 0.55 : 1);
   G.spawnT -= dt;
   if (G.keysIn && G.spawnT <= 0 && P.wake >= 1) {
     G.spawnT = interval * rand(0.7, 1.3);
-    if (enemies.length < maxAlive) spawnEnemy(pickSpawn(spawnListFor()), Math.random() < [0.05, 0.15, 0.25, 0.3][n]);
+    if (enemies.length < maxAlive) spawnEnemy(pickSpawn(spawnListFor()), Math.random() < (G.finalFight ? 0.35 : [0.05, 0.15, 0.25, 0.3][n]));
   }
   G.alarmT -= dt; if (G.alarmT <= 0) { G.alarmT = G.power ? 9 : 4.5; SFX.alarm(0.09 * (1 - P.outside * 0.7)); }
   if (P.hp < 35 && !P.dead) { G.heartT -= dt; if (G.heartT <= 0) { G.heartT = 0.9; SFX.heart(); } }
-  if (P.dead) { P.deathT += dt; if (P.deathT > 2.2 && state === 'play') { state = 'dead'; show(ui.dead, true); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false); if (document.pointerLockElement) document.exitPointerLock(); $('#btn-retry').focus(); } }
+  if (G.finalFight && !P.dead) { G.fightT -= dt; if (G.joeControlAt !== null && G.fightT <= G.joeControlAt) { G.joeControlAt = null; controlJoe(); } if (G.fightT <= 0) { endFight(); return; } }
+  if (P.dead) { P.deathT += dt; if (P.deathT > 2.2 && state === 'play' && G.finalFight) { startEnding('nadie'); return; } if (P.deathT > 2.2 && state === 'play') { state = 'dead'; show(ui.dead, true); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false); if (document.pointerLockElement) document.exitPointerLock(); $('#btn-retry').focus(); } }
   P.hurtT = Math.max(0, P.hurtT - dt * 1.4); G.glitch = Math.max(0, G.glitch - dt * 2.5); G.shake = Math.max(0, G.shake - dt * 1.2); G.hitT = Math.max(0, G.hitT - dt);
 }
 function updateLights(dt, cine) {
@@ -2523,6 +2749,7 @@ function updateCamera(dt) {
   const working = !!G.holdKey || !!G.skill;
   const wk = working ? Math.sin(T * 12) * 0.02 : 0;
   gun.position.set(GUN_BASE.x - P.lookVX * 0.0004 + sway * 0.3, GUN_BASE.y + P.lookVY * 0.0004 + bob * 0.4 - rl * 0.08 - (P.dead ? 0.3 : 0) - (1 - wakeK) * 0.3 + wk, GUN_BASE.z + P.recoil * (P.weapon === 'escopeta' ? 0.07 : 0.035) - P.swing * 0.12);
+  minigun.userData.barrels.rotation.z += dt * (P.spin || 0) * 30;
   if (shotgun.userData.pump) shotgun.userData.pump.position.z = -0.26 + Math.sin(P.pump * Math.PI) * 0.07;
   if (P.weapon === 'pistola') gun.rotation.set(0.04 + P.recoil * 0.22 - rl * 0.5, 0.13 + P.lookVX * 0.001, -0.06 + rl * 0.7 + Math.sin(P.bobT * 0.5) * 0.02 * m);
   else if (P.weapon) gun.rotation.set(0.02 + P.recoil * (P.weapon === 'escopeta' ? 0.2 : 0.06) - rl * 0.5, 0.05 + P.lookVX * 0.001, -0.03 + rl * 0.6 + Math.sin(P.bobT * 0.5) * 0.02 * m);
@@ -2542,10 +2769,12 @@ function updateHUD(dt) {
   // objetivos
   const gA = task('genA').done, gB = task('genB').done, n = (gA ? 1 : 0) + (gB ? 1 : 0);
   let o = '<div class="lab">OBJETIVO</div>';
-  if (n < 2) o += `<div>Arreglen los generadores (${n}/2)</div>`;
+  if (G.finalFight) { const sl = Math.max(0, Math.ceil(G.fightT)); o += `<div>PELEA FINAL · El rescate llega en ${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')}</div><div class="lab small">Si agarran a alguien y nadie lo levanta en 15 s, muere.</div>`; }
+  else if (n < 2) o += `<div>Arreglen los generadores (${n}/2)</div>`;
   else if (!task('reactor').done) o += '<div>Arreglen el reactor (ingeniería)</div>';
   else o += '<div>Bajen por la rampa y prendan la baliza en la superficie</div>';
   o += `<div class="lab small">El grupo va solo a la misión. Si te quedás atrás, te esperan.</div><div class="lab small">${JUGADOR === ARMADO ? 'Sos el tirador: cuidá al grupo.' : P.weapon ? `Tenés ${WEAPONS[P.weapon].name.toLowerCase()}: ayudá a Case Oh a cuidar al grupo.` : 'No tenés arma: buscá una por la nave (mirá el plano) o quedate cerca de Case Oh.'}</div>`;
+  if (JUGADOR === ARMADO && !G.finalFight) o += `<div class="lab small">Llaves que mataste: ${G.myKills}/10 ${G.myKills >= 10 ? '· MINIGUN ASEGURADA' : 'para ganar la minigun en la pelea final'}</div>`;
   if (G.side === 'active') o += '<div class="side">SECUNDARIA · Arreglen la antena de afuera (opcional)</div>';
   if (G.side === 'done') o += '<div class="side done">SECUNDARIA · Antena arreglada ✓</div>';
   setText(ui.obj, 'obj', o);
@@ -2554,7 +2783,7 @@ function updateHUD(dt) {
   TRIPULACION.forEach((c, k) => {
     let st, hp, cls = '';
     if (k === JUGADOR) { st = 'VOS'; hp = P.hp; cls = 'me'; }
-    else { const m = mateOf(k); hp = m.hp; st = m.state === 'down' ? 'AGARRADO' : m.working ? 'ARREGLANDO' : m.waiting ? 'ESPERÁNDOTE' : (m.weapon && m.tgt ? 'DISPARANDO' : 'OK'); if (m.state === 'down') cls = 'dn'; }
+    else { const m = mateOf(k); hp = m.hp; st = m.state === 'dead' ? 'MUERTO' : m.hostile ? 'CONTROLADO' : m.state === 'down' ? (G.finalFight ? `AGARRADO ${Math.max(0, Math.ceil(15 - m.downT))}s` : 'AGARRADO') : m.working ? 'ARREGLANDO' : m.waiting ? 'ESPERÁNDOTE' : (m.weapon && m.tgt ? 'DISPARANDO' : 'OK'); if (m.state === 'down' || m.state === 'dead' || m.hostile) cls = 'dn'; }
     cr += `<div class="cw ${cls}"><span class="nm">${c.nombre}</span> <span class="rl">${c.rol}</span> <span class="mini"><i style="width:${clamp(hp, 0, 100)}%"></i></span> <span class="st">${st}</span></div>`;
   });
   setText(ui.crew, 'crew', cr);
@@ -2564,8 +2793,8 @@ function updateHUD(dt) {
   const main = MAIN_ORDER.map(task).filter(taskReady);
   if (main.length) { let b = main[0], bd = 1e9; main.forEach(t => { const dd = Math.hypot(t.x - P.x, t.z - P.z); if (dd < bd) { bd = dd; b = t; } }); tg.push({ x: b.x, z: b.z, name: b.name, cls: '' }); }
   if (G.side === 'active') tg.push({ x: ANTENNA.x, z: ANTENNA.z, name: 'ANTENA', cls: 'm2' });
-  mates.forEach(m => { if (m.state === 'down') tg.push({ x: m.x, z: m.z, name: 'LEVANTAR A ' + m.c.nombre, cls: 'm3' }); });
-  { const al = mates.filter(m => m.state !== 'down'); if (al.length) { const ax = al.reduce((a, m) => a + m.x, 0) / al.length, az = al.reduce((a, m) => a + m.z, 0) / al.length; if (Math.hypot(ax - P.x, az - P.z) > 12) tg.push({ x: ax, z: az, name: al.some(m => m.waiting) ? 'EL GRUPO TE ESPERA' : 'GRUPO', cls: 'm2' }); } }
+  mates.forEach(m => { if (m.state === 'down') tg.push({ x: m.x, z: m.z, name: 'LEVANTAR A ' + m.c.nombre, cls: 'm3' }); if (m.hostile) tg.push({ x: m.x, z: m.z, name: 'JOE CONTROLADO', cls: 'm3' }); });
+  { const al = mates.filter(m => m.state !== 'down' && m.state !== 'dead' && !m.hostile); if (al.length) { const ax = al.reduce((a, m) => a + m.x, 0) / al.length, az = al.reduce((a, m) => a + m.z, 0) / al.length; if (Math.hypot(ax - P.x, az - P.z) > 12) tg.push({ x: ax, z: az, name: al.some(m => m.waiting) ? 'EL GRUPO TE ESPERA' : 'GRUPO', cls: 'm2' }); } }
   let mk = '';
   tg.forEach(t => { const dx = t.x - P.x, dz = t.z - P.z, dist = Math.round(Math.hypot(dx, dz)); const ang = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz); mk += `<div class="${t.cls}"><span class="arr" style="transform:rotate(${ang.toFixed(2)}rad)">▲</span> ${t.name} · ${dist} m</div>`; });
   ui.marker.innerHTML = mk;
@@ -2599,11 +2828,11 @@ function drawMap() {
   WEAPON_PICKUPS.forEach(w => { if (w.taken) return; g.fillStyle = '#ffbf5a'; g.beginPath(); g.moveTo(w.x / C * s, w.z / C * s - s * 0.4); g.lineTo(w.x / C * s + s * 0.35, w.z / C * s + s * 0.3); g.lineTo(w.x / C * s - s * 0.35, w.z / C * s + s * 0.3); g.closePath(); g.fill(); });
   mark(task('genA'), 'A'); mark(task('genB'), 'B'); mark(task('reactor'), 'R'); mark(task('beacon'), '!');
   if (G.side !== 'hidden') mark(task('antena'), 'T');
-  mates.forEach(m => { g.fillStyle = m.state === 'down' ? '#ff3b2f' : '#' + m.c.color.toString(16).padStart(6, '0'); g.beginPath(); g.arc(m.x / C * s, m.z / C * s, s * 0.3, 0, 7); g.fill(); });
+  mates.forEach(m => { g.fillStyle = m.state === 'dead' ? '#555' : m.hostile ? '#ff00ff' : m.state === 'down' ? '#ff3b2f' : '#' + m.c.color.toString(16).padStart(6, '0'); g.beginPath(); g.arc(m.x / C * s, m.z / C * s, s * 0.3, 0, 7); g.fill(); });
   const px = P.x / C * s, pz = P.z / C * s;
   g.save(); g.translate(px, pz); g.rotate(-P.yaw); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, -s * 0.55); g.lineTo(s * 0.35, s * 0.4); g.lineTo(-s * 0.35, s * 0.4); g.closePath(); g.fill(); g.restore();
   g.fillStyle = '#7dff9a'; g.textAlign = 'left'; g.font = `${Math.max(14, Math.floor(s * 0.7))}px VT323, monospace`;
-  g.fillText('PUENTE', 13 * s, 0.5 * s); g.fillText('BODEGA', 10 * s, 16.5 * s); g.fillText('EXTERIOR', 29.6 * s, 21.5 * s); g.fillText('SUPERFICIE DE JÚPITER', 7 * s, 25.6 * s); g.fillStyle = '#ffbf5a'; g.fillText('▲ ARMA', 0.5 * s, 46.4 * s);
+  g.fillText('PUENTE', 13 * s, 0.5 * s); g.fillText('BODEGA', 10 * s, 16.5 * s); g.fillText('EXTERIOR', 29.6 * s, 21.5 * s); g.fillText('SUPERFICIE DE JÚPITER', 2 * s, 25.7 * s); g.fillStyle = '#ffbf5a'; g.fillText('▲ ARMA', 1 * s, 78.4 * s);
 }
 
 // ============================ título (fondo) ============================
@@ -2635,7 +2864,7 @@ function frame(nowMs) {
   U.time.value = T;
   if (state === 'title' || state === 'select' || state === 'end') { updateTitle(dt); return; }
   if (state === 'intro') { if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) show(ui.sub, false); } updateIntro(dt); return; }
-  if (state === 'outro') { if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) show(ui.sub, false); } updateOutro(dt); return; }
+  if (state === 'outro') { if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) show(ui.sub, false); } (G.cineKind === 'rescue' ? updateRescue : G.cineKind === 'lost' ? updateLost : updateOutro)(dt); return; }
   if (!paused && state === 'play') updatePlay(dt);
   if (!paused) { sparks.update(dt, 9); shards.update(dt, 6); ash.update(dt, -0.3); }
   if (state === 'play' || state === 'dead') { updateLights(paused ? 0 : dt); updateCamera(dt); updateHUD(paused ? 0 : dt); }
@@ -2658,7 +2887,8 @@ window.__juego = {
   choose(k) { pick = k; JUGADOR = k; setViewModel(); setupMates(); ui.camid.textContent = 'CAM-0' + (k + 1) + ' · ' + yo().nombre; },
   jumpIntro(t) { if (state !== 'intro') startCine('intro'); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   play() { show(ui.title, false); show(ui.select, false); show(ui.cine, false); state = 'play'; startPlay(true); paused = false; show(ui.pause, false); P.wake = 1; },
-  outro(t = 0) { startOutro(); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
+  ending(kind) { startEnding(kind); }, fight() { startFinalFight(); }, controlJoe, endFight,
+  outro(t = 0) { G.endKind = 'sacrificio'; startOutro(); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   spawn(big) { spawnEnemy(pickSpawn(spawnListFor()), big); }, tp(i, j, yaw = 0) { P.x = cx(i); P.z = cx(j); P.yaw = P.yawT = yaw; placeMates(P.x, P.z); },
   sim(sec) { for (let k = 0; k < sec * 20; k++) { T += 0.05; if (state === 'play' && !paused) updatePlay(0.05); updateLights(0.05); } },
   aiTask: () => aiTask(), task, completeTask, sabotage, attack, takeWeapon, WEAPON_PICKUPS, giveMateWeapon,
