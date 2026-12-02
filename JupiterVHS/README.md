@@ -36,6 +36,25 @@ Al terminar podés reintentar solo la pelea final. El juego recuerda cuántos fi
 El grupo tiene una misión entre todos y va solo a la tarea que toca; no te sigue todo el tiempo. Si te quedás muy atrás, frenan y te esperan (antes si tenés arma, porque cuentan con vos para cubrirlos).
 Sin arma, el clic es un **empujón** que aleja y frena a las llaves. Si agarran a alguien, mantené E al lado para levantarlo.
 
+## Tipos de llave
+Cuanto más rápida, menos vida. Cada una tiene su color de contorno y una barra de vida cuando la lastimás.
+| Llave | Vida | Velocidad | Notas |
+|---|---|---|---|
+| Normal | 4 | media | blanca |
+| Rápida | 2 | muy rápida | roja, chica |
+| Grande | 12 | lenta | violeta, pega fuerte |
+| Gigante | 30 | muy lenta | dorada, solo afuera |
+| Mini | 1 | rápida | verde, las fabrica la llave madre |
+| **Llave madre** | 220 | no se mueve | roja enorme: fabrica mini llaves cuando hay alguien cerca. Barra de vida arriba de la pantalla. Hay una en la superficie y al romperla tira botiquines y balas. |
+
+## Modo infinito
+En el menú, **∞ MODO INFINITO**: elegís personaje y arrancás en la superficie con el grupo (si no sos Case Oh, con una pistola).
+Las llaves vienen por rondas y cada ronda trae más y más difíciles (rápidas desde la ronda 2, grandes desde la 3, gigantes desde la 5, y una llave madre cada 5 rondas).
+- **+100 puntos** por cada ronda superada y **+5 puntos** por cada llave.
+- Entre rondas se levantan los compañeros caídos y vuelven balas y algunas armas.
+- Si agarran a un compañero y nadie lo levanta en 15 segundos, muere. Si te matan a vos, se termina.
+- El récord queda guardado en el navegador.
+
 ## Armas
 Hay armas tiradas por la nave y la superficie (en el plano aparecen como triángulos amarillos):
 - **Pistola** (12 balas): en el puente y en ingeniería.

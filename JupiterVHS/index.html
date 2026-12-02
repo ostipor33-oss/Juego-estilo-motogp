@@ -60,8 +60,10 @@ body{font-family:var(--osd);color:var(--ink);touch-action:none;user-select:none;
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;text-shadow:var(--glow);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .screen .wrap{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;max-width:62ch}
 .panel{background:rgba(0,0,0,.62);padding:20px 28px;border:1px solid rgba(236,230,214,.25)}
+.btnrow{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#title{overflow-y:auto;align-items:safe center;padding-block:12px}
 .tape{font-size:22px;color:var(--dim);letter-spacing:.12em}
-h1{margin:0;font-weight:normal;font-size:clamp(52px,10vw,118px);line-height:.9;letter-spacing:.02em;text-wrap:balance}
+h1{margin:0;font-weight:normal;font-size:clamp(44px,min(9vw,13vh),110px);line-height:.9;letter-spacing:.02em;text-wrap:balance}
 h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;text-wrap:balance}
 .btn{font-family:var(--osd);font-size:32px;color:var(--ink);background:rgba(0,0,0,.35);border:2px solid var(--ink);padding:2px 26px;cursor:pointer;text-shadow:var(--glow)}
 .btn:hover,.btn:focus-visible{background:var(--ink);color:#000;text-shadow:none;outline:none}
@@ -84,6 +86,8 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
 #brun{right:calc(40px + env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:62px;height:62px}
 #bmap{right:calc(18px + env(safe-area-inset-right,0px));top:calc(128px + env(safe-area-inset-top,0px));width:54px;height:54px;border-radius:6px!important}
 #touch .tb.on{background:rgba(236,230,214,.5);color:#000}
+#boss{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(420px,60vw);text-align:center;font-size:20px;color:var(--red)}
+#boss .bb{height:10px;border:1px solid var(--red);margin-top:3px}#boss .bb i{display:block;height:100%;width:100%;background:var(--red)}
 #crew{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));font-size:18px;line-height:1.15;text-align:right}
 .cw .rl{color:var(--dim)}.cw .st{display:inline-block;min-width:10ch;text-align:left;color:var(--green)}
 .cw.dn .st,.cw.dn .nm{color:var(--red)}.cw.me .st{color:var(--amber)}
@@ -129,6 +133,7 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
     <div id="hitm"></div>
     <div id="prompt" hidden><span id="ptxt"></span><div class="bar" id="pbar"><i></i></div></div>
     <div id="warn" hidden></div>
+    <div id="boss" hidden><div class="bn">LLAVE MADRE</div><div class="bb"><i></i></div></div>
     <div class="bl med">
       <div id="hprow">VITAL <span class="vbar"><i id="hpbar"></i></span></div>
       <div id="o2row" hidden>O₂ <span class="vbar"><i id="o2bar"></i></span></div>
@@ -160,14 +165,15 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
     <div class="wrap">
       <div class="tape">CINTA 07 · GRABACIÓN RECUPERADA · SP</div>
       <h1>LAS LLAVES<br>DE JÚPITER</h1>
-      <button class="btn" id="btn-play">▶ REPRODUCIR</button>
+      <div class="btnrow"><button class="btn" id="btn-play">▶ HISTORIA</button><button class="btn" id="btn-endless">∞ MODO INFINITO</button></div>
+      <div class="ctrls" id="recordtxt"></div>
       <div class="ctrls"><kbd>WASD</kbd> moverte · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> disparar (Case Oh) o empujar · <kbd>R</kbd> recargar · <kbd>E</kbd> arreglar / usar · <kbd>Shift</kbd> correr · <kbd>F</kbd> linterna · <kbd>Tab</kbd> plano</div>
       <div class="ctrls">En el celu: joystick a la izquierda, arrastrá a la derecha para mirar. Usá auriculares.</div>
     </div>
   </div>
   <div id="select" class="screen" hidden>
     <div class="wrap">
-      <div class="tape">ELEGÍ CON QUIÉN JUGAR · CADA UNO TIENE SU ROL</div>
+      <div class="tape" id="seltape">ELEGÍ CON QUIÉN JUGAR · CADA UNO TIENE SU ROL</div>
       <div class="cards" id="cards"></div>
       <div id="seldesc"></div>
       <button class="btn" id="btn-start">▶ JUGAR</button>
@@ -180,7 +186,7 @@ h2{margin:0;font-weight:normal;font-size:clamp(40px,7vw,80px);line-height:.95;te
     <div class="wrap panel"><div class="tape">CAM-01 · SIN SEÑAL</div><h2>SEÑAL PERDIDA</h2><button class="btn" id="btn-retry">↻ REINTENTAR</button><div class="ctrls">Volvés a la bodega con el grupo. Lo que arreglaron sigue arreglado.</div></div>
   </div>
   <div id="end" class="screen" hidden>
-    <div class="wrap panel"><div class="tape" id="endtag">FIN DE LA CINTA 07</div><h2 id="endtitle">SE QUEDARON EN JÚPITER</h2><div class="ctrls" id="endnote"></div><div class="stats" id="stats"></div><button class="btn" id="btn-refight" hidden>↻ REINTENTAR LA PELEA FINAL</button><button class="btn" id="btn-again">↻ JUGAR DE NUEVO</button></div>
+    <div class="wrap panel"><div class="tape" id="endtag">FIN DE LA CINTA 07</div><h2 id="endtitle">SE QUEDARON EN JÚPITER</h2><div class="ctrls" id="endnote"></div><div class="stats" id="stats"></div><button class="btn" id="btn-refight" hidden>↻ REINTENTAR LA PELEA FINAL</button><button class="btn" id="btn-again">↻ JUGAR DE NUEVO</button><button class="btn" id="btn-menu">MENÚ PRINCIPAL</button></div>
   </div>
 </div>
 
@@ -532,6 +538,7 @@ function buildMap() {
   for (let k = 0; k < 16; k++) { const x = 2 + Math.floor(RR() * 66), y = 27 + Math.floor(RR() * 49); if (m[y][x] !== 'u') continue; put(x, y, k % 2 ? 'h' : 'a'); }
   // lugares de armas: siempre libres
   many(['14,33', '24,39', '30,40', '52,35', '60,55', '25,62', '48,70', '8,50', '44,47'], 'u');
+  [[58, 40], [10, 66], [60, 70], [22, 46]].forEach(([x, y]) => carve(x - 1, y - 1, x + 1, y + 1, 'u'));
   put(3, 8, 'Z');
   put(16, 2, 'B');
   put(4, 18, 'G'); put(28, 23, 'G');
@@ -1032,7 +1039,7 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
 }`;
 function keyMaterials() {
-  const uni = { time: { value: 0 }, seed: { value: Math.random() * 100 }, jit: { value: 0.05 }, grow: { value: 1 }, stat: { value: 0 }, flash: { value: 0 } };
+  const uni = { time: { value: 0 }, seed: { value: Math.random() * 100 }, jit: { value: 0.05 }, grow: { value: 1 }, stat: { value: 0 }, flash: { value: 0 }, rimCol: { value: new THREE.Color(0.86, 0.84, 0.78) } };
   const body = new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: KEY_VS,
     fragmentShader: `uniform float time,stat,flash; varying vec3 vP;
@@ -1042,9 +1049,9 @@ function keyMaterials() {
   });
   const rim = new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: KEY_VS,
-    fragmentShader: `uniform float time,seed,flash; varying vec3 vP;
+    fragmentShader: `uniform float time,seed,flash; uniform vec3 rimCol; varying vec3 vP;
     float h(float n){ return fract(sin(n)*43758.5453); }
-    void main(){ float f=0.55+0.45*h(floor(time*18.0)+seed); vec3 c=vec3(0.86,0.84,0.78)*f; c=mix(c,vec3(1.0,0.3,0.2),flash*0.7);
+    void main(){ float f=0.55+0.45*h(floor(time*18.0)+seed); vec3 c=rimCol*f; c=mix(c,vec3(1.0,0.3,0.2),flash*0.7);
       gl_FragColor=vec4(c,1.0); }`
   });
   return { uni, body, rim };
@@ -1316,12 +1323,12 @@ function resetPlayer() {
 }
 function resetGame(full) {
   if (full) {
-    Object.assign(G, { finalFight: false, endKind: null, fightSnap: null, myKills: 0, cineKind: null, keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
+    Object.assign(G, { colosoMuerto: false, finalFight: false, endKind: null, fightSnap: null, myKills: 0, cineKind: null, keysIn: false, firstKill: false, side: 'hidden', kills: 0, shots: 0, hits: 0, time: 0, deaths: 0, sabotages: 0, power: false, spawned: {}, myWeapon: JUGADOR === ARMADO ? 'fusil' : null, weaponsFound: 0 });
     resetWeaponPickups(); mates.forEach(m => { if (m.k !== ARMADO) removeMateWeapon(m); });
     TASKS.forEach(t => Object.assign(t, { prog: 0, done: false, sab: null, rolled: false }));
     RAMP.locked = true; RAMP.open = false; RAMP.t = 0;
   }
-  Object.assign(G, { playT: 0, radioQ: [], radioCur: null, radioT: 0, alarmT: 2, spawnT: 9, lightT: 7, flash: 0, glitch: 0, shake: 0, hold: 0, holdKey: null,
+  Object.assign(G, { colosoVivo: false, playT: 0, radioQ: [], radioCur: null, radioT: 0, alarmT: 2, spawnT: 9, lightT: 7, flash: 0, glitch: 0, shake: 0, hold: 0, holdKey: null,
     final: task('beacon').rolled, heartT: 0, hitT: 0, mapOpen: false, lampT: 0, skill: null, warnMsg: '', warnT: 0, fields: new Map() });
   enemies.slice().forEach(e => removeEnemy(e)); enemies.length = 0;
   PICKUPS.forEach(p => { if (p.fixed) { p.active = true; p.t = 0; } });
@@ -1346,7 +1353,7 @@ const ui = {
   obj: $('#obj'), marker: $('#marker'), prompt: $('#prompt'), ptxt: $('#ptxt'), pbar: $('#pbar i'), pbarWrap: $('#pbar'), hpbar: $('#hpbar'), o2bar: $('#o2bar'), o2row: $('#o2row'), hprow: $('#hprow'),
   ammo: $('#ammo'), reloading: $('#reloading'), ts: $('#ts'), warn: $('#warn'), hitm: $('#hitm'), camid: $('#camid'), mapwrap: $('#mapwrap'), mapcv: $('#mapcv'), touch: $('#touch'),
   title: $('#title'), pause: $('#pause'), dead: $('#dead'), end: $('#end'), select: $('#select'), crew: $('#crew'),
-  wname: $('#wname'), skill: $('#skill'), skZone: $('#skill .sk-zone'), skNeedle: $('#skill .sk-needle'), skTitle: $('#skill .sk-t'),
+  boss: $('#boss'), bossFill: $('#boss .bb i'), wname: $('#wname'), skill: $('#skill'), skZone: $('#skill .sk-zone'), skNeedle: $('#skill .sk-needle'), skTitle: $('#skill .sk-t'),
 };
 function show(el, on) { el.hidden = !on; }
 let subTimer = 0;
@@ -2053,7 +2060,7 @@ function updateMates(dt) {
     if (m.state === 'down' || m.state === 'dead') {
       inner.rotation.x = lerp(inner.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 8)); inner.position.y = lerp(inner.position.y, 0.25, 1 - Math.exp(-dt * 8));
       m.fig.position.set(m.x, 0, m.z); m.tag.position.set(m.x, 1.0, m.z); m.tag.visible = m.state === 'down';
-      if (m.state === 'down' && G.finalFight) { m.downT += dt; if (m.downT > 15) killMate(m); }
+      if (m.state === 'down' && (G.finalFight || MODE === 'infinito')) { m.downT += dt; if (m.downT > 15) killMate(m); }
       continue;
     }
     if (m.hostile) {
@@ -2269,18 +2276,146 @@ function pickSpawn(list) {
   const scored = list.map(s => { const d = Math.hypot(s.x - P.x, s.z - P.z); const los = d < 40 && hasLOS(s.x, s.z, P.x, P.z); return { s, score: (d < 9 ? -100 : 0) + (los ? -10 : 0) + Math.min(d, 40) * 0.3 - Math.max(0, d - 55) * 0.5 + Math.random() * 6 }; });
   scored.sort((a, b) => b.score - a.score); return scored.length ? scored[0].s : null;
 }
-function spawnEnemy(sp, big) {
-  if (!sp) return;
-  const geo = KEY_GEOS[Math.floor(Math.random() * KEY_GEOS.length)], mats = keyMaterials();
-  const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo.rim, mats.rim)); grp.add(new THREE.Mesh(geo.body, mats.body)); world.add(grp);
-  const sc = big ? 1.4 : 1.0 + Math.random() * 0.15; grp.scale.setScalar(sc);
-  const e = { grp, mats, x: sp.x + rand(-0.5, 0.5), z: sp.z + rand(-0.5, 0.5), y: 0.2, sc, big, hp: big ? 12 : 4, speed: big ? 2.1 : rand(2.6, 3.5), dmg: big ? 24 : 13,
-    state: 'emerge', grow: 0, t: Math.random() * 10, seed: Math.random() * 100, freq: rand(1.5, 3.2), atk: 0.6, blink: rand(3, 7), flash: 0, stat: 1, lunge: 0, jingleT: rand(1, 4), wander: rand(0, 6), stun: 0, tgt: null, tgtT: 0 };
-  enemies.push(e);
-  for (let k = 0; k < 14; k++) shards.spawn(e.x, 0.3, e.z, rand(-1, 1), rand(1, 4), rand(-1, 1), rand(0.4, 0.9));
-  const pf = panFor(e.x, e.z); SFX.glitch(pf.pan, 0.15 + pf.vol * 0.4);
+// ---------- tipos de llave: cuanto más rápida, menos vida ----------
+const KEY_TYPES = {
+  normal:  { name: 'LLAVE',        hp: 4,   speed: [2.6, 3.5], sc: [1.0, 1.15], dmg: 13, y: 1.45, rim: [0.86, 0.84, 0.78], atk: 1.0 },
+  rapida:  { name: 'LLAVE RÁPIDA', hp: 2,   speed: [5.2, 6.2], sc: [0.65, 0.75], dmg: 8, y: 1.05, rim: [1.0, 0.35, 0.25], atk: 0.7 },
+  grande:  { name: 'LLAVE GRANDE', hp: 12,  speed: [2.0, 2.2], sc: [1.4, 1.4], dmg: 24, y: 1.75, rim: [0.75, 0.7, 1.0], atk: 1.3 },
+  gigante: { name: 'LLAVE GIGANTE', hp: 30, speed: [1.3, 1.5], sc: [2.1, 2.1], dmg: 35, y: 2.6, rim: [1.0, 0.8, 0.3], atk: 1.6 },
+  mini:    { name: 'MINI LLAVE',   hp: 1,   speed: [4.5, 5.5], sc: [0.42, 0.48], dmg: 5, y: 0.8, rim: [0.6, 1.0, 0.85], atk: 0.6 },
+  colosal: { name: 'LLAVE MADRE',  hp: 220, speed: [0, 0], sc: [5.5, 5.5], dmg: 0, y: 6.4, rim: [1.0, 0.15, 0.15], atk: 99 },
+};
+const COLOSO_SPOTS = [[58, 40], [10, 66], [60, 70], [22, 46]].map(([i, j]) => ({ x: cx(i), z: cx(j) }));
+const barGeo = new THREE.PlaneGeometry(1, 0.09), barBgMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
+function makeBar() {
+  const g = new THREE.Group(), fg = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0xff3b2f, depthWrite: false, fog: false }));
+  g.add(new THREE.Mesh(barGeo, barBgMat)); fg.position.z = 0.002; g.add(fg); g.userData.fg = fg; g.visible = false; world.add(g); return g;
 }
-function removeEnemy(e) { world.remove(e.grp); e.mats.body.dispose(); e.mats.rim.dispose(); const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1); }
+function randomKind(sp) {
+  const out = isOutsideCell(Math.floor(sp.x / C), Math.floor(sp.z / C)), r = Math.random();
+  if (r < 0.22) return 'rapida';
+  if (out && r < 0.3) return 'gigante';
+  return 'normal';
+}
+function spawnEnemy(sp, kind) {
+  if (!sp) return null;
+  if (kind === true) kind = 'grande';
+  if (!kind) kind = randomKind(sp);
+  const K = KEY_TYPES[kind];
+  const geo = KEY_GEOS[Math.floor(Math.random() * KEY_GEOS.length)], mats = keyMaterials();
+  mats.uni.rimCol.value.setRGB(K.rim[0], K.rim[1], K.rim[2]);
+  const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo.rim, mats.rim)); grp.add(new THREE.Mesh(geo.body, mats.body)); world.add(grp);
+  const sc = rand(K.sc[0], K.sc[1]); grp.scale.setScalar(sc);
+  const e = { kind, grp, mats, x: sp.x + rand(-0.5, 0.5), z: sp.z + rand(-0.5, 0.5), y: 0.2, sc, big: K.hp >= 12, hp: K.hp, maxHp: K.hp, speed: rand(K.speed[0], K.speed[1]), dmg: K.dmg, ty: K.y, rad: Math.min(0.45 * sc, 0.9), atkCd: K.atk,
+    state: 'emerge', grow: 0, t: Math.random() * 10, seed: Math.random() * 100, freq: rand(1.5, 3.2), atk: 0.6, blink: rand(3, 7), flash: 0, stat: 1, lunge: 0, jingleT: rand(1, 4), wander: rand(0, 6), stun: 0, tgt: null, tgtT: 0, owner: null, spawnT: 2 };
+  if (kind !== 'colosal') e.bar = makeBar();
+  enemies.push(e);
+  for (let k = 0; k < 14 * Math.min(sc, 3); k++) shards.spawn(e.x, 0.3, e.z, rand(-1, 1) * sc, rand(1, 4), rand(-1, 1) * sc, rand(0.4, 0.9));
+  const pf = panFor(e.x, e.z); SFX.glitch(pf.pan, 0.15 + pf.vol * 0.4);
+  return e;
+}
+function removeEnemy(e) {
+  world.remove(e.grp); e.mats.body.dispose(); e.mats.rim.dispose();
+  if (e.bar) { world.remove(e.bar); e.bar.userData.fg.material.dispose(); }
+  const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1);
+}
+function updateBar(e) {
+  if (!e.bar) return;
+  e.bar.visible = e.hp < e.maxHp && e.state !== 'emerge';
+  if (!e.bar.visible) return;
+  const f = clamp(e.hp / e.maxHp, 0, 1), w = Math.max(0.7, e.sc * 0.9);
+  e.bar.position.set(e.grp.position.x, e.grp.position.y + 1.35 * e.sc + 0.2, e.grp.position.z);
+  e.bar.quaternion.copy(camera.quaternion); e.bar.scale.set(w, 1, 1);
+  e.bar.userData.fg.scale.x = f; e.bar.userData.fg.position.x = -(1 - f) / 2;
+}
+// la llave madre: no se mueve, fabrica mini llaves cuando hay alguien cerca
+function updateColossus(e, dt) {
+  if (e.state === 'emerge') { e.grow = Math.min(1, e.grow + dt / 3); e.stat = 1 - e.grow; e.y = lerp(0.2, e.ty, e.grow); if (e.grow >= 1) e.state = 'chase'; }
+  else {
+    const near = Math.hypot(P.x - e.x, P.z - e.z) < 70 || mates.some(m => m.state !== 'dead' && Math.hypot(m.x - e.x, m.z - e.z) < 50);
+    e.spawnT -= dt;
+    if (near && e.spawnT <= 0) {
+      e.spawnT = 2.4;
+      if (enemies.filter(o => o.owner === e).length < 10) {
+        const a = Math.random() * Math.PI * 2, x = e.x + Math.cos(a) * 5, z = e.z + Math.sin(a) * 5;
+        if (!collides(x, z, 0.3)) { const mi = spawnEnemy({ x, z }, 'mini'); if (mi) { mi.owner = e; for (let k = 0; k < 10; k++) shards.spawn(e.x, e.y, e.z, Math.cos(a) * rand(2, 6), rand(1, 4), Math.sin(a) * rand(2, 6), 0.8); } }
+      }
+    }
+  }
+  e.stat = Math.max(e.stat * 0.98, 0); e.flash = Math.max(0, e.flash - dt * 7);
+  e.grp.position.set(e.x + (Math.random() < 0.03 ? rand(-0.3, 0.3) : 0), e.y + Math.sin(e.t * 0.6) * 0.3, e.z);
+  e.grp.rotation.set(Math.sin(e.t * 0.4) * 0.05, e.t * 0.15, Math.sin(e.t * 0.3) * 0.08);
+  const u = e.mats.uni; u.time.value = T; u.stat.value = e.stat; u.flash.value = e.flash; u.grow.value = e.state === 'emerge' ? 0.2 + 0.8 * e.grow : 1; u.jit.value = 0.06 + e.stat * 0.3;
+}
+function colossusNear() { let best = null, bd = 90; enemies.forEach(e => { if (e.kind !== 'colosal') return; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }); return best; }
+
+// ============================ modo infinito ============================
+let MODE = 'historia';
+function readRecord() { try { return +localStorage.getItem('llaves_record') || 0; } catch (e) { return 0; } }
+function startEndless() {
+  resetGame(true);
+  ['genA', 'genB', 'reactor', 'beacon'].forEach(id => { const t = task(id); t.done = true; t.prog = 1; t.rolled = true; });
+  RAMP.locked = false; RAMP.open = true; RAMP.t = 1; G.power = true; G.keysIn = true; G.side = 'none'; G.colosoMuerto = true;
+  G.myWeapon = JUGADOR === ARMADO ? 'fusil' : 'pistola'; resetPlayer(); setViewModel(); updateWeaponUI(); updateTaskVisuals();
+  P.x = BEACON.x; P.z = BEACON.z - 6; P.yaw = P.yawT = 0; P.wake = 0.6;
+  placeMates(P.x, P.z);
+  Object.assign(G, { round: 0, score: 0, roundBreak: 4, waveToSpawn: 0, waveSpawnT: 0, best: readRecord() });
+  state = 'play'; paused = false;
+  show(ui.hud, true); show(ui.dead, false); show(ui.pause, false); show(ui.end, false); show(ui.title, false); show(ui.select, false);
+  show(ui.touch, touchMode); show(ui.mapwrap, false); show(ui.skill, false);
+  radio(voz('case', 'mateo'), 'Esto no termina más. ¡Aguantemos todo lo que podamos!');
+  if (!touchMode && !fallbackMouse && !document.pointerLockElement) pauseGame();
+}
+function endlessKind(r) {
+  const x = Math.random();
+  const fast = Math.min(0.35, 0.1 * (r - 1)), big = r >= 3 ? Math.min(0.2, 0.05 * (r - 2)) : 0, giant = r >= 5 ? Math.min(0.12, 0.03 * (r - 4)) : 0;
+  if (x < giant) return 'gigante';
+  if (x < giant + big) return 'grande';
+  if (x < giant + big + fast) return 'rapida';
+  return 'normal';
+}
+function startEndlessRound() {
+  G.round++; G.waveToSpawn = 6 + G.round * 3; G.waveSpawnT = 1;
+  warn(`RONDA ${G.round}`, 2.5); SFX.alarm(0.2);
+  if (G.round % 5 === 0) {
+    const far = COLOSO_SPOTS.filter(s => Math.hypot(s.x - P.x, s.z - P.z) > 30);
+    spawnEnemy((far.length ? far : COLOSO_SPOTS)[Math.floor(Math.random() * (far.length || COLOSO_SPOTS.length))], 'colosal');
+    radio(aliveVoz('mateo', 'forrest', 'darren', 'case', 'joe'), '¡Apareció una LLAVE MADRE! ¡Hay que romperla o no paran de salir!', 2.8);
+  }
+}
+function endlessUpdate(dt) {
+  if (G.roundBreak > 0) { G.roundBreak -= dt; if (G.roundBreak <= 0) startEndlessRound(); return; }
+  G.waveSpawnT -= dt;
+  const alive = enemies.filter(e => e.kind !== 'colosal' && e.kind !== 'mini').length;
+  if (G.waveToSpawn > 0 && G.waveSpawnT <= 0 && alive < 10 + G.round) {
+    spawnEnemy(pickSpawn(SPAWNS_SURF), endlessKind(G.round)); G.waveToSpawn--; G.waveSpawnT = Math.max(0.4, 1.6 - G.round * 0.1);
+  }
+  if (G.waveToSpawn <= 0 && enemies.length === 0) {
+    G.score += 100; G.roundBreak = 7; SFX.done();
+    warn(`RONDA ${G.round} SUPERADA · +100`, 3);
+    mates.forEach(m => { if (m.state === 'down') { m.state = 'follow'; m.hp = 60; m.reviveT = 0; } });
+    PICKUPS.forEach(p => { if (p.fixed) { p.active = true; p.t = 0; } });
+    WEAPON_PICKUPS.filter(w => w.taken).slice(0, 2).forEach(w => { w.taken = false; w.g.visible = true; w.tag.visible = true; });
+  }
+}
+function endlessObjective() {
+  const left = G.waveToSpawn + enemies.length;
+  return `<div class="lab">MODO INFINITO</div><div>RONDA ${G.round} · ${G.roundBreak > 0 ? `próxima ronda en ${Math.ceil(G.roundBreak)} s` : `quedan ${left} llaves`}</div>` +
+    `<div class="side">PUNTOS: ${G.score} · RÉCORD: ${Math.max(G.best, G.score)}</div><div class="lab small">+5 por llave · +100 por ronda · si agarran a alguien, tienen 15 s para levantarlo</div>`;
+}
+function endlessOver() {
+  state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
+  show(ui.hud, false); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false);
+  const best = readRecord(), nuevo = G.score > best;
+  if (nuevo) { try { localStorage.setItem('llaves_record', String(G.score)); } catch (e) { /* sin guardado */ } }
+  $('#endtag').textContent = 'MODO INFINITO · FIN';
+  $('#endtitle').textContent = `${G.score} PUNTOS`;
+  $('#endnote').textContent = (nuevo ? '¡NUEVO RÉCORD! ' : `Récord: ${best} puntos. `) + `Llegaste a la ronda ${G.round}.`;
+  $('#stats').innerHTML = `<span>Jugaste con</span><span>${yo().nombre}</span><span>Rondas superadas</span><span>${Math.max(0, G.round - 1)}</span><span>Llaves destruidas</span><span>${G.kills} (vos: ${G.myKills})</span><span>Compañeros vivos</span><span>${mates.filter(m => m.state !== 'dead').length} de 4</span>`;
+  show($('#btn-refight'), false); show(ui.end, true); $('#btn-again').focus();
+}
+function goMenu() { MODE = 'historia'; state = 'title'; show(ui.end, false); show(ui.select, false); show(ui.title, true); updateRecordText(); }
+function updateRecordText() { const r = readRecord(); $('#recordtxt').textContent = r ? `Récord del modo infinito: ${r} puntos` : ''; }
 function damageEnemy(e, dmg, at, dir, byPlayer) {
   e.hp -= dmg; e.flash = 1; e.stat = Math.max(e.stat, 0.6);
   for (let k = 0; k < 6; k++) shards.spawn(at.x, at.y, at.z, dir.x * rand(1, 4) + rand(-1, 1), rand(0, 3), dir.z * rand(1, 4) + rand(-1, 1), rand(0.4, 1));
@@ -2289,16 +2424,19 @@ function damageEnemy(e, dmg, at, dir, byPlayer) {
 }
 function killEnemy(e, byPlayer) {
   if (!enemies.includes(e)) return;
-  G.kills++; if (byPlayer) { G.myKills++; if (JUGADOR === ARMADO && G.myKills === 10) warn('¡10 LLAVES! EN LA PELEA FINAL VAS A TENER LA MINIGUN', 3); }
-  for (let k = 0; k < 40; k++) shards.spawn(e.x + rand(-0.3, 0.3), e.y + rand(-0.8, 0.8) * e.sc, e.z + rand(-0.3, 0.3), rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.6, 1.6));
+  G.kills++; if (MODE === 'infinito') G.score += 5;
+  if (e.kind === 'colosal') { for (let k = 0; k < 5; k++) { const p = { type: k % 2 ? 'med' : (soyArmado() ? 'ammo' : 'med'), x: e.x + rand(-4, 4), z: e.z + rand(-4, 4), active: true, t: 0, fixed: false }; if (!collides(p.x, p.z, 0.3)) { pickupMesh(p); PICKUPS.push(p); } } for (let k = 0; k < 120; k++) shards.spawn(e.x + rand(-2, 2), e.y + rand(-5, 5), e.z + rand(-2, 2), rand(-6, 6), rand(0, 8), rand(-6, 6), rand(1, 2.5)); G.shake = 0.4; SFX.crash(); if (MODE !== 'infinito') { G.colosoMuerto = true; radio(aliveVoz('mateo', 'forrest', 'darren', 'case', 'joe'), '¡Rompimos a la LLAVE MADRE!', 2.2); } warn('¡LLAVE MADRE DESTRUIDA!', 2.5); }
+  if (byPlayer) { G.myKills++; if (JUGADOR === ARMADO && G.myKills === 10) warn('¡10 LLAVES! EN LA PELEA FINAL VAS A TENER LA MINIGUN', 3); }
+  for (let k = 0; k < (e.kind === 'mini' ? 12 : 40); k++) shards.spawn(e.x + rand(-0.3, 0.3), e.y + rand(-0.8, 0.8) * e.sc, e.z + rand(-0.3, 0.3), rand(-3, 3), rand(0, 4), rand(-3, 3), rand(0.6, 1.6));
   for (let k = 0; k < 12; k++) sparks.spawn(e.x, e.y, e.z, rand(-4, 4), rand(-1, 4), rand(-4, 4), rand(0.2, 0.5));
   const pf = panFor(e.x, e.z); SFX.keyDie(pf.pan, 0.4 + pf.vol * 0.5);
-  if (Math.random() < (e.big ? 1 : 0.25)) { const p = { type: soyArmado() && Math.random() < 0.7 ? 'ammo' : 'med', x: e.x, z: e.z, active: true, t: 0, fixed: false }; pickupMesh(p); PICKUPS.push(p); }
+  if (e.kind !== 'mini' && e.kind !== 'colosal' && Math.random() < (e.big ? 1 : 0.25)) { const p = { type: soyArmado() && Math.random() < 0.7 ? 'ammo' : 'med', x: e.x, z: e.z, active: true, t: 0, fixed: false }; pickupMesh(p); PICKUPS.push(p); }
   removeEnemy(e);
   if (!G.firstKill) { G.firstKill = true; radio(voz('darren', 'mateo'), '¿Qué SON esas cosas? ¡Se rompen como vidrio!', 2.6); }
 }
 function updateEnemy(e, dt) {
   e.t += dt; e.stun = Math.max(0, e.stun - dt);
+  if (e.kind === 'colosal') { updateColossus(e, dt); return; }
   // a quién persigue: al que esté más cerca y a la vista (vos o un compañero)
   e.tgtT -= dt;
   if (e.tgtT <= 0) {
@@ -2308,7 +2446,7 @@ function updateEnemy(e, dt) {
   const tg = e.tgt && e.tgt.state !== 'down' && e.tgt.state !== 'dead' && !e.tgt.hostile ? e.tgt : null;
   const gx0 = tg ? tg.x : P.x, gz0 = tg ? tg.z : P.z;
   const dx = gx0 - e.x, dz = gz0 - e.z, dist = Math.hypot(dx, dz);
-  if (e.state === 'emerge') { e.grow = Math.min(1, e.grow + dt / 0.9); e.stat = 1 - e.grow; e.y = lerp(0.2, e.big ? 1.75 : 1.45, e.grow); if (e.grow >= 1) e.state = 'chase'; }
+  if (e.state === 'emerge') { e.grow = Math.min(1, e.grow + dt / 0.9); e.stat = 1 - e.grow; e.y = lerp(0.2, e.ty, e.grow); if (e.grow >= 1) e.state = 'chase'; }
   else if (!P.dead && e.stun <= 0) {
     const [tx, tz, ok] = nextStep(e, gx0, gz0);
     let mx = tx - e.x, mz = tz - e.z;
@@ -2317,7 +2455,7 @@ function updateEnemy(e, dt) {
     const burst = Math.sin(e.t * e.freq + e.seed) > -0.25 ? 1.35 : 0.12;
     const sp = e.speed * burst * (G.final ? 1.15 : 1);
     for (const o of enemies) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz); if (od < 1.4 && od > 0.001) { mx += ox / od * 0.8; mz += oz / od * 0.8; } }
-    if (dist > 1.2 * e.sc) moveEnt(e, mx * sp * dt, mz * sp * dt, 0.45);
+    if (dist > 1.2 * e.sc) moveEnt(e, mx * sp * dt, mz * sp * dt, e.rad);
     e.blink -= dt;
     if (e.blink <= 0 && dist > 7 && !playerLooksAt(e.x, e.z)) {
       const bx = e.x + mx * 3.2, bz = e.z + mz * 3.2;
@@ -2326,7 +2464,7 @@ function updateEnemy(e, dt) {
     }
     e.atk -= dt;
     if (dist < 1.75 * e.sc && e.atk <= 0) {
-      e.atk = e.big ? 1.3 : 1.0; e.lunge = 1;
+      e.atk = e.atkCd; e.lunge = 1;
       if (tg) { tg.hp -= e.dmg * 0.75; tg.hurtT = 0.4; const pf = panFor(tg.x, tg.z); SFX.glitch(pf.pan, 0.3 + pf.vol * 0.3); if (tg.hp <= 0) downMate(tg); }
       else hurtPlayer(e.dmg, e);
     }
@@ -2342,6 +2480,7 @@ function updateEnemy(e, dt) {
   e.grp.rotation.set(Math.sin(e.t * 0.9 + e.seed) * 0.12 + (e.stun > 0 ? 0.5 : 0), Math.atan2(fpx, fpz) + Math.sin(e.t * 6.1 + e.seed) * 0.12 * (Math.random() < 0.1 ? 4 : 1), Math.sin(e.t * 1.3 + e.seed) * 0.22);
   const u = e.mats.uni; u.time.value = T; u.stat.value = e.stat; u.flash.value = e.flash; u.grow.value = e.state === 'emerge' ? 0.2 + 0.8 * e.grow : 1;
   u.jit.value = 0.04 + e.stat * 0.25 + (dist < 4 ? 0.05 : 0) + (e.stun > 0 ? 0.15 : 0);
+  updateBar(e);
 }
 function hurtPlayer(d, src) {
   if (P.dead) return;
@@ -2453,7 +2592,7 @@ addEventListener('keydown', e => {
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
-  if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); openSelect(); return; }
+  if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); openSelect('historia'); return; }
   if (state === 'select' && e.code === 'Enter') { e.preventDefault(); startFromSelect(); return; }
   if ((state === 'intro' || state === 'outro') && ['Enter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); skipCine(); return; }
   if (state === 'play') {
@@ -2546,8 +2685,10 @@ function selectCard(k) {
   $('#seldesc').innerHTML = `<b>${c.completo}</b> · ${c.rol}<br>${c.desc}` + (c.armado ? '' : '<br><span class="dim">No tenés arma: con el clic empujás a las llaves. El único armado es Case Oh.</span>');
   $('#btn-start').textContent = `▶ JUGAR CON ${c.nombre}`;
 }
-function openSelect() {
+function openSelect(mode) {
   if (state !== 'title' && state !== 'end') return;
+  if (typeof mode === 'string') MODE = mode;
+  $('#seltape').textContent = MODE === 'infinito' ? 'MODO INFINITO · ELEGÍ CON QUIÉN JUGAR' : 'ELEGÍ CON QUIÉN JUGAR · CADA UNO TIENE SU ROL';
   audioInit(); SFX.radio();
   state = 'select'; show(ui.title, false); show(ui.end, false); show(ui.select, true); selectCard(pick); $('#card-' + TRIPULACION[pick].id).focus();
 }
@@ -2557,19 +2698,21 @@ function startFromSelect() {
   ui.camid.textContent = 'CAM-0' + (JUGADOR + 1) + ' · ' + yo().nombre;
   show(ui.select, false);
   if (!touchMode) requestLock();
-  startCine('intro');
+  if (MODE === 'infinito') startEndless(); else startCine('intro');
 }
 function skipCine() {
   if (state === 'intro') { SFX.glitch(0, 0.5); endIntro(); }
   else if (state === 'outro') finishGame();
 }
 function retry() { show(ui.dead, false); state = 'play'; startPlay(false); if (!touchMode && !fallbackMouse) { paused = false; show(ui.pause, false); requestLock(); } }
-$('#btn-play').addEventListener('click', openSelect);
+$('#btn-play').addEventListener('click', () => openSelect('historia'));
+$('#btn-endless').addEventListener('click', () => openSelect('infinito'));
+$('#btn-menu').addEventListener('click', goMenu);
 $('#btn-start').addEventListener('click', startFromSelect);
 $('#skip').addEventListener('click', e => { e.stopPropagation(); skipCine(); });
 $('#btn-resume').addEventListener('click', resumeGame);
 $('#btn-retry').addEventListener('click', retry);
-$('#btn-again').addEventListener('click', openSelect);
+$('#btn-again').addEventListener('click', () => openSelect());
 $('#btn-refight').addEventListener('click', refight);
 ui.pause.addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') resumeGame(); });
 
@@ -2581,7 +2724,7 @@ function updatePlay(dt) {
   const canAct = P.wake > 0.7 && !P.dead;
   if (!G.radioCur && G.radioQ.length && G.radioT <= 0) { G.radioCur = G.radioQ.shift(); G.radioT = G.radioCur.dur; subtitle(G.radioCur.who, G.radioCur.text, G.radioCur.dur); SFX.radio(); }
   if (G.radioCur) { G.radioT -= dt; if (G.radioT <= 0) { G.radioCur = null; G.radioT = 0.35; } } else if (G.radioT > 0) G.radioT -= dt;
-  if (G.side === 'hidden' && G.playT > 75) activateSide();
+  if (MODE !== 'infinito' && G.side === 'hidden' && G.playT > 75) activateSide();
   if (!G.keysIn && G.playT > 35) keysArrive();
   G.warnT = Math.max(0, G.warnT - dt);
   // moverse
@@ -2690,14 +2833,17 @@ function updatePlay(dt) {
   const surf = isSurfaceCell(pi, pj) || P.z > SHIP_D;
   const maxAlive = G.finalFight ? 14 : G.final ? 9 : 3 + n + (surf ? 5 : 0), interval = G.finalFight ? 1.5 : G.final ? 3 : [8.5, 6.5, 5.5, 4.5][n] * (surf ? 0.55 : 1);
   G.spawnT -= dt;
-  if (G.keysIn && G.spawnT <= 0 && P.wake >= 1) {
+  if (MODE !== 'infinito' && !G.colosoMuerto && !G.colosoVivo && surf) { G.colosoVivo = true; spawnEnemy(COLOSO_SPOTS[0], 'colosal'); }
+  for (const e of enemies) if (e.kind === 'colosal') { const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (d < 3.2 && d > 0.01) { P.x = e.x + dx / d * 3.2; P.z = e.z + dz / d * 3.2; } }
+  if (MODE === 'infinito') endlessUpdate(dt);
+  else if (G.keysIn && G.spawnT <= 0 && P.wake >= 1) {
     G.spawnT = interval * rand(0.7, 1.3);
     if (enemies.length < maxAlive) spawnEnemy(pickSpawn(spawnListFor()), Math.random() < (G.finalFight ? 0.35 : [0.05, 0.15, 0.25, 0.3][n]));
   }
   G.alarmT -= dt; if (G.alarmT <= 0) { G.alarmT = G.power ? 9 : 4.5; SFX.alarm(0.09 * (1 - P.outside * 0.7)); }
   if (P.hp < 35 && !P.dead) { G.heartT -= dt; if (G.heartT <= 0) { G.heartT = 0.9; SFX.heart(); } }
   if (G.finalFight && !P.dead) { G.fightT -= dt; if (G.joeControlAt !== null && G.fightT <= G.joeControlAt) { G.joeControlAt = null; controlJoe(); } if (G.fightT <= 0) { endFight(); return; } }
-  if (P.dead) { P.deathT += dt; if (P.deathT > 2.2 && state === 'play' && G.finalFight) { startEnding('nadie'); return; } if (P.deathT > 2.2 && state === 'play') { state = 'dead'; show(ui.dead, true); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false); if (document.pointerLockElement) document.exitPointerLock(); $('#btn-retry').focus(); } }
+  if (P.dead) { P.deathT += dt; if (P.deathT > 2.2 && state === 'play' && MODE === 'infinito') { endlessOver(); return; } if (P.deathT > 2.2 && state === 'play' && G.finalFight) { startEnding('nadie'); return; } if (P.deathT > 2.2 && state === 'play') { state = 'dead'; show(ui.dead, true); show(ui.touch, false); show(ui.prompt, false); show(ui.skill, false); if (document.pointerLockElement) document.exitPointerLock(); $('#btn-retry').focus(); } }
   P.hurtT = Math.max(0, P.hurtT - dt * 1.4); G.glitch = Math.max(0, G.glitch - dt * 2.5); G.shake = Math.max(0, G.shake - dt * 1.2); G.hitT = Math.max(0, G.hitT - dt);
 }
 function updateLights(dt, cine) {
@@ -2777,13 +2923,15 @@ function updateHUD(dt) {
   if (JUGADOR === ARMADO && !G.finalFight) o += `<div class="lab small">Llaves que mataste: ${G.myKills}/10 ${G.myKills >= 10 ? '· MINIGUN ASEGURADA' : 'para ganar la minigun en la pelea final'}</div>`;
   if (G.side === 'active') o += '<div class="side">SECUNDARIA · Arreglen la antena de afuera (opcional)</div>';
   if (G.side === 'done') o += '<div class="side done">SECUNDARIA · Antena arreglada ✓</div>';
+  if (MODE === 'infinito') o = endlessObjective();
   setText(ui.obj, 'obj', o);
+  const boss = colossusNear(); show(ui.boss, !!boss); if (boss) ui.bossFill.style.width = (100 * Math.max(0, boss.hp) / boss.maxHp) + '%';
   // compañeros
   let cr = '';
   TRIPULACION.forEach((c, k) => {
     let st, hp, cls = '';
     if (k === JUGADOR) { st = 'VOS'; hp = P.hp; cls = 'me'; }
-    else { const m = mateOf(k); hp = m.hp; st = m.state === 'dead' ? 'MUERTO' : m.hostile ? 'CONTROLADO' : m.state === 'down' ? (G.finalFight ? `AGARRADO ${Math.max(0, Math.ceil(15 - m.downT))}s` : 'AGARRADO') : m.working ? 'ARREGLANDO' : m.waiting ? 'ESPERÁNDOTE' : (m.weapon && m.tgt ? 'DISPARANDO' : 'OK'); if (m.state === 'down' || m.state === 'dead' || m.hostile) cls = 'dn'; }
+    else { const m = mateOf(k); hp = m.hp; st = m.state === 'dead' ? 'MUERTO' : m.hostile ? 'CONTROLADO' : m.state === 'down' ? ((G.finalFight || MODE === 'infinito') ? `AGARRADO ${Math.max(0, Math.ceil(15 - m.downT))}s` : 'AGARRADO') : m.working ? 'ARREGLANDO' : m.waiting ? 'ESPERÁNDOTE' : (m.weapon && m.tgt ? 'DISPARANDO' : 'OK'); if (m.state === 'down' || m.state === 'dead' || m.hostile) cls = 'dn'; }
     cr += `<div class="cw ${cls}"><span class="nm">${c.nombre}</span> <span class="rl">${c.rol}</span> <span class="mini"><i style="width:${clamp(hp, 0, 100)}%"></i></span> <span class="st">${st}</span></div>`;
   });
   setText(ui.crew, 'crew', cr);
@@ -2856,7 +3004,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-setViewModel(); setupMates(); resetGame(true);
+setViewModel(); setupMates(); resetGame(true); updateRecordText();
 let last = performance.now();
 function frame(nowMs) {
   requestAnimationFrame(frame);
@@ -2887,7 +3035,7 @@ window.__juego = {
   choose(k) { pick = k; JUGADOR = k; setViewModel(); setupMates(); ui.camid.textContent = 'CAM-0' + (k + 1) + ' · ' + yo().nombre; },
   jumpIntro(t) { if (state !== 'intro') startCine('intro'); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   play() { show(ui.title, false); show(ui.select, false); show(ui.cine, false); state = 'play'; startPlay(true); paused = false; show(ui.pause, false); P.wake = 1; },
-  ending(kind) { startEnding(kind); }, fight() { startFinalFight(); }, controlJoe, endFight,
+  ending(kind) { startEnding(kind); }, endless(k = 0) { JUGADOR = pick = k; setViewModel(); setupMates(); MODE = 'infinito'; startEndless(); paused = false; show(ui.pause, false); P.wake = 1; }, spawnKind(kind) { return spawnEnemy(pickSpawn(spawnListFor()), kind); }, killAll() { enemies.slice().forEach(e => killEnemy(e, false)); }, fight() { startFinalFight(); }, controlJoe, endFight,
   outro(t = 0) { G.endKind = 'sacrificio'; startOutro(); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   spawn(big) { spawnEnemy(pickSpawn(spawnListFor()), big); }, tp(i, j, yaw = 0) { P.x = cx(i); P.z = cx(j); P.yaw = P.yawT = yaw; placeMates(P.x, P.z); },
   sim(sec) { for (let k = 0; k < sec * 20; k++) { T += 0.05; if (state === 'play' && !paused) updatePlay(0.05); updateLights(0.05); } },
