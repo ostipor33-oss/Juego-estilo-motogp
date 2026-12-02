@@ -333,6 +333,8 @@ body.tactil #hPos { font-size: 28px; }
 .medidor .zona { position: absolute; top: 0; bottom: 0; background: rgba(61,220,132,.3); border-left: 2px solid var(--bien); border-right: 2px solid var(--bien); }
 .medidor .centro { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bien); }
 .medidor .aguja { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--fg); box-shadow: 0 0 10px rgba(255,255,255,.7); }
+.medidor.llenado { background: #2a2f36; }
+.medidor .relleno { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #ffd23f, #3ddc84); transition: width .06s linear; }
 .dial { width: 140px; height: 152px; justify-self: center; }
 .resultado { font-family: var(--f-display); font-weight: 700; font-size: 24px; text-align: center; min-height: 28px; }
 .resultado.bien { color: var(--bien); } .resultado.mal { color: var(--mal); }
@@ -516,11 +518,11 @@ const PREMIOS_FECHA = [450, 320, 240, 170, 120, 80];
 const BONO_CAMPEON = 1000;
 const premioFecha = (pos, fecha, temp) => Math.round(PREMIOS_FECHA[pos] * (1 + 0.15 * fecha + 0.3 * (temp - 1)) / 5) * 5;
 function rivalPartes(r, fecha, temp) {
-  const s = clamp(0.35 * fecha + 1.1 * (temp - 1) + r.base * 10 - 0.4, 0, 3);
+  const s = clamp(0.5 * fecha + 1.2 * (temp - 1) + r.base * 10 + 0.2, 0, 3);
   const n = x => clamp(Math.round(x), 0, 3);
   return { motor: { nivel: n(s), estado: 0.95 }, gomas: { nivel: n(s - 0.35), estado: 0.95 }, frenos: { nivel: n(s + 0.3), estado: 0.95 } };
 }
-const rivalFactor = (r, fecha, temp) => clamp(0.73 + 0.015 * fecha + 0.02 * (temp - 1) + r.base * 0.5, 0.7, 0.86);
+const rivalFactor = (r, fecha, temp) => clamp(0.8 + 0.015 * fecha + 0.02 * (temp - 1) + r.base * 0.6, 0.78, 0.92);
 function nuevoCampeonato(temporada) {
   const puntos = { jugador: 0 };
   for (const r of RIVALES) puntos[r.id] = 0;
@@ -1773,7 +1775,8 @@ function prepararCarrera(modo) {
     const { idx, lat } = lugarGrilla(k, modo === "campeonato");
     if (d.id === "jugador") { usar(jugadorFis); colocarKart(idx, lat); carrera.recorrido = idx - pista.N; carrera.posGrilla = k; return; }
     const partes = rivalPartes(d, camp.fecha, camp.temporada);
-    const fis = nuevoKartFis(configDesde(partes));
+    // La compu maneja con un kart más estable: más agarre atrás y ayuda anti-trompo fuerte
+    const fis = nuevoKartFis(Object.assign(configDesde(partes), { agarreRelativoTrasero: 1.2, anguloDerrapeMaximo: 14, correccionDerrape: 4, asistenciaContravolanteo: 0.85, escalaInercia: 1.15 }));
     usar(fis); colocarKart(idx, lat);
     const raiz = new THREE.Group();
     const modelo = construirKart(partes, { pintura: d.color, traje: d.traje, numero: d.numero, simple: prefs.calidad !== "alta" });
@@ -1912,7 +1915,7 @@ function piloto(ent, factor = 0.74, lane = 0) {
     const vc = Math.sqrt(C.agarre * G * factor * Math.max(4, radio[ii] + 2));
     vObj = Math.min(vObj, Math.sqrt(vc * vc + 2 * decel * k * pista.paso));
   }
-  const control = 1 - clamp01((Math.abs(K.angDerrape) - 3) / 7) - clamp01((K.deslizTras - 0.15) * 3);
+  const control = 1 - clamp01((Math.abs(K.angDerrape) - 5) / 9) - clamp01((K.deslizTras - 0.25) * 2.5);
   ent.acel = clamp01((vObj - v) / 1.2) * clamp01(control);
   ent.freno = v > vObj + 0.5 ? clamp01((v - vObj) / 2.5) : 0;
   ent.derrape = false; ent.reinicio = false;
@@ -1960,6 +1963,7 @@ window.__tap = {
     eventos.length = 0;
     return { fase: carrera && carrera.fase, orden: carrera && ordenCarrera().map(x => x.nombre + (x.terminado ? " " + x.t.toFixed(1) : " @" + x.recorrido)) };
   },
+  rivales: () => carrera ? carrera.rivales.map(r => ({ id: r.def.id, v: +r.fis.K.v.length().toFixed(1), ang: +r.fis.K.angDerrape.toFixed(0), motor: r.fis.C.velocidadMaxima })) : [],
   estado: () => ({ estado, fase: carrera && carrera.fase, plata: partida.plata, partes: JSON.parse(JSON.stringify(partida.partes)), inventario: partida.inventario, campeonato: partida.campeonato, idx: K.idx, v: K.v.length(), vueltas: carrera && carrera.vueltas, montaje: montaje && { paso: montaje.i, total: montaje.pasos.length } }),
   activarPiloto(si) { pilotoActivo = !!si; },
   terminarPrueba(tiempos) { if (!carrera) return; carrera.vueltas = tiempos.map(t => ({ t, valida: true })); carrera.tTotal = tiempos.reduce((a, b) => a + b, 0); carrera.tFinal = carrera.tTotal; carrera.mejor = Math.min(...tiempos); carrera.fase = "fin"; carrera.tFin = 2; },
@@ -2202,7 +2206,7 @@ function pasosMontaje(tipo) {
   if (tipo === "gomas") {
     for (const w of ["DI", "DD", "TI", "TD"]) {
       const nom = NOMBRE_RUEDA[w];
-      for (let k = 0; k < 3; k++) click(`tuerca-${w}-${k}`, `Rueda ${nom}: aflojá las 3 tuercas (${k + 1} de 3)`, "Aflojar", m => quitar(m, `tuerca-${w}-${k}`));
+      hab_("aflojar", `tuerca-${w}-0`, `Rueda ${nom}: aflojá las 3 tuercas con la llave cruz`, m => { for (let k = 0; k < 3; k++) quitar(m, `tuerca-${w}-${k}`); });
       click(`rueda-${w}`, `Sacá la rueda ${nom} del eje`, "Sacar rueda", m => quitar(m, `rueda-${w}`));
       hab_("giro", `rueda-${w}`, `Montá la goma nueva en la llanta: el talón tiene que calzar justo`, m => { m.over.gomas[w] = m.nivel; });
       click(`rueda-${w}`, `Poné la rueda ${nom} de vuelta en el eje`, "Poner rueda", m => { poner(m, `rueda-${w}`); for (let k = 0; k < 3; k++) m.ocultos.add(`tuerca-${w}-${k}`); });
@@ -2212,7 +2216,7 @@ function pasosMontaje(tipo) {
     click("cadena", "Sacá la cadena del piñón", "Sacar cadena", m => quitar(m, "cadena"));
     for (let k = 0; k < 2; k++) click(`tornillo-esc-${k}`, `Desatornillá el escape (${k + 1} de 2)`, "Aflojar", m => quitar(m, `tornillo-esc-${k}`));
     click("escape", "Sacá el escape", "Sacar escape", m => quitar(m, "escape"));
-    for (let k = 0; k < 4; k++) click(`bulon-${k}`, `Sacá los bulones del soporte del motor (${k + 1} de 4)`, "Aflojar", m => quitar(m, `bulon-${k}`));
+    hab_("aflojar", "bulon-0", "Aflojá los 4 bulones del soporte: están trabados por el óxido", m => { for (let k = 0; k < 4; k++) quitar(m, `bulon-${k}`); });
     click("motor", "Sacá el motor viejo", "Sacar motor", m => quitar(m, "motor"));
     click("motor", "Poné el motor nuevo en el soporte", "Poner motor", m => { m.over.motor = m.nivel; poner(m, "motor"); });
     hab_("giro", "motor", "Alineá el piñón del motor con la corona del eje");
@@ -2223,7 +2227,7 @@ function pasosMontaje(tipo) {
   } else {
     for (let k = 0; k < 2; k++) click(`tornillo-cal-${k}`, `Sacá los tornillos del caliper (${k + 1} de 2)`, "Aflojar", m => quitar(m, `tornillo-cal-${k}`));
     click("caliper", "Sacá el caliper viejo", "Sacar caliper", m => quitar(m, "caliper"));
-    for (let k = 0; k < 3; k++) click(`tornillo-disco-${k}`, `Desatornillá el disco del eje (${k + 1} de 3)`, "Aflojar", m => quitar(m, `tornillo-disco-${k}`));
+    hab_("aflojar", "tornillo-disco-0", "Aflojá los 3 tornillos del disco", m => { for (let k = 0; k < 3; k++) quitar(m, `tornillo-disco-${k}`); });
     click("disco", "Sacá el disco viejo", "Sacar disco", m => quitar(m, "disco"));
     click("disco", "Poné el disco nuevo en el eje", "Poner disco", m => { m.over.frenos = m.nivel; poner(m, "disco"); });
     hab_("torque", "disco", "Ajustá los tornillos del disco con la llave de torque", m => { for (let k = 0; k < 3; k++) poner(m, `tornillo-disco-${k}`); });
@@ -2310,6 +2314,7 @@ const HAB = {
   torque: { tipo: "barra", titulo: "Llave de torque", ayuda: "Pará la aguja en la zona verde", zona: [0.6, 0.74], vel: 2.4, boton: "Ajustar", malIzq: "Quedó flojo", malDer: "Te pasaste de fuerza" },
   tension: { tipo: "barra", titulo: "Tensión de la cadena", ayuda: "Pará la aguja en la zona verde", zona: [0.43, 0.57], vel: 3.0, boton: "Tensar", malIzq: "Quedó floja", malDer: "Quedó tirante" },
   giro: { tipo: "giro", titulo: "Alinear", ayuda: "Tocá cuando la marca blanca llegue a la flecha verde", vel: 3.4, boton: "¡Ahora!" },
+  aflojar: { tipo: "golpes", titulo: "Aflojar", ayuda: "Tocá rápido muchas veces antes de que se acabe el tiempo", meta: 12, tiempo: 3.2, boton: "¡Fuerza!" },
   purga: { tipo: "llenar", titulo: "Purgar frenos", ayuda: "Mantené apretado y soltá en la zona verde", zona: [0.7, 0.84], vel: 0.42, boton: "Mantener apretado" }
 };
 function iniciarHabilidad(nombre) {
@@ -2318,22 +2323,32 @@ function iniciarHabilidad(nombre) {
   let medidor;
   if (d.tipo === "giro") {
     medidor = `<svg class="dial" viewBox="-62 -72 124 134" aria-hidden="true"><circle r="50" fill="#20252c" stroke="rgba(255,255,255,.2)" stroke-width="2"/><circle r="30" fill="#15181d"/><path d="M -12.9 -48.3 A 50 50 0 0 1 12.9 -48.3" stroke="#3ddc84" stroke-width="8" fill="none"/><path d="M0 -56 L-8 -70 L8 -70 Z" fill="#3ddc84"/><g id="hMarca"><rect x="-3.5" y="-50" width="7" height="20" rx="2" fill="#fff"/></g></svg>`;
+  } else if (d.tipo === "golpes") {
+    medidor = `<div class="medidor llenado"><div class="relleno" id="hAguja"></div></div><div class="etq" id="hTiempo">Tiempo: ${d.tiempo.toFixed(1)} s</div>`;
   } else {
     const [z0, z1] = d.zona;
     medidor = `<div class="medidor"><div class="zona" style="left:${z0 * 100}%;width:${(z1 - z0) * 100}%"></div><div class="centro" style="left:${(z0 + z1) / 2 * 100}%"></div><div class="aguja" id="hAguja"></div></div>`;
   }
   j.innerHTML = `<div class="cab-taller"><b>${d.titulo}</b><span class="etq">${d.ayuda}</span></div>${medidor}<div class="resultado" id="hRes"></div><button class="btn prim grande" type="button" id="hBoton">${d.boton}</button>`;
   j.hidden = false;
-  hab.aguja = $("hAguja"); hab.marca = $("hMarca");
+  hab.aguja = $("hAguja"); hab.marca = $("hMarca"); hab.reloj = $("hTiempo"); hab.golpes = 0; hab.empezo = false;
   const b = $("hBoton");
   if (d.tipo === "llenar") {
     b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} habApretar(true); });
     for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => habApretar(false));
-  } else b.addEventListener("click", () => habAccion());
+  } else if (d.tipo === "golpes") b.addEventListener("pointerdown", e => { e.preventDefault(); habGolpe(); });
+  else b.addEventListener("click", () => habAccion());
 }
 function actualizarHabilidad(dt) {
   if (!hab || hab.listo) return;
   const d = hab.d; hab.t += dt;
+  if (d.tipo === "golpes") {
+    if (!hab.empezo) return;
+    const resta = d.tiempo - hab.tg; hab.tg += dt;
+    if (hab.reloj) hab.reloj.textContent = `Tiempo: ${Math.max(0, resta).toFixed(1)} s`;
+    if (resta <= 0) habAccion();
+    return;
+  }
   if (d.tipo === "barra") { hab.valor = 0.5 - 0.5 * Math.cos(hab.t * hab.vel); hab.aguja.style.left = (hab.valor * 100) + "%"; }
   else if (d.tipo === "giro") { hab.valor = (hab.t * hab.vel) % (Math.PI * 2); hab.marca.setAttribute("transform", `rotate(${(hab.valor * R2D).toFixed(1)})`); }
   else {
@@ -2348,11 +2363,24 @@ function habApretar(si) {
   hab.apretado = false;
   if (hab.valor > 0.03) habAccion();
 }
+function habGolpe() {
+  if (!hab || hab.listo || hab.d.tipo !== "golpes") return;
+  if (!hab.empezo) { hab.empezo = true; hab.tg = 0; }
+  hab.golpes++;
+  hab.aguja.style.width = (Math.min(1, hab.golpes / hab.d.meta) * 100) + "%";
+  sonido.tono(180 + hab.golpes * 25, 0.05, 0.12, "square");
+  if (hab.golpes >= hab.d.meta) habAccion();
+}
 function habAccion() {
   if (!hab || hab.listo) return;
   const d = hab.d, v = hab.valor;
   let nota, txt, clase;
-  if (d.tipo === "giro") {
+  if (d.tipo === "golpes") {
+    const frac = hab.golpes / d.meta, sobra = d.tiempo - (hab.tg || 0);
+    if (frac >= 1 && sobra > 1) [nota, txt, clase] = [1, "¡Salió de una!", "bien"];
+    else if (frac >= 1) [nota, txt, clase] = [0.85, "Aflojado", "bien"];
+    else [nota, txt, clase] = [0.55, "Costó: se pasó de rosca", "mal"];
+  } else if (d.tipo === "giro") {
     const dif = Math.min(v, Math.PI * 2 - v) * R2D;
     if (dif <= 6) [nota, txt, clase] = [1, "¡Perfecto!", "bien"];
     else if (dif <= 18) [nota, txt, clase] = [0.85, "Bien", "bien"];
@@ -2609,7 +2637,7 @@ window.addEventListener("keydown", e => {
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       if (e.repeat) return;
-      if (hab) { if (hab.d.tipo === "llenar") habApretar(true); else habAccion(); }
+      if (hab) { if (hab.d.tipo === "llenar") habApretar(true); else if (hab.d.tipo === "golpes") habGolpe(); else habAccion(); }
       else accion("objetivo");
       return;
     }
