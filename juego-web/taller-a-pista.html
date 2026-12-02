@@ -344,6 +344,9 @@ body.tactil #hPos { font-size: 28px; }
   .dial { width: 100px; height: 110px; }
 }
 
+
+.auto-actual .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.auto-actual .tit .etq { color: var(--naranja); }
 @media (prefers-reduced-motion: reduce) { #aviso, .toast { transition: none; } .objetivo { animation: none; } }
 </style>
 </head>
@@ -399,7 +402,7 @@ body.tactil #hPos { font-size: 28px; }
 
 <!-- Taller -->
 <div id="taller" hidden>
-  <div class="marca">Taller <span>a</span> Pista<small>TU TALLER</small></div>
+  <div class="marca">Taller <span>a</span> Pista<small id="marcaSub">TU TALLER</small></div>
   <button class="btn" type="button" id="btnAjustes" data-accion="ajustes">Ajustes</button>
   <aside class="panel-taller" id="panelTaller" aria-label="Taller"></aside>
 </div>
@@ -416,7 +419,7 @@ body.tactil #hPos { font-size: 28px; }
 </div>
 <div id="tienda" hidden>
   <div class="navegador" role="dialog" aria-modal="true" aria-label="Tienda de repuestos El Pistón">
-    <div class="nav-barra"><div class="luz"><i></i><i></i><i></i></div><div class="nav-dir">elpiston-repuestos.kart/tienda</div><button class="btn" type="button" data-accion="cerrarTienda">Cerrar</button></div>
+    <div class="nav-barra"><div class="luz"><i></i><i></i><i></i></div><div class="nav-dir">elpiston.carreras/tienda</div><button class="btn" type="button" data-accion="cerrarTienda">Cerrar</button></div>
     <div class="web" id="web"></div>
   </div>
 </div>
@@ -460,125 +463,220 @@ let saltoCamara = true, sacudida = 0, pilotoActivo = false;
 const lucesPortico = [];
 let montaje = null, hab = null;
 
-// ═════════════════ Piezas, precios y efecto en el manejo ═════════════════
-const PARTES = {
-  motor: { nombre: "Motor", niveles: ["Motor viejo 100 cc", "Motor revisado", "Motor preparado", "Motor de competición"], precio: [0, 250, 550, 1000], reparar: 220 },
-  gomas: { nombre: "Gomas", niveles: ["Gomas lisas", "Gomas de calle", "Semi-slicks", "Slicks blandos"], precio: [0, 180, 380, 700], reparar: 160 },
-  frenos: { nombre: "Frenos", niveles: ["Frenos oxidados", "Frenos nuevos", "Frenos deportivos", "Frenos de carrera"], precio: [0, 160, 340, 600], reparar: 140 }
+// ═════════════════ Categorías: autos, física, piezas y rivales ═════════════════
+// Coordenadas de los autos: adelante = -Z, derecha = +X. El volante va a la izquierda.
+const CATEGORIAS = {
+  coupe: {
+    id: "coupe", nombre: "Tuneados", auto: "Coupé tuneado", precioAuto: 0, mult: 1,
+    descripcion: "Coupé de calle con tracción trasera, preparado en el garage. Liviano y fácil de cruzar.",
+    partes: {
+      motor: ["Motor 1.6 cansado", "Motor 1.6 preparado", "Turbo chico", "Turbo grande con intercooler"],
+      gomas: ["Gomas de calle gastadas", "Gomas deportivas", "Semi-slicks", "Slicks de calle"],
+      frenos: ["Frenos de serie oxidados", "Discos ventilados", "Kit de 4 pistones", "Kit de competición"]
+    },
+    tabla: { fuerzaMotor: [3600, 4300, 5100, 6000], velocidadMaxima: [44, 48, 52, 57], agarre: [0.95, 1.05, 1.14, 1.24], agarreDeslizando: [0.76, 0.79, 0.82, 0.85], fuerzaFreno: [8500, 10500, 12500, 14500] },
+    fisica: { anguloDeslizPico: 8, anguloDeslizTotal: 32, barraTraseraRel: 0.5, anguloDerrapeMaximo: 30, correccionDerrape: 2.4, masa: 1050, recorrido: 0.13, rigidez: 42000, amortiguacion: 3600, barraAntivuelco: 22000, anguloDireccionLento: 34, anguloDireccionRapido: 6, velocidadDireccionReducida: 38, rapidezVolante: 3.5, rapidezRetornoVolante: 6, arrastre: 0.42, aero: 0.05, reduccionBalanceo: 0.4, fuerzaReversa: 3000, velocidadMaximaReversa: 8, repartoFrenoDelantero: 0.62, agarreRelativoTrasero: 1.14 },
+    spec: { modelo: "coupe", R: [0.3, 0.3], anchoGoma: [0.2, 0.22], ejes: [-1.25, 1.25], trocha: 0.74, alturaEje: 0.1, caja: [1.72, 0.9, 3.9, 0.65], com: [0, 0.5, -0.15], camara: { dist: 6.2, alt: 2.1, mira: 0.9 }, ojo: [-0.36, 1.1, 0.05], orbita: 7.2, sonido: [55, 170] },
+    rivales: [
+      { id: "tano", nombre: "Tano Ferreyra", color: 0x2bb24c, traje: 0x1d1f22, numero: "8", base: 0.0 },
+      { id: "lucia", nombre: "Lucía Barros", color: 0xf2c14e, traje: 0x6a2ad0, numero: "14", base: 0.03 },
+      { id: "nico", nombre: "Nico Paz", color: 0x7a5cff, traje: 0xf2f2ee, numero: "3", base: 0.015 },
+      { id: "rulo", nombre: "Rulo Medina", color: 0x22b8d6, traje: 0xd8231b, numero: "55", base: 0.05 },
+      { id: "vero", nombre: "Vero Sosa", color: 0xe03a3a, traje: 0x1a4de6, numero: "11", base: 0.07 }
+    ],
+    medallas: { oro: 168, plata: 180, bronce: 195 }
+  },
+  turismo: {
+    id: "turismo", nombre: "Turismos", auto: "Turismo de pista", precioAuto: 4500, mult: 2.4,
+    descripcion: "Sedán de carrera con jaula, alerón grande y slicks. Pesado, estable y muy rápido en curva.",
+    partes: {
+      motor: ["Motor 2.0 de serie", "2.0 preparado", "2.0 turbo de carrera", "Motor oficial de fábrica"],
+      gomas: ["Slicks usados", "Slicks duros", "Slicks medios", "Slicks blandos"],
+      frenos: ["Frenos de serie", "Discos de carrera", "Kit de 6 pistones", "Frenos de carbono"]
+    },
+    tabla: { fuerzaMotor: [6000, 7000, 8000, 9200], velocidadMaxima: [58, 62, 66, 71], agarre: [1.2, 1.3, 1.4, 1.5], agarreDeslizando: [0.78, 0.8, 0.83, 0.86], fuerzaFreno: [13000, 15500, 18000, 21000] },
+    fisica: { anguloDeslizPico: 8, anguloDeslizTotal: 32, barraTraseraRel: 0.5, anguloDerrapeMaximo: 30, correccionDerrape: 2.4, masa: 1150, recorrido: 0.09, rigidez: 70000, amortiguacion: 5000, barraAntivuelco: 35000, anguloDireccionLento: 30, anguloDireccionRapido: 5, velocidadDireccionReducida: 42, rapidezVolante: 3.5, rapidezRetornoVolante: 6, arrastre: 0.38, aero: 0.35, reduccionBalanceo: 0.45, fuerzaReversa: 3500, velocidadMaximaReversa: 8, repartoFrenoDelantero: 0.6, agarreRelativoTrasero: 1.12 },
+    spec: { modelo: "turismo", R: [0.33, 0.33], anchoGoma: [0.26, 0.27], ejes: [-1.35, 1.35], trocha: 0.8, alturaEje: 0.08, caja: [1.86, 0.8, 4.6, 0.6], com: [0, 0.45, -0.1], camara: { dist: 6.8, alt: 2.2, mira: 0.9 }, ojo: [-0.38, 1.12, 0.15], orbita: 7.8, sonido: [65, 200] },
+    rivales: [
+      { id: "gringo", nombre: "Gringo Albarracín", color: 0x1f6fe0, traje: 0x111111, numero: "7", base: 0.0 },
+      { id: "sole", nombre: "Sole Quiroga", color: 0xf28b1e, traje: 0x111111, numero: "21", base: 0.03 },
+      { id: "mati", nombre: "Mati Herrera", color: 0x9aa3ad, traje: 0x111111, numero: "9", base: 0.015 },
+      { id: "pocho", nombre: "Pocho Ledesma", color: 0xd8231b, traje: 0x111111, numero: "33", base: 0.05 },
+      { id: "cami", nombre: "Cami Rossi", color: 0x1fb07a, traje: 0x111111, numero: "4", base: 0.07 }
+    ],
+    medallas: { oro: 150, plata: 160, bronce: 172 }
+  },
+  formula: {
+    id: "formula", nombre: "Fórmula", auto: "Fórmula", precioAuto: 6500, mult: 3.2,
+    descripcion: "Monoplaza con alerones: pesa la mitad y la carga aerodinámica lo pega al piso. El más rápido.",
+    partes: {
+      motor: ["V6 de segunda mano", "V6 revisado", "V8 de carrera", "V8 de punta"],
+      gomas: ["Gomas duras usadas", "Gomas duras", "Gomas medias", "Gomas blandas"],
+      frenos: ["Frenos de acero", "Acero ventilado", "Carbono", "Carbono de punta"]
+    },
+    tabla: { fuerzaMotor: [6200, 7400, 8600, 10000], velocidadMaxima: [72, 77, 82, 88], agarre: [1.4, 1.5, 1.6, 1.72], agarreDeslizando: [0.8, 0.82, 0.85, 0.88], fuerzaFreno: [11000, 13000, 15000, 17500] },
+    fisica: { anguloDeslizPico: 8, anguloDeslizTotal: 32, barraTraseraRel: 0.5, anguloDerrapeMaximo: 30, correccionDerrape: 2.4, masa: 640, recorrido: 0.06, rigidez: 110000, amortiguacion: 6000, barraAntivuelco: 40000, anguloDireccionLento: 24, anguloDireccionRapido: 4, velocidadDireccionReducida: 50, rapidezVolante: 4, rapidezRetornoVolante: 7, arrastre: 0.55, aero: 1.6, reduccionBalanceo: 0.5, fuerzaReversa: 2500, velocidadMaximaReversa: 6, repartoFrenoDelantero: 0.58, agarreRelativoTrasero: 1.12 },
+    spec: { modelo: "formula", R: [0.33, 0.34], anchoGoma: [0.3, 0.38], ejes: [-1.6, 1.5], trocha: 0.82, alturaEje: 0.08, caja: [1.6, 0.6, 4.6, 0.45], com: [0, 0.32, 0.25], camara: { dist: 5.6, alt: 1.6, mira: 0.6 }, ojo: [0, 0.8, -0.1], orbita: 7.6, sonido: [90, 300] },
+    rivales: [
+      { id: "franco", nombre: "Franco Ibarra", color: 0x18a0d8, traje: 0x111111, numero: "2", base: 0.0 },
+      { id: "valen", nombre: "Valen Ortiz", color: 0xd8b01e, traje: 0x111111, numero: "16", base: 0.03 },
+      { id: "tomi", nombre: "Tomi Saldaña", color: 0x2bb24c, traje: 0x111111, numero: "44", base: 0.015 },
+      { id: "juli", nombre: "Juli Funes", color: 0xe0389a, traje: 0x111111, numero: "10", base: 0.05 },
+      { id: "agus", nombre: "Agus Peralta", color: 0xf2f2ee, traje: 0x111111, numero: "5", base: 0.07 }
+    ],
+    medallas: { oro: 124, plata: 132, bronce: 142 }
+  }
 };
-const TABLA = {
-  fuerzaMotor: [820, 980, 1140, 1320],
-  velocidadMaxima: [17, 19.5, 22, 24.5],
-  agarre: [0.98, 1.08, 1.19, 1.3],
-  agarreDeslizando: [0.68, 0.72, 0.76, 0.8],
-  fuerzaFreno: [1500, 2000, 2550, 3100]
+const ORDEN_CATEGORIAS = ["coupe", "turismo", "formula"];
+// Deriva las medidas físicas de cada auto (ruedas, caja de choque, centro de masa)
+for (const id of ORDEN_CATEGORIAS) {
+  const c = CATEGORIAS[id], s = c.spec;
+  s.ruedas = [
+    { n: "DI", pos: new V3(-s.trocha, s.R[0] + s.alturaEje, s.ejes[0]), del: true, radio: s.R[0], ancho: s.anchoGoma[0] },
+    { n: "DD", pos: new V3(s.trocha, s.R[0] + s.alturaEje, s.ejes[0]), del: true, radio: s.R[0], ancho: s.anchoGoma[0] },
+    { n: "TI", pos: new V3(-s.trocha, s.R[1] + s.alturaEje, s.ejes[1]), del: false, radio: s.R[1], ancho: s.anchoGoma[1] },
+    { n: "TD", pos: new V3(s.trocha, s.R[1] + s.alturaEje, s.ejes[1]), del: false, radio: s.R[1], ancho: s.anchoGoma[1] }
+  ];
+  const [ax, ay, az, cy] = s.caja;
+  s.cajaObj = { centro: new V3(0, cy, 0), tam: new V3(ax, ay, az) };
+  s.comV = new V3(...s.com);
+  s.puntos = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) s.puntos.push(new V3(sx * ax / 2, cy + sy * ay / 2, sz * az / 2));
+  s.puntos.push(new V3(0, cy + ay / 2 + 0.25, 0));
+  s.batalla = s.ejes[1] - s.ejes[0];
+  s.medio = ax / 2;
+  s.circ = [az / 2 - ax / 2, ax / 2];
+  s.compEstatica = (c.fisica.masa * 9.81 / 4) / c.fisica.rigidez;
+  s.alturaInicio = 0.12;
+}
+
+const PARTES_BASE = {
+  motor: { nombre: "Motor", precio: [0, 250, 550, 1000], reparar: 220 },
+  gomas: { nombre: "Gomas", precio: [0, 180, 380, 700], reparar: 160 },
+  frenos: { nombre: "Frenos", precio: [0, 160, 340, 600], reparar: 140 }
 };
+const redondear = (x, a) => Math.round(x / a) * a;
+function partesDe(cat) {
+  const c = CATEGORIAS[cat], r = {};
+  for (const k of Object.keys(PARTES_BASE)) r[k] = { nombre: PARTES_BASE[k].nombre, niveles: c.partes[k], precio: PARTES_BASE[k].precio.map(p => redondear(p * c.mult, 10)), reparar: PARTES_BASE[k].reparar * c.mult };
+  return r;
+}
 const FABRICA = {
-  masa: 165, escalaInercia: 1,
-  recorrido: 0.05, rigidez: 26000, amortiguacion: 1400, barraAntivuelco: 9000,
-  fuerzaMotor: 950, velocidadMaxima: 20, fuerzaReversa: 400, velocidadMaximaReversa: 4,
-  fuerzaFreno: 2200, repartoFrenoDelantero: 0.4, antibloqueo: true,
-  agarre: 1.15, anguloDeslizPico: 7, anguloDeslizTotal: 25, agarreDeslizando: 0.75,
-  agarreRelativoTrasero: 1.05, resistenciaRodadura: 0.015,
-  anguloDireccionLento: 28, anguloDireccionRapido: 10, velocidadDireccionReducida: 22,
-  rapidezVolante: 5, rapidezRetornoVolante: 8,
+  masa: 1000, escalaInercia: 1,
+  recorrido: 0.1, rigidez: 40000, amortiguacion: 3500, barraAntivuelco: 20000,
+  fuerzaMotor: 4000, velocidadMaxima: 45, fuerzaReversa: 3000, velocidadMaximaReversa: 8,
+  fuerzaFreno: 9000, repartoFrenoDelantero: 0.6, antibloqueo: true,
+  agarre: 1.1, anguloDeslizPico: 7, anguloDeslizTotal: 25, agarreDeslizando: 0.75,
+  agarreRelativoTrasero: 1.0, resistenciaRodadura: 0.015,
+  anguloDireccionLento: 32, anguloDireccionRapido: 6, velocidadDireccionReducida: 38,
+  rapidezVolante: 3.5, rapidezRetornoVolante: 6,
   agarreTraseroDerrape: 0.55, tiempoRecuperarAgarre: 0.35, asistenciaContravolanteo: 0.4,
   anguloDerrapeMaximo: 40, correccionDerrape: 1.5,
-  arrastre: 0.9, reduccionBalanceo: 0.3,
+  arrastre: 0.4, aero: 0, reduccionBalanceo: 0.4,
   desbalanceFreno: 0, fallaMotor: 0
 };
-function configDesde(partes) {
-  const c = Object.assign({}, FABRICA);
+function configDesde(partes, cat) {
+  const cc = CATEGORIAS[cat || partida.autoActual];
+  const c = Object.assign({}, FABRICA, cc.fisica);
+  const T = cc.tabla;
   const m = partes.motor, g = partes.gomas, f = partes.frenos;
-  c.fuerzaMotor = TABLA.fuerzaMotor[m.nivel] * (0.7 + 0.3 * m.estado);
-  c.velocidadMaxima = TABLA.velocidadMaxima[m.nivel] * (0.9 + 0.1 * m.estado);
-  c.agarre = TABLA.agarre[g.nivel] * (0.8 + 0.2 * g.estado);
-  c.agarreDeslizando = TABLA.agarreDeslizando[g.nivel];
-  c.fuerzaFreno = TABLA.fuerzaFreno[f.nivel] * (0.7 + 0.3 * f.estado);
+  c.fuerzaMotor = T.fuerzaMotor[m.nivel] * (0.7 + 0.3 * m.estado);
+  c.velocidadMaxima = T.velocidadMaxima[m.nivel] * (0.9 + 0.1 * m.estado);
+  c.agarre = T.agarre[g.nivel] * (0.8 + 0.2 * g.estado);
+  c.agarreDeslizando = T.agarreDeslizando[g.nivel];
+  c.fuerzaFreno = T.fuerzaFreno[f.nivel] * (0.7 + 0.3 * f.estado);
   c.desbalanceFreno = Math.max(0, 0.5 - f.estado) * 0.6;
   c.fallaMotor = m.estado < 0.35 ? (0.35 - m.estado) / 0.35 : 0;
   return c;
 }
 
-// ═════════════════ Campeonato: rivales, fechas y premios ═════════════════
+// ═════════════════ Campeonato: fechas y premios ═════════════════
 const JUGADOR = { id: "jugador", nombre: "Vos", color: 0xff6a1a };
-const RIVALES = [
-  { id: "tano", nombre: "Tano Ferreyra", color: 0x2bb24c, traje: 0x1d1f22, numero: "8", base: 0.0 },
-  { id: "lucia", nombre: "Lucía Barros", color: 0xf2c14e, traje: 0x6a2ad0, numero: "14", base: 0.03 },
-  { id: "nico", nombre: "Nico Paz", color: 0x7a5cff, traje: 0xf2f2ee, numero: "3", base: 0.015 },
-  { id: "rulo", nombre: "Rulo Medina", color: 0x22b8d6, traje: 0xd8231b, numero: "55", base: 0.05 },
-  { id: "vero", nombre: "Vero Sosa", color: 0xe03a3a, traje: 0x1a4de6, numero: "11", base: 0.07 }
-];
 const FECHAS = [
   { nombre: "Fecha 1 · Apertura", vueltas: 3 }, { nombre: "Fecha 2", vueltas: 3 }, { nombre: "Fecha 3", vueltas: 3 },
   { nombre: "Fecha 4", vueltas: 3 }, { nombre: "Fecha 5 · Gran final", vueltas: 4 }
 ];
 const PUNTOS = [10, 8, 6, 5, 4, 3];
 const PREMIOS_FECHA = [450, 320, 240, 170, 120, 80];
-const BONO_CAMPEON = 1000;
-const premioFecha = (pos, fecha, temp) => Math.round(PREMIOS_FECHA[pos] * (1 + 0.15 * fecha + 0.3 * (temp - 1)) / 5) * 5;
+let CAT, PARTES, TABLA, RIVALES, MEDALLAS, PREMIO, SPEC_J, BONO_CAMPEON;
+const premioFecha = (pos, fecha, temp) => redondear(PREMIOS_FECHA[pos] * CAT.mult * (1 + 0.15 * fecha + 0.3 * (temp - 1)), 5);
 function rivalPartes(r, fecha, temp) {
   const s = clamp(0.5 * fecha + 1.2 * (temp - 1) + r.base * 10 + 0.2, 0, 3);
   const n = x => clamp(Math.round(x), 0, 3);
   return { motor: { nivel: n(s), estado: 0.95 }, gomas: { nivel: n(s - 0.35), estado: 0.95 }, frenos: { nivel: n(s + 0.3), estado: 0.95 } };
 }
-const rivalFactor = (r, fecha, temp) => clamp(0.8 + 0.015 * fecha + 0.02 * (temp - 1) + r.base * 0.6, 0.78, 0.92);
-function nuevoCampeonato(temporada) {
+const rivalFactor = (r, fecha, temp) => clamp(0.7 + 0.012 * fecha + 0.02 * (temp - 1) + r.base * 0.5, 0.68, 0.82);
+function nuevoCampeonato(temporada, cat) {
   const puntos = { jugador: 0 };
-  for (const r of RIVALES) puntos[r.id] = 0;
+  for (const r of CATEGORIAS[cat].rivales) puntos[r.id] = 0;
   return { temporada, fecha: 0, puntos };
 }
 function tablaCampeonato(camp) {
   return [JUGADOR, ...RIVALES].map(d => ({ id: d.id, nombre: d.nombre, color: d.color, pts: camp.puntos[d.id] || 0 }))
     .sort((a, b) => b.pts - a.pts || (a.id === "jugador" ? -1 : b.id === "jugador" ? 1 : 0));
 }
+function activarCategoria(cat) {
+  CAT = CATEGORIAS[cat]; PARTES = partesDe(cat); TABLA = CAT.tabla; RIVALES = CAT.rivales; MEDALLAS = CAT.medallas; SPEC_J = CAT.spec;
+  PREMIO = { base: 80 * CAT.mult, bronce: 120 * CAT.mult, plata: 220 * CAT.mult, oro: 360 * CAT.mult, record: 60 * CAT.mult, vuelta: 15 * CAT.mult };
+  BONO_CAMPEON = 1000 * CAT.mult;
+}
 
 // ═════════════════ Guardado ═════════════════
-const CLAVE_PARTIDA = "tap-partida-v1", CLAVE_PREFS = "tap-prefs-v1";
+const CLAVE_PARTIDA = "tap-autos-v1", CLAVE_PREFS = "tap-prefs-v1";
 function leerLS(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 function escribirLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function nuevoAuto(cat, est) {
+  const e = est || { motor: 0.9, gomas: 0.9, frenos: 0.9 };
+  return {
+    partes: { motor: { nivel: 0, estado: e.motor }, gomas: { nivel: 0, estado: e.gomas }, frenos: { nivel: 0, estado: e.frenos } },
+    campeonato: nuevoCampeonato(1, cat), mejorVuelta: null, mejorCarrera: null, titulos: 0
+  };
+}
 function partidaNueva() {
   return {
-    v: 1, plata: 250,
-    partes: { motor: { nivel: 0, estado: 0.5 }, gomas: { nivel: 0, estado: 0.4 }, frenos: { nivel: 0, estado: 0.55 } },
-    inventario: [], campeonato: nuevoCampeonato(1), titulos: 0,
-    mejorVuelta: null, mejorCarrera: null, medallas: { oro: 0, plata: 0, bronce: 0 }, carreras: 0, vioIntro: false
+    v: 2, plata: 250, autoActual: "coupe",
+    autos: { coupe: nuevoAuto("coupe", { motor: 0.5, gomas: 0.4, frenos: 0.55 }) },
+    inventario: [], desbloqueado: false,
+    medallas: { oro: 0, plata: 0, bronce: 0 }, carreras: 0, vioIntro: false
   };
 }
 function validarPartida(p) {
-  if (!p || p.v !== 1 || !p.partes) return null;
-  for (const k of ["motor", "gomas", "frenos"]) {
-    const x = p.partes[k];
-    if (!x || typeof x.nivel !== "number" || typeof x.estado !== "number") return null;
-    x.nivel = clamp(Math.round(x.nivel), 0, 3); x.estado = clamp(x.estado, 0.05, 1);
+  if (!p || p.v !== 2 || !p.autos || !CATEGORIAS[p.autoActual] || !p.autos[p.autoActual]) return null;
+  for (const cat of Object.keys(p.autos)) {
+    const a = p.autos[cat];
+    if (!CATEGORIAS[cat] || !a || !a.partes) { delete p.autos[cat]; continue; }
+    for (const k of ["motor", "gomas", "frenos"]) {
+      const x = a.partes[k];
+      if (!x || typeof x.nivel !== "number" || typeof x.estado !== "number") return null;
+      x.nivel = clamp(Math.round(x.nivel), 0, 3); x.estado = clamp(x.estado, 0.05, 1);
+    }
+    const c = a.campeonato;
+    if (!c || typeof c.fecha !== "number" || !c.puntos) a.campeonato = nuevoCampeonato(1, cat);
+    else for (const d of [JUGADOR, ...CATEGORIAS[cat].rivales]) if (typeof c.puntos[d.id] !== "number") c.puntos[d.id] = 0;
+    a.titulos = a.titulos || 0;
   }
+  if (!p.autos[p.autoActual]) return null;
   if (typeof p.plata !== "number") p.plata = 0;
   p.medallas = p.medallas || { oro: 0, plata: 0, bronce: 0 };
-  p.inventario = Array.isArray(p.inventario) ? p.inventario.filter(x => x && PARTES[x.tipo] && x.nivel >= 1 && x.nivel <= 3) : [];
-  const c = p.campeonato;
-  if (!c || typeof c.fecha !== "number" || !c.puntos) p.campeonato = nuevoCampeonato(1);
-  else for (const d of [JUGADOR, ...RIVALES]) if (typeof c.puntos[d.id] !== "number") c.puntos[d.id] = 0;
-  p.titulos = p.titulos || 0;
+  p.inventario = Array.isArray(p.inventario) ? p.inventario.filter(x => x && CATEGORIAS[x.auto] && ["motor", "gomas", "frenos"].includes(x.tipo) && x.nivel >= 1 && x.nivel <= 3) : [];
   return p;
 }
 let partida = validarPartida(leerLS(CLAVE_PARTIDA)) || partidaNueva();
+const auto = () => partida.autos[partida.autoActual];
+activarCategoria(partida.autoActual);
 const prefs = Object.assign({ camara: "persecucion", sonido: true, mando: true, calidad: pareceTactil ? "baja" : "alta" }, leerLS(CLAVE_PREFS) || {});
 let guardadoOk = true;
 function guardar() { guardadoOk = escribirLS(CLAVE_PARTIDA, partida); }
 function guardarPrefs() { escribirLS(CLAVE_PREFS, prefs); }
 
-let C = configDesde(partida.partes);
-const costoReparar = k => { const p = partida.partes[k]; return Math.ceil((1 - p.estado) * PARTES[k].reparar * (1 + 0.35 * p.nivel) / 5) * 5; };
-
-// Tiempos objetivo del contrarreloj (3 vueltas, en segundos). Calibrados con un piloto automático.
-const MEDALLAS = { oro: 138, plata: 150, bronce: 165 };
-const PREMIO = { base: 80, bronce: 120, plata: 220, oro: 360, record: 60, vuelta: 15 };
+let C = configDesde(auto().partes);
+const costoReparar = k => { const p = auto().partes[k]; return Math.ceil((1 - p.estado) * PARTES[k].reparar * (1 + 0.35 * p.nivel) / 5) * 5; };
 
 // ═════════════════ Pista ═════════════════
 const PUNTOS_PISTA = [[0,0],[0,-50],[3,-78],[20,-94],[40,-88],[46,-64],[46,-36],[54,-16],[48,2],[58,22],[80,32],[110,28],[134,12],[158,20],[170,48],[162,84],[134,104],[100,100],[70,112],[38,112],[14,96],[2,70],[0,40]];
-const ANCHO = 9, W2 = ANCHO / 2, PIANO = 1.1, MURO = W2 + 8.5;
+const ANCHO = 14, W2 = ANCHO / 2, PIANO = 1.6, MURO = W2 + 12;
 const pista = (() => {
-  const curva = new THREE.CatmullRomCurve3(PUNTOS_PISTA.map(([x, z]) => new V3(x, 0, z)), true, "centripetal");
+  const curva = new THREE.CatmullRomCurve3(PUNTOS_PISTA.map(([x, z]) => new V3(x * 2.2, 0, z * 2.2)), true, "centripetal");
   const largo = curva.getLength();
   const N = Math.round(largo / 0.5);
   const pts = curva.getSpacedPoints(N); pts.pop();
@@ -596,7 +694,7 @@ const pista = (() => {
     const ang = Math.asin(clamp(tx[a] * tz[b] - tz[a] * tx[b], -1, 1));
     radio[i] = Math.abs(ang) > 1e-4 ? (12 * paso) / Math.abs(ang) : 9999;
   }
-  for (let i = 0; i < N; i++) if (radio[i] < 40) for (let k = -10; k <= 10; k++) piano[(i + k + N) % N] = 1;
+  for (let i = 0; i < N; i++) if (radio[i] < 90) for (let k = -14; k <= 14; k++) piano[(i + k + N) % N] = 1;
   return { N, px, pz, tx, tz, radio, piano, largo, paso };
 })();
 const consulta = { i: 0, lat: 0 };
@@ -634,26 +732,12 @@ function superficie(i, lat) {
 function alturaSup(sup, i) { return sup === 0 ? 0.01 : sup === 1 ? 0.035 + ((i >> 1) & 1) * 0.012 : 0; }
 
 // ═════════════════ Física del kart (port de ControladorKart.cs) ═════════════════
-const CAJA = { centro: new V3(0, 0.19, 0), tam: new V3(1.25, 0.26, 1.75) };
-const COM = new V3(0, 0.2, 0.06);
-function nuevasRuedas() {
-  const rs = [
-  { n: "DI", pos: new V3(-0.55, 0.17, -0.55), del: true, radio: 0.13 },
-  { n: "DD", pos: new V3(0.55, 0.17, -0.55), del: true, radio: 0.13 },
-  { n: "TI", pos: new V3(-0.6, 0.17, 0.5), del: false, radio: 0.14 },
-  { n: "TD", pos: new V3(0.6, 0.17, 0.5), del: false, radio: 0.14 }
-];
-  for (const r of rs) Object.assign(r, {
-  izq: r.pos.x < 0, enSuelo: false, carga: 0, comp: 0.0156, compAnt: 0, alfa: 0, desliza: false, bloq: false,
-  vLong: 0, punto: new V3(), origen: new V3(), giro: 0, sup: 0, vis: null, marca: { activa: false, a: new V3(), b: new V3(), al: 0 }
-});
-  return rs;
+let CAJA, COM, PUNTOS_CHASIS, SPEC;
+function nuevasRuedas(spec) {
+  return spec.ruedas.map(b => Object.assign({}, b, { pos: b.pos.clone(),
+    izq: b.pos.x < 0, enSuelo: false, carga: 0, comp: spec.compEstatica, compAnt: 0, alfa: 0, desliza: false, bloq: false,
+    vLong: 0, punto: new V3(), origen: new V3(), giro: 0, sup: 0, vis: null, dir: null, marca: { activa: false, a: new V3(), b: new V3(), al: 0 } }));
 }
-const PUNTOS_CHASIS = [];
-for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1])
-  PUNTOS_CHASIS.push(new V3(sx * CAJA.tam.x / 2, CAJA.centro.y + sy * CAJA.tam.y / 2, sz * CAJA.tam.z / 2));
-PUNTOS_CHASIS.push(new V3(0, 1.0, 0.22), new V3(0, 0.6, 0.45), new V3(-0.3, 0.55, -0.2), new V3(0.3, 0.55, -0.2));
-
 function nuevoK() {
   return {
   pos: new V3(), q: new Q(), v: new V3(), w: new V3(), comW: new V3(), F: new V3(), T: new V3(),
@@ -662,10 +746,10 @@ function nuevoK() {
   enSuelo: 0, tVolcado: 0, idx: -1, tFalla: 0, tempFreno: 0, deslizTras: 0, enPasto: 0, quieto: 0
 };
 }
-function nuevoKartFis(config) { return { K: nuevoK(), ruedas: nuevasRuedas(), C: config }; }
+function nuevoKartFis(config, spec) { return { K: nuevoK(), ruedas: nuevasRuedas(spec), C: config, spec }; }
 let K, ruedas, rDI, rDD, rTI, rTD, fisActual = null;
-function usar(f) { fisActual = f; K = f.K; ruedas = f.ruedas; [rDI, rDD, rTI, rTD] = ruedas; C = f.C; }
-let jugadorFis = nuevoKartFis(C);
+function usar(f) { fisActual = f; K = f.K; ruedas = f.ruedas; [rDI, rDD, rTI, rTD] = ruedas; C = f.C; SPEC = f.spec; CAJA = SPEC.cajaObj; COM = SPEC.comV; PUNTOS_CHASIS = SPEC.puntos; }
+let jugadorFis = nuevoKartFis(C, CAT.spec);
 usar(jugadorFis);
 const eventos = [];
 function inercia() {
@@ -704,7 +788,7 @@ function paso(dt, ent) {
   K.factorDerrape = moveTowards(K.factorDerrape, pide ? 1 : 0, (pide ? 8 : 1 / Math.max(0.05, C.tiempoRecuperarAgarre)) * dt);
 
   for (const r of ruedas) suspension(r, arriba, dt);
-  barra(rDI, rDD, arriba); barra(rTI, rTD, arriba);
+  barra(rDI, rDD, arriba, 1); barra(rTI, rTD, arriba, C.barraTraseraRel || 1);
   let cargaTotal = 0, enSuelo = 0, trasEn = 0, pasto = 0;
   for (const r of ruedas) if (r.enSuelo) { cargaTotal += r.carga; enSuelo++; if (!r.del) trasEn++; if (r.sup === 2) pasto++; }
   K.enSuelo = enSuelo; K.enPasto = pasto;
@@ -731,6 +815,7 @@ function paso(dt, ent) {
     goma(r, ang, tr, pedidoFreno * reparto * 0.5 * desb, cargaTotal, dt, arriba, adel);
   }
   K.F.addScaledVector(vel, -rapidez * C.arrastre);
+  K.F.addScaledVector(arriba, -(C.aero || 0) * rapidez * rapidez); // carga aerodinámica
 
   let yawDer = 0;
   if (enSuelo >= 2 && rapidez > 4) {
@@ -781,7 +866,7 @@ function suspension(r, arriba, dt) {
     const velComp = (comp - r.compAnt) / dt;
     let f = C.rigidez * comp + C.amortiguacion * velComp;
     const umbral = C.recorrido * 0.85;
-    if (comp > umbral) { f += (comp - umbral) * C.rigidez * 8; if (velComp > 0.4 && K.v.lengthSq() > 64) eventos.push({ tipo: "roce", p: r.origen.clone() }); }
+    if (comp > umbral) { f += (comp - umbral) * C.rigidez * 8; if (velComp > 0.6 && K.v.lengthSq() > 100) eventos.push({ tipo: "roce", p: r.origen.clone() }); }
     f = Math.max(0, f);
     fuerzaEn(arriba.clone().multiplyScalar(f), r.origen);
     r.enSuelo = true; r.carga = f; r.comp = Math.min(comp, C.recorrido);
@@ -791,8 +876,8 @@ function suspension(r, arriba, dt) {
     r.enSuelo = false; r.carga = 0; r.comp = 0; r.compAnt = 0; r.desliza = false; r.bloq = false;
   }
 }
-function barra(iz, de, arriba) {
-  const f = (iz.comp - de.comp) * C.barraAntivuelco;
+function barra(iz, de, arriba, rel) {
+  const f = (iz.comp - de.comp) * C.barraAntivuelco * rel;
   if (iz.enSuelo) { fuerzaEn(arriba.clone().multiplyScalar(f), iz.origen); iz.carga = Math.max(0, iz.carga + f); }
   if (de.enSuelo) { fuerzaEn(arriba.clone().multiplyScalar(-f), de.origen); de.carga = Math.max(0, de.carga - f); }
 }
@@ -841,9 +926,9 @@ function contactosChasis(dt) {
     const wp = p.clone().applyQuaternion(K.q).add(K.pos);
     if (wp.y >= 0) continue;
     const pv = velPunto(wp);
-    let fn = 80000 * -wp.y - 4000 * pv.y;
+    let fn = C.masa * (485 * -wp.y - 24 * pv.y);
     if (fn <= 0) continue;
-    fn = Math.min(fn, 40000);
+    fn = Math.min(fn, C.masa * 240);
     fuerzaEn(new V3(0, fn, 0), wp);
     const vt = new V3(pv.x, 0, pv.z), s = vt.length();
     if (s > 0.01) fuerzaEn(vt.multiplyScalar(-Math.min(0.7 * fn, s * C.masa / dt * 0.15) / s), wp);
@@ -853,7 +938,7 @@ function contactosChasis(dt) {
 function muros() {
   const qq = consultar(K.pos.x, K.pos.z, K.idx);
   K.idx = qq.i;
-  const lim = MURO - 0.75, a = Math.abs(qq.lat);
+  const lim = MURO - SPEC.medio, a = Math.abs(qq.lat);
   if (a <= lim) return;
   const s = Math.sign(qq.lat), ox = -pista.tz[qq.i] * s, oz = pista.tx[qq.i] * s, pen = a - lim;
   K.pos.x -= ox * pen; K.pos.z -= oz * pen; K.comW.x -= ox * pen; K.comW.z -= oz * pen;
@@ -867,7 +952,7 @@ function muros() {
 function colocarKart(i, lat = 0) {
   const yaw = Math.atan2(-pista.tx[i], -pista.tz[i]);
   K.q.setFromAxisAngle(UP, yaw);
-  K.pos.set(pista.px[i] + (-pista.tz[i]) * lat, 0.07, pista.pz[i] + pista.tx[i] * lat);
+  K.pos.set(pista.px[i] + (-pista.tz[i]) * lat, SPEC.alturaInicio, pista.pz[i] + pista.tx[i] * lat);
   K.v.set(0, 0, 0); K.w.set(0, 0, 0);
   K.prevPos.copy(K.pos); K.prevQ.copy(K.q);
   K.idx = i; K.quieto = 0; K.factorDerrape = 0; K.direccion = 0; K.tVolcado = 0; K.tFalla = 0;
@@ -980,13 +1065,13 @@ const entorno = (() => {
 
 // ═════════════════ Escena de pista ═════════════════
 const escenaPista = new THREE.Scene();
-escenaPista.fog = new THREE.Fog(col(0xd9c6ad), 90, 520);
+escenaPista.fog = new THREE.Fog(col(0xd9c6ad), 160, 1000);
 escenaPista.environment = entorno;
-const cieloMesh = cielo(1000); escenaPista.add(cieloMesh);
+const cieloMesh = cielo(2000); escenaPista.add(cieloMesh);
 escenaPista.add(new THREE.HemisphereLight(0xbcd8ff, 0x5a6047, 0.6));
 const sol = new THREE.DirectionalLight(0xffe2bf, 3.3);
 sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
-Object.assign(sol.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 });
+Object.assign(sol.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 });
 sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02;
 escenaPista.add(sol, sol.target);
 
@@ -995,9 +1080,9 @@ escenaPista.add(sol, sol.target);
   const texPasto = texCanvas(256, 256, (g, w, h) => {
     g.fillStyle = "#4f7a33"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 2600; i++) { g.fillStyle = `hsla(${88 + Math.random() * 20},${40 + Math.random() * 20}%,${26 + Math.random() * 16}%,.55)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2 + Math.random() * 3); }
-  }, [260, 260]);
-  const pasto = new THREE.Mesh(new THREE.PlaneGeometry(1300, 1300), new THREE.MeshStandardMaterial({ map: texPasto, roughness: 0.95 }));
-  pasto.rotation.x = -Math.PI / 2; pasto.position.set(85, 0, 10); pasto.receiveShadow = true;
+  }, [480, 480]);
+  const pasto = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: texPasto, roughness: 0.95 }));
+  pasto.rotation.x = -Math.PI / 2; pasto.position.set(190, 0, 20); pasto.receiveShadow = true;
   escenaPista.add(pasto);
 
   const franja = (lat0, lat1, y, material, uvEsc) => {
@@ -1064,10 +1149,13 @@ escenaPista.add(sol, sol.target);
   const yaw0 = Math.atan2(-tx[0], -tz[0]);
   const largada = new THREE.Mesh(new THREE.PlaneGeometry(ANCHO, 1.1), capa(new THREE.MeshStandardMaterial({ map: texCuadros, roughness: 0.6 }), 2));
   largada.rotation.set(-Math.PI / 2, 0, yaw0); largada.position.set(px[0], 0.02, pz[0]); largada.receiveShadow = true; escenaPista.add(largada);
-  const ig = N - 10;
-  const cajon = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 4, 1, Math.PI / 4), capa(new THREE.MeshBasicMaterial({ color: 0xf2f2ee }), 2));
-  cajon.rotation.x = -Math.PI / 2; cajon.scale.set(1, 1.5, 1);
-  cajon.position.set(px[ig], 0.02, pz[ig]); escenaPista.add(cajon);
+  const mCajon = capa(new THREE.MeshBasicMaterial({ color: 0xf2f2ee }), 2);
+  for (let k = 0; k < 6; k++) {
+    const { idx, lat } = lugarGrilla(k, true);
+    const cajon = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.12, 4, 1, Math.PI / 4), mCajon);
+    cajon.rotation.set(-Math.PI / 2, 0, yaw0); cajon.scale.set(1.6, 2.6, 1);
+    cajon.position.set(px[idx] + (-tz[idx]) * lat, 0.02, pz[idx] + tx[idx] * lat); escenaPista.add(cajon);
+  }
 
   // Pórtico de largada con semáforo
   const portico = new THREE.Group();
@@ -1119,7 +1207,7 @@ escenaPista.add(sol, sol.target);
   muro.castShadow = true; muro.receiveShadow = true; escenaPista.add(muro);
 
   // Árboles estilizados
-  const cantArb = prefs.calidad === "alta" ? 340 : 170;
+  const cantArb = prefs.calidad === "alta" ? 620 : 300;
   const tronco = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 2.2, 6), mat(0x5a3d2a, 0.1), cantArb);
   const copa = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.9, 0), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), cantArb);
   const pino = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 4.4, 7), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), cantArb);
@@ -1127,9 +1215,9 @@ escenaPista.add(sol, sol.target);
   const qx = new Q(), sc = new V3();
   while ((na + np) < cantArb && intentos < cantArb * 20) {
     intentos++;
-    const x = -90 + Math.random() * 360, z = -200 + Math.random() * 400;
+    const x = -150 + Math.random() * 660, z = -330 + Math.random() * 700;
     if (x < -12 && x > -42 && z > -42 && z < 42) continue; // tribuna
-    if (x > 14 && x < 36 && z > 2 && z < 24) continue;    // edificio
+    if (x > 40 && x < 66 && z > 12 && z < 40) continue;    // edificio
     if (distanciaPista(x, z) < MURO + 6) continue;
     const s = 0.8 + Math.random() * 0.7;
     qx.identity();
@@ -1174,7 +1262,7 @@ escenaPista.add(sol, sol.target);
   const letrero = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: texTaller, roughness: 0.5 }));
   letrero.position.set(-5.02, 3.55, 0); letrero.rotation.y = -Math.PI / 2; edif.add(letrero);
   const techoT = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 8.6), mat(0x41464d, 0.3, 0.6)); techoT.position.y = 4.3; edif.add(techoT);
-  edif.position.set(24, 0, 12);
+  edif.position.set(53, 0, 26);
   escenaPista.add(sombra(edif));
 })();
 
@@ -1183,18 +1271,18 @@ const escenaTaller = new THREE.Scene();
 escenaTaller.background = col(0x15181d);
 escenaTaller.environment = entorno;
 escenaTaller.add(new THREE.HemisphereLight(0xffeedd, 0x2a2320, 0.5));
-const focoTaller = new THREE.SpotLight(0xfff1dc, 220, 18, 0.62, 0.55, 2);
-focoTaller.position.set(1.6, 5.2, 2.2); focoTaller.castShadow = true; focoTaller.shadow.mapSize.set(2048, 2048); focoTaller.shadow.bias = -0.0003;
+const focoTaller = new THREE.SpotLight(0xfff1dc, 520, 28, 0.62, 0.55, 2);
+focoTaller.position.set(2.6, 7.6, 3.4); focoTaller.castShadow = true; focoTaller.shadow.mapSize.set(2048, 2048); focoTaller.shadow.bias = -0.0003;
 escenaTaller.add(focoTaller, focoTaller.target);
-const relleno = new THREE.PointLight(0xffa860, 18, 12, 2); relleno.position.set(-3, 2.2, -2.5); escenaTaller.add(relleno);
-const relleno2 = new THREE.PointLight(0x9cc8ff, 10, 12, 2); relleno2.position.set(3.5, 1.8, -1.5); escenaTaller.add(relleno2);
+const relleno = new THREE.PointLight(0xffa860, 40, 20, 2); relleno.position.set(-5, 3, -4); escenaTaller.add(relleno);
+const relleno2 = new THREE.PointLight(0x9cc8ff, 24, 20, 2); relleno2.position.set(5.5, 2.4, -2.5); escenaTaller.add(relleno2);
 (function construirTaller() {
   const texPiso = texCanvas(512, 512, (g, w, h) => {
     g.fillStyle = "#6e6a64"; g.fillRect(0, 0, w, h); ruido(g, w, h, 26);
     for (let i = 0; i < 14; i++) { const x = Math.random() * w, y = Math.random() * h, r = 20 + Math.random() * 70; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(30,26,22,.35)"); gr.addColorStop(1, "rgba(30,26,22,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
     g.strokeStyle = "rgba(40,38,35,.6)"; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
-  }, [3, 3]);
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ map: texPiso, roughness: 0.7, metalness: 0.05 }));
+  }, [5, 5]);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshStandardMaterial({ map: texPiso, roughness: 0.7, metalness: 0.05 }));
   piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true; escenaTaller.add(piso);
   const texPared = texCanvas(512, 256, (g, w, h) => {
     g.fillStyle = "#3b4048"; g.fillRect(0, 0, w, h);
@@ -1203,8 +1291,8 @@ const relleno2 = new THREE.PointLight(0x9cc8ff, 10, 12, 2); relleno2.position.se
     ruido(g, w, h, 10);
   }, [2, 1]);
   const mPared = new THREE.MeshStandardMaterial({ map: texPared, roughness: 0.9 });
-  const fondo = new THREE.Mesh(new THREE.PlaneGeometry(14, 5), mPared); fondo.position.set(0, 2.5, -4.5); fondo.receiveShadow = true; escenaTaller.add(fondo);
-  const izq = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), mPared); izq.position.set(-5.5, 2.5, 0); izq.rotation.y = Math.PI / 2; izq.receiveShadow = true; escenaTaller.add(izq);
+  const fondo = new THREE.Mesh(new THREE.PlaneGeometry(26, 7), mPared); fondo.position.set(0, 3.5, -7.5); fondo.receiveShadow = true; escenaTaller.add(fondo);
+  const izq = new THREE.Mesh(new THREE.PlaneGeometry(18, 7), mPared); izq.position.set(-9, 3.5, 0); izq.rotation.y = Math.PI / 2; izq.receiveShadow = true; escenaTaller.add(izq);
   const texTablero = texCanvas(256, 128, (g, w, h) => {
     g.fillStyle = "#b9a27a"; g.fillRect(0, 0, w, h);
     g.fillStyle = "rgba(60,45,25,.5)"; for (let y = 6; y < h; y += 10) for (let x = 6; x < w; x += 10) g.fillRect(x, y, 2, 2);
@@ -1213,19 +1301,19 @@ const relleno2 = new THREE.PointLight(0x9cc8ff, 10, 12, 2); relleno2.position.se
     g.fillStyle = "#d8231b"; g.fillRect(150, 86, 60, 22);
   });
   const tablero = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshStandardMaterial({ map: texTablero, roughness: 0.8 }));
-  tablero.position.set(-1.2, 2.6, -4.48); escenaTaller.add(tablero);
+  tablero.position.set(-1.5, 2.8, -7.48); escenaTaller.add(tablero);
   const banco = new THREE.Group();
   const tapa = new THREE.Mesh(new THREE.BoxGeometry(3, 0.08, 0.8), mat(0x6b4a2e, 0.35)); tapa.position.y = 0.95; banco.add(tapa);
   for (const x of [-1.4, 1.4]) for (const z of [-0.33, 0.33]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.95, 0.07), mat(0x2b2f36, 0.5, 0.7)); p.position.set(x, 0.47, z); banco.add(p); }
-  banco.position.set(-1.2, 0, -3.95); escenaTaller.add(sombra(banco));
-  const caja = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.55), mat(0xd8231b, 0.55, 0.3)); caja.position.set(2.6, 0.55, -3.9); escenaTaller.add(sombra(caja));
-  for (let k = 0; k < 4; k++) { const cj = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.02, 0.5), mat(0x1c1d20, 0.6, 0.8)); cj.position.set(2.6, 0.3 + k * 0.24, -3.62); escenaTaller.add(cj); }
+  banco.position.set(-1.5, 0, -6.95); escenaTaller.add(sombra(banco));
+  const caja = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.55), mat(0xd8231b, 0.55, 0.3)); caja.position.set(3.4, 0.55, -6.9); escenaTaller.add(sombra(caja));
+  for (let k = 0; k < 4; k++) { const cj = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.02, 0.5), mat(0x1c1d20, 0.6, 0.8)); cj.position.set(3.4, 0.3 + k * 0.24, -6.62); escenaTaller.add(cj); }
   const gGoma = new THREE.TorusGeometry(0.2, 0.09, 10, 22);
-  for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(gGoma, mat(0x121214, 0.15)); t.rotation.x = Math.PI / 2; t.position.set(-4.4, 0.09 + k * 0.18, -3.3); escenaTaller.add(sombra(t)); }
-  for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(gGoma, mat(0x121214, 0.15)); t.rotation.x = Math.PI / 2; t.position.set(-3.85, 0.09 + k * 0.18, -3.9); escenaTaller.add(sombra(t)); }
-  const plato = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.6, 0.06, 64), mat(0x24272c, 0.55, 0.6)); plato.position.y = 0.03; plato.receiveShadow = true; escenaTaller.add(plato);
-  const aro = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.015, 8, 96), new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff6a1a, emissiveIntensity: 1.2 })); aro.rotation.x = Math.PI / 2; aro.position.y = 0.062; escenaTaller.add(aro);
-  const pant = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.3, 24, 1, true), mat(0x2b2f36, 0.5, 0.6, { side: THREE.DoubleSide })); pant.position.set(1.6, 5.0, 2.2); escenaTaller.add(pant);
+  for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(gGoma, mat(0x121214, 0.15)); t.rotation.x = Math.PI / 2; t.position.set(-7.6, 0.09 + k * 0.18, -5.6); escenaTaller.add(sombra(t)); }
+  for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(gGoma, mat(0x121214, 0.15)); t.rotation.x = Math.PI / 2; t.position.set(-6.9, 0.09 + k * 0.18, -6.4); escenaTaller.add(sombra(t)); }
+  const plato = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.1, 0.06, 72), mat(0x24272c, 0.55, 0.6)); plato.position.y = 0.03; plato.receiveShadow = true; escenaTaller.add(plato);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(3.07, 0.02, 8, 120), new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff6a1a, emissiveIntensity: 1.2 })); aro.rotation.x = Math.PI / 2; aro.position.y = 0.062; escenaTaller.add(aro);
+  const pant = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.3, 24, 1, true), mat(0x2b2f36, 0.5, 0.6, { side: THREE.DoubleSide })); pant.position.set(2.6, 7.4, 3.4); escenaTaller.add(pant);
 })();
 function aplicarCalidad() {
   const alta = prefs.calidad === "alta";
@@ -1236,7 +1324,7 @@ function aplicarCalidad() {
   }
 }
 
-// ═════════════════ Kart: modelo que cambia con las mejoras ═════════════════
+// ═════════════════ Autos: modelos 3D que cambian con las mejoras ═════════════════
 const kartRaiz = new THREE.Group();
 let kartModelo = null;
 function tubo(padre, a, b, r, m, seg = 10) {
@@ -1252,13 +1340,21 @@ function capsula(padre, a, b, r, m) {
   for (const p of [a, b]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m); s.position.copy(p); g.add(s); }
   return g;
 }
-function extruir(puntos, prof, bevel, ejeLateral) {
-  const sh = new THREE.Shape(puntos.map(([x, y]) => new THREE.Vector2(x, y)));
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: prof, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
-  if (ejeLateral) geo.rotateY(Math.PI / 2); else geo.rotateX(-Math.PI / 2);
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox;
-  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -bb.max.z);
+// Perfil lateral (x = hacia adelante, y = altura) extruido a lo ancho. Queda con adelante = -Z.
+function perfil(pasos) {
+  const sh = new THREE.Shape();
+  for (const p of pasos) {
+    if (p[0] === "m") sh.moveTo(p[1], p[2]);
+    else if (p[0] === "l") sh.lineTo(p[1], p[2]);
+    else sh.absarc(p[1], p[2], p[3], p[4], p[5], false);
+  }
+  return sh;
+}
+function extruirPerfil(sh, ancho, bevel = 0.03) {
+  const prof = Math.max(0.005, ancho - 2 * bevel);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: prof, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 18 });
+  geo.translate(0, 0, -prof / 2);
+  geo.rotateY(Math.PI / 2);
   return geo;
 }
 const cacheDesgaste = {};
@@ -1277,7 +1373,7 @@ function texturaDesgaste(cond) {
       gr.addColorStop(0, "rgba(110,62,30,.95)"); gr.addColorStop(0.6, "rgba(140,85,45,.6)"); gr.addColorStop(1, "rgba(160,110,70,0)");
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
-  }, [1, 1]);
+  }, [0.6, 0.6]);
 }
 const texNumeros = {};
 function texNumero(n) {
@@ -1287,168 +1383,256 @@ function texNumero(n) {
   });
   return texNumeros[n];
 }
-const geoTuerca = new THREE.CylinderGeometry(0.013, 0.013, 0.016, 6);
-const geoBulon = new THREE.CylinderGeometry(0.011, 0.011, 0.02, 6);
+const geoTuerca = new THREE.CylinderGeometry(0.016, 0.016, 0.02, 6);
+const geoBulon = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6);
+const CARRO = {
+  coupe: { L: 4.0, A: 1.74, ejes: [1.25, -1.25], Ra: 0.41, yA: 0.33, piso: 0.24, cintura: 0.86, capo: 0.72, frente: 0.6, cola: 0.84, techo: 1.3, xParab: 0.95, xParabTop: 0.32, xLuneta: -0.95, xLunetaTop: -0.42, anchoCab: 1.36 },
+  turismo: { L: 4.6, A: 1.86, ejes: [1.35, -1.35], Ra: 0.44, yA: 0.36, piso: 0.2, cintura: 0.9, capo: 0.74, frente: 0.58, cola: 0.92, techo: 1.38, xParab: 1.05, xParabTop: 0.35, xLuneta: -1.2, xLunetaTop: -0.55, anchoCab: 1.46 }
+};
+
+// Rueda completa: grupo que dobla (dir) con el cáliper, y adentro el grupo que gira (vis) con disco, goma, llanta y tuercas.
+function ruedaAuto(grupo, r, lv, nivFreno, mats, reg, simple, esNueva) {
+  const anclaje = new THREE.Group(); anclaje.position.copy(r.pos); grupo.add(anclaje);
+  const dir = new THREE.Group(); dir.position.y = -(C.recorrido - r.comp); anclaje.add(dir);
+  const vis = new THREE.Group(); dir.add(vis);
+  const lado = r.izq ? -1 : 1;
+  const R = r.radio, w = r.ancho * [1, 1.08, 1.16, 1.25][lv], Ri = R * [0.6, 0.64, 0.68, 0.72][lv];
+  const ru = reg(`rueda-${r.n}`, new THREE.Group()); vis.add(ru);
+  const b = Math.min(0.05, w * 0.22);
+  const perfilG = [new THREE.Vector2(Ri, -w / 2), new THREE.Vector2(R - b, -w / 2), new THREE.Vector2(R - b * 0.25, -w / 2 + b * 0.25), new THREE.Vector2(R, -w / 2 + b), new THREE.Vector2(R, w / 2 - b), new THREE.Vector2(R - b * 0.25, w / 2 - b * 0.25), new THREE.Vector2(R - b, w / 2), new THREE.Vector2(Ri, w / 2)];
+  const gGoma = new THREE.LatheGeometry(perfilG, simple ? 20 : 36); gGoma.rotateZ(Math.PI / 2);
+  ru.add(new THREE.Mesh(gGoma, esNueva ? mats.gomaNueva : mats.goma));
+  const llanta = mats.llantas[lv];
+  // aro de la llanta (abierto, para ver el freno por detrás de los rayos)
+  const aro = new THREE.Mesh(new THREE.CylinderGeometry(Ri, Ri, w * 0.8, simple ? 16 : 28, 1, true), llanta); aro.rotation.z = Math.PI / 2; ru.add(aro);
+  const cara = lado * (w * 0.36);
+  if (lv === 0) {
+    const tapa = new THREE.Mesh(new THREE.CylinderGeometry(Ri * 0.98, Ri * 0.98, 0.02, simple ? 16 : 28), llanta); tapa.rotation.z = Math.PI / 2; tapa.position.x = cara; ru.add(tapa);
+    if (!simple) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const h = new THREE.Mesh(new THREE.CylinderGeometry(Ri * 0.12, Ri * 0.12, 0.024, 10), mats.negro); h.rotation.z = Math.PI / 2; h.position.set(cara, Math.cos(a) * Ri * 0.6, Math.sin(a) * Ri * 0.6); ru.add(h); }
+  } else {
+    const n = [0, 5, 10, 6][lv];
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2;
+      const rayo = new THREE.Mesh(new THREE.BoxGeometry(0.03, Ri * 0.95, lv === 2 ? 0.028 : 0.06), llanta);
+      rayo.position.set(cara, Math.cos(a) * Ri * 0.5, Math.sin(a) * Ri * 0.5); rayo.rotation.x = -a; ru.add(rayo);
+    }
+    const borde = new THREE.Mesh(new THREE.TorusGeometry(Ri * 0.97, 0.02, 6, simple ? 16 : 28), llanta); borde.rotation.y = Math.PI / 2; borde.position.x = cara; ru.add(borde);
+  }
+  const cubo = new THREE.Mesh(new THREE.CylinderGeometry(Ri * 0.28, Ri * 0.28, 0.05, 16), lv === 3 ? mats.negro : llanta); cubo.rotation.z = Math.PI / 2; cubo.position.x = cara; ru.add(cubo);
+  if (!simple) for (let k = 0; k < 4; k++) {
+    const a = k / 4 * Math.PI * 2 + 0.4;
+    const t = reg(`tuerca-${r.n}-${k}`, new THREE.Mesh(geoTuerca, mats.acero));
+    t.rotation.z = Math.PI / 2; t.position.set(cara + lado * 0.03, Math.cos(a) * Ri * 0.18, Math.sin(a) * Ri * 0.18); ru.add(t);
+  }
+  // disco (gira con la rueda)
+  const rD = Ri * [0.78, 0.82, 0.86, 0.9][nivFreno];
+  const disco = reg(`disco-${r.n}`, new THREE.Group()); disco.position.x = -lado * w * 0.08; vis.add(disco);
+  const dm = new THREE.Mesh(new THREE.CylinderGeometry(rD, rD, 0.03, simple ? 16 : 32), mats.disco); dm.rotation.z = Math.PI / 2; disco.add(dm);
+  if (nivFreno >= 2 && !simple) for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const h = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.034, 6), mats.negro); h.rotation.z = Math.PI / 2; h.position.set(0, Math.cos(a) * rD * 0.75, Math.sin(a) * rD * 0.75); disco.add(h); }
+  if (!simple) for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; const t = reg(`tornillo-disco-${r.n}-${k}`, new THREE.Mesh(geoTuerca, mats.acero)); t.rotation.z = Math.PI / 2; t.position.set(lado * 0.02, Math.cos(a) * rD * 0.3, Math.sin(a) * rD * 0.3); disco.add(t); }
+  // cáliper (no gira, dobla con la rueda)
+  const cal = reg(`caliper-${r.n}`, new THREE.Group());
+  cal.position.set(-lado * w * 0.02, rD * 0.55, (r.del ? 1 : -1) * rD * 0.55); dir.add(cal);
+  cal.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11 + nivFreno * 0.02, 0.17 + nivFreno * 0.03), mats.caliper));
+  if (!simple) for (let k = 0; k < 2; k++) { const t = reg(`tornillo-cal-${r.n}-${k}`, new THREE.Mesh(geoTuerca, mats.acero)); t.rotation.z = Math.PI / 2; t.position.set(lado * 0.04, 0.02, -0.05 + k * 0.1); cal.add(t); }
+  r.vis = vis; r.dir = dir;
+}
+
+// Motor: bloque, tapa de válvulas, admisión, turbo, correa y 4 bulones
+function motorAuto(padre, nivMotor, mats, reg, simple, formula) {
+  const mo = reg("motor", new THREE.Group()); padre.add(mo);
+  const bloqueC = [0x6b6660, 0xb8bcc2, 0x3a3d42, 0x1a1b1e][nivMotor];
+  const bloque = new THREE.Mesh(new THREE.BoxGeometry(formula ? 0.5 : 0.6, 0.24, formula ? 0.6 : 0.42), mat(bloqueC, nivMotor ? 0.55 : 0.15, nivMotor ? 0.8 : 0.3)); mo.add(bloque);
+  const tapaC = [0x5f554c, 0x2b2f36, 0xc8201a, 0x1a1b1e][nivMotor];
+  if (formula) {
+    for (const l of [-1, 1]) { const banco = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.56), mat(tapaC, 0.6, 0.4)); banco.position.set(l * 0.16, 0.17, 0); banco.rotation.z = -l * 0.35; mo.add(banco); }
+  } else {
+    const tapa = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.34), mat(tapaC, 0.6, nivMotor === 3 ? 0.6 : 0.2)); tapa.position.y = 0.155; mo.add(tapa);
+    if (!simple) for (let k = 0; k < 4; k++) { const tb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.3), mats.negro); tb.position.set(-0.18 + k * 0.12, 0.2, 0); mo.add(tb); }
+  }
+  const filtro = new THREE.Mesh(new THREE.CylinderGeometry(0.08 + nivMotor * 0.01, nivMotor === 3 ? 0.05 : 0.08, 0.14, 18), mat([0x3d3a36, 0x2b2f36, 0x1a1b1e, 0xd8231b][nivMotor], 0.4));
+  filtro.rotation.z = Math.PI / 2; filtro.position.set(formula ? 0 : 0.36, formula ? 0.3 : 0.12, formula ? -0.2 : 0.05); mo.add(filtro);
+  if (nivMotor >= 2 && !formula) { const turbo = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.04, 10, 20), mat(0xc9ccd1, 0.75, 1)); turbo.position.set(-0.38, 0.08, 0); turbo.rotation.y = Math.PI / 2; mo.add(turbo); }
+  const correa = reg("correa", new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 8, 24), mats.negro));
+  correa.position.set(formula ? 0 : 0.18, 0.08, formula ? -0.32 : -0.23); mo.add(correa);
+  if (!simple) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], k) => {
+    const bl = reg(`bulon-${k}`, new THREE.Mesh(geoBulon, mats.acero)); bl.position.set(sx * (formula ? 0.27 : 0.32), 0.125, sz * (formula ? 0.32 : 0.23)); mo.add(bl);
+  });
+  return mo;
+}
+
 // opc: { pintura, traje, numero, simple, montaje }
 function construirKart(partes, opc = {}) {
+  const spec = SPEC, tipo = spec.modelo;
   const mon = opc.montaje || null;
   const nivMotor = mon && mon.over.motor != null ? mon.over.motor : partes.motor.nivel;
   const nivFreno = mon && mon.over.frenos != null ? mon.over.frenos : partes.frenos.nivel;
   const nivGoma = n => mon && mon.over.gomas[n] != null ? mon.over.gomas[n] : partes.gomas.nivel;
+  const abierto = id => !!(mon && mon.abiertos && mon.abiertos.has(id));
   const m = partes.motor, gm = partes.gomas, fr = partes.frenos;
   const cond = (m.estado + gm.estado + fr.estado) / 3;
-  const nivProm = (m.nivel + gm.nivel + fr.nivel) / 3;
+  const kit = (m.nivel + gm.nivel + fr.nivel) / 3;
   const simple = !!opc.simple;
   const grupo = new THREE.Group();
   const ocultarEnPrimera = [];
   const piezas = {};
   const reg = (id, o) => { piezas[id] = o; return o; };
 
-  const colorPint = opc.pintura != null
-    ? new THREE.Color(opc.pintura)
-    : new THREE.Color(0xb86a40).lerp(new THREE.Color(0xff5a14), clamp01(nivProm)).lerp(new THREE.Color(0x6d5444), (1 - cond) * 0.4);
-  const brillo = opc.pintura != null ? 1.6 : nivProm;
+  const rival = opc.pintura != null;
+  const colorPint = rival ? new THREE.Color(opc.pintura)
+    : new THREE.Color(0xb86a40).lerp(new THREE.Color(0xff5a14), clamp01(kit)).lerp(new THREE.Color(0x6d5444), (1 - cond) * 0.4);
+  const brillo = rival ? 2 : kit;
   const pintura = new THREE.MeshPhysicalMaterial({
-    color: colorPint.convertSRGBToLinear(), map: texturaDesgaste(cond),
-    roughness: clamp(0.82 - 0.3 * Math.min(brillo, 1) - 0.1 * Math.max(0, brillo - 1) + (1 - cond) * 0.15, 0.2, 0.95),
-    metalness: brillo >= 2.6 ? 0.35 : 0, clearcoat: brillo >= 1.6 ? 1 : 0, clearcoatRoughness: 0.12
+    color: colorPint.convertSRGBToLinear(), map: texturaDesgaste(rival ? 1 : cond),
+    roughness: clamp(0.75 - 0.3 * Math.min(brillo, 1) - 0.1 * Math.max(0, brillo - 1) + (1 - cond) * 0.15, 0.18, 0.95),
+    metalness: brillo >= 2.6 ? 0.45 : 0.1, clearcoat: brillo >= 1 ? 1 : 0.3, clearcoatRoughness: 0.1
   });
-  const acento = new THREE.MeshPhysicalMaterial({ color: col(brillo >= 1.6 ? 0xf2f2ee : 0x3a3f46), roughness: brillo >= 1.6 ? 0.3 : 0.7, clearcoat: brillo >= 1.6 ? 1 : 0, map: texturaDesgaste(cond) });
-  const tuboMat = cond < 0.55 ? mat(0x7b4d33, 0.15, 0.35) : nivProm >= 2 ? mat(0xd8dbe0, 0.85, 1) : mat(0x3a3d42, 0.6, 0.9);
-  const asiento = cond < 0.5 ? mat(0x2a2a2a, 0.2) : mat(0x111214, 0.65);
-  const aluminio = mat(0xa8adb4, 0.55, 1);
-  const negro = mat(0x15161a, 0.5, 0.2);
-  const acero = mat(0xc9ccd1, 0.7, 1);
+  const acento = new THREE.MeshPhysicalMaterial({ color: col(rival || brillo >= 1.5 ? 0xf2f2ee : 0x2b2f36), roughness: 0.35, clearcoat: 1 });
+  const vidrio = new THREE.MeshPhysicalMaterial({ color: col(0x16202a), roughness: 0.05, metalness: 0.3, clearcoat: 1 });
+  const mats = {
+    goma: new THREE.MeshStandardMaterial({ color: new THREE.Color(0x3a3734).lerp(new THREE.Color(0x111112), gm.estado).convertSRGBToLinear(), roughness: [0.95, 0.8, 0.62, 0.45][gm.nivel] }),
+    gomaNueva: new THREE.MeshStandardMaterial({ color: col(0x0f0f10), roughness: 0.5 }),
+    llantas: [mat(0x8a8f96, 0.35, 0.6), mat(0xcfd3d8, 0.8, 1), mat(0x1d1f23, 0.7, 0.8), mat(0xc9a24a, 0.8, 1)],
+    disco: new THREE.MeshStandardMaterial({ color: col([0x8a5a3c, 0x9aa0a6, 0x7d838a, 0x3a3d42][nivFreno]), roughness: [0.9, 0.4, 0.35, 0.5][nivFreno], metalness: nivFreno === 3 ? 0.3 : 1, emissive: new THREE.Color(0xff4a10), emissiveIntensity: 0 }),
+    caliper: [mat(0x6a6660, 0.2, 0.3), mat(0x17181b, 0.5, 0.3), mat(0xd8231b, 0.7, 0.2), mat(0xd4a24a, 0.8, 1)][nivFreno],
+    negro: mat(0x121316, 0.4, 0.2), acero: mat(0xc9ccd1, 0.7, 1)
+  };
+  const oscuro = mat(0x15161a, 0.35, 0.2);
+  let salidaEscape;
+  const volante = new THREE.Group(), volGiro = new THREE.Group(); volante.add(volGiro);
+  volGiro.add(new THREE.Mesh(new THREE.TorusGeometry(tipo === "formula" ? 0.12 : 0.18, 0.018, 10, 28), oscuro));
+  const cuboV = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), mats.acero); cuboV.rotation.x = Math.PI / 2; volGiro.add(cuboV);
+  for (const a of [Math.PI / 2, Math.PI / 2 + 2.2, Math.PI / 2 - 2.2]) { const rr = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.025, 0.014), mats.acero); rr.position.set(Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0); rr.rotation.z = a; volGiro.add(rr); }
 
-  // Chasis tubular
-  const ch = new THREE.Group(); grupo.add(ch);
-  const T = (a, b, r = 0.016) => tubo(ch, new V3(...a), new V3(...b), r, tuboMat);
-  T([-0.33, 0.07, -0.66], [-0.36, 0.07, 0.56]); T([0.33, 0.07, -0.66], [0.36, 0.07, 0.56]);
-  T([-0.33, 0.07, -0.66], [0.33, 0.07, -0.66]); T([-0.36, 0.07, 0.56], [0.36, 0.07, 0.56]);
-  T([-0.33, 0.07, -0.66], [-0.22, 0.1, -0.98]); T([0.33, 0.07, -0.66], [0.22, 0.1, -0.98]); T([-0.22, 0.1, -0.98], [0.22, 0.1, -0.98]);
-  T([-0.36, 0.07, 0.56], [-0.5, 0.14, 0.84]); T([0.36, 0.07, 0.56], [0.5, 0.14, 0.84]); T([-0.55, 0.14, 0.84], [0.55, 0.14, 0.84], 0.018);
-  T([-0.33, 0.1, -0.55], [-0.5, 0.136, -0.55], 0.014); T([0.33, 0.1, -0.55], [0.5, 0.136, -0.55], 0.014);
-  T([-0.62, 0.136, 0.5], [0.62, 0.136, 0.5], 0.02);
-  const bandeja = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.012, 0.62), aluminio); bandeja.position.set(0, 0.065, -0.36); ch.add(bandeja);
-
-  // Carrocería
-  const trompa = new THREE.Mesh(extruir([[-0.46, 0], [0.46, 0], [0.38, 0.3], [-0.38, 0.3]], 0.11, 0.025, false), pintura);
-  trompa.position.set(0, 0.06, -0.7); grupo.add(trompa);
-  const frente = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.27, 0.025), acento);
-  frente.position.set(0, 0.21, -0.545); frente.rotation.x = 0.62; grupo.add(frente);
-  const numero = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: texNumero(opc.numero || "27"), roughness: 0.5 }));
-  numero.rotation.set(-0.62, Math.PI, 0, "YXZ"); numero.position.set(0, 0.21 + 0.58 * 0.016, -0.545 - 0.81 * 0.016); grupo.add(numero);
-  for (const l of [-1, 1]) {
-    const ponton = new THREE.Mesh(extruir([[0, 0], [0.64, 0], [0.6, 0.13], [0.06, 0.15]], 0.13, 0.02, true), pintura);
-    ponton.position.set(l * 0.53, 0.07, 0.33); grupo.add(ponton);
-    const franja = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.035, 0.5), acento);
-    franja.position.set(l * 0.615, 0.17, 0.02); grupo.add(franja);
-    if (cond < 0.5 && l < 0) { ponton.rotation.z = 0.06; ponton.rotation.y = 0.04; }
-  }
-  if (cond < 0.5) { trompa.rotation.y = 0.05; trompa.rotation.z = -0.03; }
-  if (brillo >= 1) {
-    const pt = new THREE.Mesh(extruir([[-0.6, 0], [0.6, 0], [0.6, 0.1], [-0.6, 0.1]], 0.12, 0.02, false), acento);
-    pt.position.set(0, 0.08, 0.98); grupo.add(pt);
-  }
-  const asi = new THREE.Mesh(extruir([[-0.06, 0], [0.32, 0], [0.32, 0.07], [0.04, 0.08], [0.0, 0.44], [-0.09, 0.44]], 0.32, 0.03, true), asiento);
-  asi.position.set(0, 0.08, 0.46); grupo.add(asi);
-
-  // Volante
-  const volante = new THREE.Group(); volante.position.set(0, 0.45, -0.22); volante.rotation.x = -0.69; grupo.add(volante);
-  const volGiro = new THREE.Group(); volante.add(volGiro);
-  volGiro.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.017, 10, 32), negro));
-  const cubo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 16), aluminio); cubo.rotation.x = Math.PI / 2; volGiro.add(cubo);
-  for (const a of [0, 2.2, -2.2]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.012), aluminio); r.position.set(Math.cos(a + Math.PI / 2) * 0.075, Math.sin(a + Math.PI / 2) * 0.075, 0); r.rotation.z = a + Math.PI / 2; volGiro.add(r); }
-  tubo(grupo, new V3(0, 0.1, -0.62), new V3(0, 0.44, -0.21), 0.013, aluminio);
-  for (const l of [-1, 1]) { const g = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), negro); g.position.set(l * 0.15, 0, 0.01); volGiro.add(g); }
-
-  // Motor (con escape, cadena y bulones como piezas sueltas)
-  const mo = reg("motor", new THREE.Group()); mo.position.set(0.34, 0.07, 0.42); grupo.add(mo);
-  const mBloque = [mat(0x6b5e52, 0.1, 0.3), mat(0xb8bcc2, 0.6, 1), mat(0xc8201a, 0.6, 0.2), mat(0x1a1b1e, 0.75, 0.4)][nivMotor];
-  const bloque = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.24), mBloque); bloque.position.y = 0.17; mo.add(bloque);
-  const cil = new THREE.Group(); cil.position.set(0, 0.3, -0.04); cil.rotation.x = -0.35; mo.add(cil);
-  const mAletas = nivMotor === 0 ? mat(0x5f554c, 0.1, 0.3) : aluminio;
-  cil.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 16), mAletas));
-  if (!simple) for (let k = 0; k < 6; k++) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.008, 20), mAletas); a.position.y = -0.07 + k * 0.03; cil.add(a); }
-  const tapaCil = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.04, 0.13), nivMotor >= 2 ? mat(0xc8201a, 0.6) : mAletas); tapaCil.position.y = 0.12; cil.add(tapaCil);
-  const filtroR = [0.05, 0.055, 0.065, 0.07][nivMotor];
-  const filtro = new THREE.Mesh(new THREE.CylinderGeometry(filtroR, filtroR * (nivMotor === 3 ? 0.7 : 1), 0.12, 18), [mat(0x3d3a36, 0.1), mat(0x2b2f36, 0.4), mat(0x1a1b1e, 0.5), mat(0xd8231b, 0.35)][nivMotor]);
-  filtro.rotation.z = Math.PI / 2; filtro.position.set(-0.17, 0.22, -0.02); mo.add(filtro);
-  const cadena = reg("cadena", new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.16), negro)); cadena.position.set(0.05, 0.06, 0.08); mo.add(cadena);
-  if (!simple) [[-0.08, -0.09], [0.08, -0.09], [-0.08, 0.09], [0.08, 0.09]].forEach(([x, z], k) => {
-    const b = reg(`bulon-${k}`, new THREE.Mesh(geoBulon, acero)); b.position.set(x, 0.065, z); mo.add(b);
-  });
-  const esc = reg("escape", new THREE.Group()); mo.add(esc);
-  const rEsc = [0.018, 0.02, 0.024, 0.026][nivMotor];
-  const mEsc = [mat(0x6e4a32, 0.1, 0.4), mat(0x9aa0a6, 0.6, 1), mat(0xdfe3e8, 0.9, 1), mat(0x8fa3d6, 0.85, 1)][nivMotor];
-  const curvaEsc = new THREE.CatmullRomCurve3([new V3(0.0, 0.32, -0.1), new V3(0.06, 0.3, -0.02), new V3(0.07, 0.22, 0.08), new V3(0.07, 0.2, 0.2)]);
-  esc.add(new THREE.Mesh(new THREE.TubeGeometry(curvaEsc, 20, rEsc, 10, false), mEsc));
-  const silR = [0.04, 0.045, 0.052, 0.056][nivMotor], silL = [0.24, 0.26, 0.3, 0.32][nivMotor];
-  const silen = new THREE.Mesh(new THREE.CylinderGeometry(silR, silR, silL, 20), mEsc); silen.rotation.x = Math.PI / 2; silen.position.set(0.07, 0.2, 0.2 + silL / 2); esc.add(silen);
-  const punta = new THREE.Mesh(new THREE.CylinderGeometry(rEsc * 1.15, rEsc * 1.15, 0.06, 14), nivMotor === 3 ? mat(0xd4a24a, 0.8, 1) : mEsc); punta.rotation.x = Math.PI / 2; punta.position.set(0.07, 0.2, 0.2 + silL + 0.02); esc.add(punta);
-  if (!simple) for (let k = 0; k < 2; k++) { const t = reg(`tornillo-esc-${k}`, new THREE.Mesh(geoBulon, acero)); t.position.set(-0.01 + k * 0.03, 0.335, -0.1); esc.add(t); }
-  const salidaEscape = new V3(0.34 + 0.07, 0.07 + 0.2, 0.42 + 0.2 + silL + 0.06);
-
-  // Freno trasero: disco en el eje (gira con la rueda) y caliper
-  const rDisco = [0.085, 0.095, 0.105, 0.115][nivFreno];
-  const discoMat = new THREE.MeshStandardMaterial({ color: col([0x8a5a3c, 0x9aa0a6, 0x7d838a, 0x6d737a][nivFreno]), roughness: [0.9, 0.4, 0.35, 0.3][nivFreno], metalness: nivFreno ? 1 : 0.4, emissive: new THREE.Color(0xff4a10), emissiveIntensity: 0 });
-  const ejeGiro = reg("disco", new THREE.Group()); ejeGiro.position.set(-0.22, 0.136, 0.5); grupo.add(ejeGiro);
-  const disco = new THREE.Mesh(new THREE.CylinderGeometry(rDisco, rDisco, 0.012, 28), discoMat); disco.rotation.z = Math.PI / 2; ejeGiro.add(disco);
-  if (nivFreno >= 2 && !simple) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.014, 6), negro); hh.rotation.z = Math.PI / 2; hh.position.set(0, Math.cos(a) * rDisco * 0.7, Math.sin(a) * rDisco * 0.7); ejeGiro.add(hh); }
-  if (!simple) for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; const t = reg(`tornillo-disco-${k}`, new THREE.Mesh(geoBulon, acero)); t.rotation.z = Math.PI / 2; t.position.set(-0.012, Math.cos(a) * rDisco * 0.42, Math.sin(a) * rDisco * 0.42); ejeGiro.add(t); }
-  const mCaliper = [mat(0x6a6660, 0.2, 0.3), mat(0x17181b, 0.5, 0.3), mat(0xd8231b, 0.6, 0.2), mat(0xd4a24a, 0.75, 1)][nivFreno];
-  const calG = reg("caliper", new THREE.Group()); calG.position.set(-0.22, 0.136 + rDisco * 0.78, 0.5 - rDisco * 0.3); grupo.add(calG);
-  calG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.08), mCaliper));
-  if (!simple) for (let k = 0; k < 2; k++) { const t = reg(`tornillo-cal-${k}`, new THREE.Mesh(geoBulon, acero)); t.rotation.z = Math.PI / 2; t.position.set(-0.03, 0.012, -0.025 + k * 0.05); calG.add(t); }
-
-  // Piloto
-  const traje = mat(opc.traje != null ? opc.traje : 0x1a4de6, 0.45), trajeB = mat(0xf2f2ee, 0.5);
-  const torso = capsula(grupo, new V3(0, 0.36, 0.3), new V3(0, 0.62, 0.25), 0.16, traje); ocultarEnPrimera.push(torso);
-  if (!simple) { const franjaT = new THREE.Mesh(new THREE.CylinderGeometry(0.163, 0.163, 0.05, 20), trajeB); franjaT.position.set(0, 0.5, 0.275); grupo.add(franjaT); ocultarEnPrimera.push(franjaT); }
-  for (const l of [-1, 1]) {
-    capsula(grupo, new V3(l * 0.17, 0.64, 0.24), new V3(l * 0.16, 0.5, -0.02), 0.045, traje);
-    capsula(grupo, new V3(l * 0.16, 0.5, -0.02), new V3(l * 0.14, 0.47, -0.18), 0.04, traje);
-    capsula(grupo, new V3(l * 0.1, 0.2, 0.18), new V3(l * 0.13, 0.17, -0.7), 0.06, traje);
-  }
-  const casco = new THREE.Group(); casco.position.set(0, 0.86, 0.22); grupo.add(casco); ocultarEnPrimera.push(casco);
-  casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.135, 24, 16), new THREE.MeshPhysicalMaterial({ color: col(opc.pintura != null ? opc.pintura : 0xf3f3ea), roughness: 0.25, clearcoat: 1 })));
-  casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.138, 24, 12, Math.PI * 1.5 - 0.95, 1.9, 1.12, 0.55), new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.05, metalness: 0.9 })));
-  if (!simple) casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.137, 24, 8, 0, Math.PI * 2, 0.3, 0.12), mat(0xff6a1a, 0.6)));
-
-  // Ruedas (cada una puede tener su propio nivel durante el montaje)
-  const gomaMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x3a3734).lerp(new THREE.Color(0x0d0d0e), gm.estado).convertSRGBToLinear(), roughness: [0.95, 0.8, 0.62, 0.42][gm.nivel] + (1 - gm.estado) * 0.05 });
-  const gomaNueva = new THREE.MeshStandardMaterial({ color: col(0x0c0c0d), roughness: 0.5 });
-  const llantas = [mat(0x7a4a2e, 0.2, 0.4), mat(0xcfd3d8, 0.7, 1), mat(0x222428, 0.65, 0.9), mat(0xd4a24a, 0.75, 1)];
-  for (const r of ruedas) {
-    const lv = nivGoma(r.n);
-    const esNueva = mon && mon.over.gomas[r.n] != null;
-    const anchoT = [0.17, 0.19, 0.21, 0.23][lv];
-    const anclaje = new THREE.Group(); anclaje.position.copy(r.pos); grupo.add(anclaje);
-    const vis = reg(`rueda-${r.n}`, new THREE.Group()); vis.rotation.order = "YXZ"; vis.position.y = -(FABRICA.recorrido - r.comp); anclaje.add(vis);
-    const R = r.radio, w = r.del ? anchoT * 0.74 : anchoT, Ri = R * 0.6, b = Math.min(0.03, w * 0.2);
-    const perfil = [new THREE.Vector2(Ri, -w / 2), new THREE.Vector2(R - b, -w / 2), new THREE.Vector2(R - b * 0.3, -w / 2 + b * 0.3), new THREE.Vector2(R, -w / 2 + b), new THREE.Vector2(R, w / 2 - b), new THREE.Vector2(R - b * 0.3, w / 2 - b * 0.3), new THREE.Vector2(R - b, w / 2), new THREE.Vector2(Ri, w / 2)];
-    const gGoma = new THREE.LatheGeometry(perfil, simple ? 20 : 32); gGoma.rotateZ(Math.PI / 2);
-    vis.add(new THREE.Mesh(gGoma, esNueva ? gomaNueva : gomaMat));
-    const ll = new THREE.Mesh(new THREE.CylinderGeometry(Ri * 1.02, Ri * 1.02, w * 0.9, simple ? 14 : 24), llantas[lv]); ll.rotation.z = Math.PI / 2; vis.add(ll);
-    const lado = r.izq ? -1 : 1;
-    for (let k = 0; k < 3; k++) { const ry = new THREE.Mesh(new THREE.BoxGeometry(0.01, Ri * 1.7, 0.022), lv === 2 ? mat(0xff6a1a, 0.5) : negro); ry.position.x = lado * (w * 0.45 + 0.004); ry.rotation.x = k * Math.PI / 3; vis.add(ry); }
-    if (!simple) for (let k = 0; k < 3; k++) {
-      const a = k / 3 * Math.PI * 2 + 0.5;
-      const t = reg(`tuerca-${r.n}-${k}`, new THREE.Mesh(geoTuerca, acero));
-      t.rotation.z = Math.PI / 2; t.position.set(lado * (w * 0.45 + 0.014), Math.cos(a) * 0.028, Math.sin(a) * 0.028); vis.add(t);
+  if (tipo === "coupe" || tipo === "turismo") {
+    const c = CARRO[tipo], L2 = c.L / 2, [xf, xr] = c.ejes, Ra = c.Ra, yA = c.yA;
+    const turismo = tipo === "turismo";
+    // Carrocería baja (con pasos de rueda)
+    const cuerpo = perfil([
+      ["m", L2, c.piso + 0.1], ["l", L2 - 0.05, c.piso], ["l", xf + Ra, c.piso], ["l", xf + Ra, yA], ["a", xf, yA, Ra, 0, Math.PI],
+      ["l", xf - Ra, c.piso], ["l", xr + Ra, c.piso], ["l", xr + Ra, yA], ["a", xr, yA, Ra, 0, Math.PI], ["l", xr - Ra, c.piso],
+      ["l", -L2 + 0.05, c.piso], ["l", -L2, c.piso + 0.1], ["l", -L2 - 0.02, c.cola - 0.25], ["l", -L2 + 0.12, c.cola],
+      ["l", c.xLuneta, c.cintura], ["l", c.xParab, c.cintura], ["l", c.xParab + 0.06, c.capo], ["l", L2 - 0.22, c.capo - 0.02], ["l", L2, c.frente]
+    ]);
+    grupo.add(new THREE.Mesh(extruirPerfil(cuerpo, c.A, 0.05), pintura));
+    // Cabina de vidrio y techo
+    grupo.add(new THREE.Mesh(extruirPerfil(perfil([["m", c.xLuneta + 0.02, c.cintura - 0.03], ["l", c.xLunetaTop, c.techo], ["l", c.xParabTop, c.techo], ["l", c.xParab - 0.02, c.cintura - 0.03]]), c.anchoCab, 0.04), vidrio));
+    grupo.add(new THREE.Mesh(extruirPerfil(perfil([["m", c.xLunetaTop + 0.03, c.techo - 0.04], ["l", c.xParabTop - 0.03, c.techo - 0.04], ["l", c.xParabTop - 0.09, c.techo + 0.03], ["l", c.xLunetaTop + 0.09, c.techo + 0.03]]), c.anchoCab + 0.04, 0.02), pintura));
+    // Capó con bisagra cerca del parabrisas
+    const capo = reg("capo", new THREE.Group()); capo.position.set(0, c.cintura - 0.01, -(c.xParab + 0.05)); grupo.add(capo);
+    const dx = L2 - 0.2 - (c.xParab + 0.05), dy = (c.capo + 0.05) - (c.cintura - 0.01);
+    capo.add(new THREE.Mesh(extruirPerfil(perfil([["m", 0, -0.05], ["l", dx, dy - 0.03], ["l", dx, dy + 0.02], ["l", 0, 0.005]]), c.A - 0.18, 0.015), pintura));
+    if (abierto("capo")) capo.rotation.x = 1.05;
+    if (!turismo && nivMotor >= 2) { const toma = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.4), oscuro); toma.position.set(0, 0.0, -dx * 0.45); toma.rotation.x = Math.atan2(-dy, dx) * 0.9; capo.add(toma); }
+    // Motor en el vano
+    motorAuto(grupo, nivMotor, mats, reg, simple, false).position.set(0, c.capo - 0.13, -(xf - 0.02));
+    // Escape(s)
+    const esc = reg("escape", new THREE.Group()); grupo.add(esc);
+    const rEsc = [0.035, 0.04, 0.05, 0.055][nivMotor], mEsc = [mat(0x6e4a32, 0.1, 0.4), mat(0x9aa0a6, 0.6, 1), mat(0xdfe3e8, 0.9, 1), mat(0x8fa3d6, 0.85, 1)][nivMotor];
+    for (const x of nivMotor === 3 ? [0.42, 0.58] : [0.5]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(rEsc, rEsc, 0.22, 14), mEsc); t.rotation.x = Math.PI / 2; t.position.set(x, c.piso + 0.05, L2 - 0.02); esc.add(t); }
+    salidaEscape = new V3(0.5, c.piso + 0.05, L2 + 0.12);
+    // Luces, parrilla, espejos
+    const faro = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 1.5, roughness: 0.2 });
+    const stop = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 1.2, roughness: 0.3 });
+    for (const l of [-1, 1]) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.04), faro); f.position.set(l * (c.A / 2 - 0.3), c.frente + 0.02, -(L2 + 0.01)); grupo.add(f);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.04), stop); s.position.set(l * (c.A / 2 - 0.3), c.cola - 0.12, L2 + 0.05); grupo.add(s);
+      const esp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.05), pintura); esp.position.set(l * (c.A / 2 + 0.04), c.cintura + 0.1, -(c.xParab - 0.15)); grupo.add(esp);
     }
-    if (r.del && nivFreno === 3) { const df = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.01, 22), discoMat); df.rotation.z = Math.PI / 2; df.position.x = -lado * (w / 2 + 0.02); vis.add(df); }
-    r.vis = vis;
+    const parrilla = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.04), oscuro); parrilla.position.set(0, c.frente - 0.12, -(L2 + 0.02)); grupo.add(parrilla);
+    // Aero: alerón, faldones, splitter
+    const alto = turismo ? 3 : kit;
+    if (alto >= 0.6) { const lip = new THREE.Mesh(new THREE.BoxGeometry(c.A - 0.3, 0.035, 0.12), acento); lip.position.set(0, c.cola + 0.02, L2 - 0.12); grupo.add(lip); }
+    if (alto >= 1.6) {
+      const grande = alto >= 2.6, y = c.cola + (grande ? 0.36 : 0.24), ancho = grande ? c.A + 0.02 : c.A - 0.3;
+      const ala = new THREE.Mesh(new THREE.BoxGeometry(ancho, 0.035, grande ? 0.34 : 0.24), acento); ala.position.set(0, y, L2 - 0.18); ala.rotation.x = -0.12; grupo.add(ala);
+      for (const l of [-1, 1]) {
+        const pata = new THREE.Mesh(new THREE.BoxGeometry(0.04, y - c.cola, 0.12), oscuro); pata.position.set(l * ancho * 0.3, (y + c.cola) / 2, L2 - 0.18); grupo.add(pata);
+        if (grande) { const placa = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.18, 0.4), acento); placa.position.set(l * ancho / 2, y, L2 - 0.18); grupo.add(placa); }
+      }
+    }
+    if (alto >= 1.3) for (const l of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, (xf - xr) - 2 * Ra - 0.05), acento); f.position.set(l * (c.A / 2 + 0.02), c.piso + 0.04, 0); grupo.add(f); }
+    if (turismo) { const sp = new THREE.Mesh(new THREE.BoxGeometry(c.A + 0.04, 0.03, 0.18), oscuro); sp.position.set(0, c.piso - 0.02, -(L2 - 0.05)); grupo.add(sp); }
+    // Franjas y números
+    if (turismo || kit >= 1.5) {
+      const fr2 = new THREE.MeshStandardMaterial({ color: col(rival ? 0x111111 : 0xf2f2ee), roughness: 0.4 });
+      for (const l of [-1, 1]) {
+        const techoF = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, (c.xParabTop - c.xLunetaTop) - 0.15), fr2); techoF.position.set(l * 0.12, c.techo + 0.035, -(c.xParabTop + c.xLunetaTop) / 2); grupo.add(techoF);
+        const capoF = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, dx - 0.05), fr2); capoF.position.set(l * 0.12, (dy) / 2 + 0.012, -dx / 2); capoF.rotation.x = Math.atan2(-dy, dx); capo.add(capoF);
+      }
+    }
+    if (turismo || rival) for (const l of [-1, 1]) {
+      const num = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), new THREE.MeshStandardMaterial({ map: texNumero(opc.numero || "27"), roughness: 0.5 }));
+      num.position.set(l * (c.A / 2 + 0.035), (c.piso + c.cintura) / 2 + 0.06, 0.05); num.rotation.y = l * Math.PI / 2; grupo.add(num);
+    }
+    // Auto destartalado: puerta en antióxido y guardabarros de otro color
+    if (!rival && cond < 0.6) {
+      const prim = new THREE.Mesh(new THREE.BoxGeometry(0.02, c.cintura - c.piso - 0.12, 1.0), mat(0x8d9096, 0.05));
+      prim.position.set(-(c.A / 2 + 0.035), (c.piso + c.cintura) / 2 + 0.02, 0.1); grupo.add(prim);
+      if (cond < 0.45) { const gu = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.62), mat(0x2f5fa8, 0.3)); gu.position.set(c.A / 2 + 0.035, c.cintura - 0.18, -(xf - 0.05)); grupo.add(gu); }
+    }
+    // Interior: tablero, butaca, volante y piloto
+    const tablero = new THREE.Mesh(new THREE.BoxGeometry(c.A - 0.3, 0.12, 0.3), oscuro); tablero.position.set(0, c.cintura + 0.02, -(c.xParab - 0.22)); grupo.add(tablero);
+    const butaca = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.12), oscuro); butaca.position.set(-0.36, c.cintura + 0.05, 0.42); butaca.rotation.x = 0.2; grupo.add(butaca);
+    volante.position.set(-0.36, c.cintura + 0.03, -(c.xParab - 0.5)); volante.rotation.x = -0.45; volante.scale.setScalar(0.85); grupo.add(volante);
+    const casco = new THREE.Group(); casco.position.set(-0.36, c.cintura + 0.34, 0.14); grupo.add(casco); ocultarEnPrimera.push(casco);
+    casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshPhysicalMaterial({ color: col(rival ? opc.pintura : 0xf3f3ea), roughness: 0.25, clearcoat: 1 })));
+    const torso = capsula(grupo, new V3(-0.36, c.cintura - 0.1, 0.25), new V3(-0.36, c.cintura + 0.16, 0.2), 0.17, mat(opc.traje != null ? opc.traje : 0x1a4de6, 0.45)); ocultarEnPrimera.push(torso);
+  } else {
+    // ── Fórmula ──
+    const carbono = mat(0x1a1c20, 0.55, 0.3);
+    const piso = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 3.4), carbono); piso.position.set(0, 0.09, 0.35); grupo.add(piso);
+    grupo.add(new THREE.Mesh(extruirPerfil(perfil([["m", 1.45, 0.12], ["l", 1.45, 0.42], ["l", 0.9, 0.55], ["l", 0.05, 0.6], ["l", -0.9, 0.64], ["l", -0.9, 0.12]]), 0.74, 0.06), pintura));
+    const nariz = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.21, 1.25, 16), pintura); nariz.rotation.x = -Math.PI / 2; nariz.scale.set(1, 1, 0.65); nariz.position.set(0, 0.3, -2.05); grupo.add(nariz);
+    // pontones
+    for (const l of [-1, 1]) { const p = new THREE.Mesh(extruirPerfil(perfil([["m", 0.55, 0.12], ["l", 0.5, 0.5], ["l", 0.15, 0.56], ["l", -1.15, 0.44], ["l", -1.45, 0.14]]), 0.42, 0.05), pintura); p.position.x = l * 0.58; grupo.add(p); }
+    // alerón delantero
+    const nivAla = rival ? 2 : Math.round(kit);
+    const alaD = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.025, 0.42), acento); alaD.position.set(0, 0.1, -2.5); grupo.add(alaD);
+    for (let k = 0; k < 1 + Math.min(2, nivAla); k++) { const f = new THREE.Mesh(new THREE.BoxGeometry(1.6 - k * 0.12, 0.018, 0.16), k % 2 ? pintura : acento); f.position.set(0, 0.14 + k * 0.035, -2.4 + k * 0.05); f.rotation.x = -0.25 - k * 0.1; grupo.add(f); }
+    for (const l of [-1, 1]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.48), carbono); pl.position.set(l * 0.875, 0.17, -2.5); grupo.add(pl); }
+    // cubierta del motor (se saca en el montaje)
+    const cub = reg("capo", new THREE.Group()); grupo.add(cub);
+    cub.add(new THREE.Mesh(extruirPerfil(perfil([["m", -0.85, 0.58], ["l", -0.7, 1.0], ["l", -0.45, 1.04], ["l", -2.05, 0.62], ["l", -2.05, 0.42], ["l", -0.85, 0.42]]), 0.52, 0.05), pintura));
+    const toma = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 18), oscuro); toma.rotation.x = Math.PI / 2; toma.position.set(0, 0.92, 0.62); cub.add(toma);
+    if (abierto("capo")) cub.visible = false;
+    motorAuto(grupo, nivMotor, mats, reg, simple, true).position.set(0, 0.42, 1.15);
+    // alerón trasero
+    const yA2 = 0.98, ancA = 1.0 + nivAla * 0.05;
+    for (let k = 0; k < 2; k++) { const a = new THREE.Mesh(new THREE.BoxGeometry(ancA, 0.025, 0.32 - k * 0.1), k ? pintura : acento); a.position.set(0, yA2 + k * 0.12, 2.25 - k * 0.12); a.rotation.x = -0.15 - k * 0.2; grupo.add(a); }
+    for (const l of [-1, 1]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.55), carbono); pl.position.set(l * ancA / 2, 0.95, 2.22); grupo.add(pl); }
+    const pilon = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.12), carbono); pilon.position.set(0, 0.72, 2.2); grupo.add(pilon);
+    // halo
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 8, 24, Math.PI), carbono); halo.rotation.set(-Math.PI / 2, 0, 0); halo.position.set(0, 0.99, -0.05); halo.scale.set(1, 1.25, 1); grupo.add(halo);
+    tubo(grupo, new V3(0, 0.6, -0.72), new V3(0, 0.99, -0.5), 0.025, carbono);
+    // suspensión
+    for (const r of ruedas) { const l = r.izq ? -1 : 1; for (const dy of [-0.05, 0.08]) tubo(grupo, new V3(l * 0.32, r.pos.y + dy, r.pos.z + (r.del ? 0.15 : -0.15)), new V3(l * (r.pos.x * l - 0.12), r.pos.y - 0.05 + dy, r.pos.z), 0.015, carbono); }
+    // escape y luz de lluvia
+    const esc = reg("escape", new THREE.Group()); grupo.add(esc);
+    const mEsc = [mat(0x6e4a32, 0.1, 0.4), mat(0x9aa0a6, 0.6, 1), mat(0xdfe3e8, 0.9, 1), mat(0x8fa3d6, 0.85, 1)][nivMotor];
+    const tEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 14), mEsc); tEsc.rotation.x = Math.PI / 2; tEsc.position.set(0, 0.42, 2.1); esc.add(tEsc);
+    salidaEscape = new V3(0, 0.42, 2.25);
+    const luz = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 1.4 })); luz.position.set(0, 0.32, 2.32); grupo.add(luz);
+    // números en la nariz
+    for (const l of [-1, 1]) { const num = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.13), new THREE.MeshStandardMaterial({ map: texNumero(opc.numero || "27"), roughness: 0.5 })); num.position.set(l * 0.13, 0.34, -1.75); num.rotation.y = l * Math.PI / 2 * 0.92; grupo.add(num); }
+    // piloto
+    volante.position.set(0, 0.62, -0.6); volante.rotation.x = -0.25; grupo.add(volante);
+    const casco = new THREE.Group(); casco.position.set(0, 0.74, -0.12); grupo.add(casco); ocultarEnPrimera.push(casco);
+    casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshPhysicalMaterial({ color: col(rival ? opc.pintura : 0xf3f3ea), roughness: 0.25, clearcoat: 1 })));
+    casco.add(new THREE.Mesh(new THREE.SphereGeometry(0.153, 20, 10, Math.PI * 1.5 - 0.95, 1.9, 1.15, 0.5), new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.05, metalness: 0.9 })));
   }
+
+  // Ruedas
+  for (const r of ruedas) ruedaAuto(grupo, r, nivGoma(r.n), nivFreno, mats, reg, simple, !!(mon && mon.over.gomas[r.n] != null));
   sombra(grupo);
   if (mon) for (const id of mon.ocultos) if (piezas[id]) piezas[id].visible = false;
-  return { grupo, volGiro, ocultarEnPrimera, discoMat, ejeGiro, salidaEscape, piezas };
+  return { grupo, volGiro, ocultarEnPrimera, discoMat: mats.disco, ejeGiro: new THREE.Group(), salidaEscape, piezas };
 }
 function liberar(g) { g.traverse(o => { if (o.geometry && o.geometry !== geoTuerca && o.geometry !== geoBulon) o.geometry.dispose(); }); }
 function actualizarKartVisual() {
   usar(jugadorFis);
   if (kartModelo) { kartRaiz.remove(kartModelo.grupo); liberar(kartModelo.grupo); }
-  kartModelo = construirKart(partida.partes, { montaje });
+  kartModelo = construirKart(auto().partes, { montaje });
   kartRaiz.add(kartModelo.grupo);
   aplicarVistaPiloto();
 }
@@ -1551,7 +1735,7 @@ function efectosKart(dt, posR, qR, enTaller, esJugador = true) {
     for (const r of ruedas) {
       const intens = r.enSuelo && r.sup !== 2 && rap > 3 ? clamp01((Math.abs(r.alfa) - 5) / 14) + (r.bloq ? 0.7 : 0) : 0;
       const pc = r.punto;
-      const w = (r.del ? 0.13 : 0.18) * 0.5;
+      const w = r.ancho * 0.5;
       if (intens > 0.05) {
         const y = (r.sup === 1 ? 0.042 : 0.012) + 0.008;
         _a.copy(pc).addScaledVector(_lado, -w); _a.y = y;
@@ -1561,20 +1745,20 @@ function efectosKart(dt, posR, qR, enTaller, esJugador = true) {
           if (r.marca.a.distanceToSquared(_a) > 0.04) { marcas.agregar(r.marca.a, r.marca.b, _a, _b, r.marca.al, al); r.marca.a.copy(_a); r.marca.b.copy(_b); r.marca.al = al; }
         } else { r.marca.a.copy(_a); r.marca.b.copy(_b); r.marca.al = al; }
         r.marca.activa = true;
-        if (!r.del && Math.random() < intens * 60 * dt) humo.emitir(pc.x, 0.12, pc.z, (Math.random() - 0.5) * 0.6, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6, 0.86, 0.86, 0.86, 0.45, 1.6 + Math.random(), 5, 0, 0.35 * clamp01(intens + 0.2));
+        if (!r.del && Math.random() < intens * 60 * dt) humo.emitir(pc.x, 0.12, pc.z, (Math.random() - 0.5) * 0.6, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6, 0.86, 0.86, 0.86, 0.9, 1.8 + Math.random(), 5, 0, 0.35 * clamp01(intens + 0.2));
       } else r.marca.activa = false;
       if (r.enSuelo && r.sup === 2 && rap > 3 && Math.random() < clamp01(rap / 15) * 40 * dt) {
-        humo.emitir(pc.x, 0.1, pc.z, (Math.random() - 0.5) * 1.2, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 1.2, 0.55, 0.45, 0.3, 0.35, 1.1, 4, 0, 0.45);
+        humo.emitir(pc.x, 0.1, pc.z, (Math.random() - 0.5) * 1.2, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 1.2, 0.55, 0.45, 0.3, 0.7, 1.3, 4, 0, 0.45);
       }
     }
   }
   // Humo del motor gastado
   if (!esJugador) return;
-  const me = partida.partes.motor.estado;
+  const me = auto().partes.motor.estado;
   const tasa = me < 0.5 ? (0.5 - me) * 26 : 0;
   if (tasa > 0 && Math.random() < tasa * dt) {
     const sp = humoSalida(posR, qR), gris = 0.3 + me * 0.6;
-    (enTaller ? humoTaller : humo).emitir(sp.x, sp.y, sp.z, (Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.2, gris, gris, gris, 0.18, 1.6, 4, 0, 0.42);
+    (enTaller ? humoTaller : humo).emitir(sp.x, sp.y, sp.z, (Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.2, gris, gris, gris, 0.35, 1.8, 4, 0, 0.42);
   }
 }
 function procesarEventos() {
@@ -1632,7 +1816,7 @@ const sonido = (() => {
     const v = Math.abs(K.velAvance), vmax = Math.max(1, C.velocidadMaxima);
     const rpm = clamp01(Math.max(v / vmax, entrada.acel * 0.32 * (1 - clamp01(v / 6)) + 0.08));
     const falla = K.tFalla > 0 ? 0.25 : 1;
-    const f = 42 + rpm * 128;
+    const f = SPEC_J.sonido[0] + rpm * SPEC_J.sonido[1];
     o1.frequency.setTargetAtTime(f, t, 0.03); o2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
     filtro.frequency.setTargetAtTime(500 + rpm * 1700 + entrada.acel * 500, t, 0.05);
     gMotor.gain.setTargetAtTime((0.13 + entrada.acel * 0.1) * falla, t, 0.04);
@@ -1652,7 +1836,7 @@ const sonido = (() => {
 })();
 
 // ═════════════════ Cámaras ═════════════════
-const camara = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 1400);
+const camara = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 2600);
 const CAM = { distancia: 3.4, altura: 1.25, alturaMirada: 0.45, suavPos: 0.06, suavGiro: 5, seguirVel: 0.35, fovBase: 62, fovMax: 76, velFovMax: 24 };
 const camDir = new V3(0, 0, -1), camVelRef = new V3();
 const camQ = new Q();
@@ -1674,14 +1858,14 @@ function camaraCarrera(dt, posR, qR) {
   const enPiano = ruedas.some(r => r.enSuelo && r.sup === 1);
   const vib = t * t * 0.01 + (enPiano ? 0.012 * t : 0) + sacudida * 0.05;
   if (prefs.camara === "primera") {
-    const ojo = new V3(0, 0.96, 0.16).applyQuaternion(qR).add(posR);
-    _eul.set(-0.2, -(K.angDireccion * 0.35 + K.angDerrape * 0.35) * D2R, 0, "YXZ");
+    const ojo = new V3(...SPEC_J.ojo).applyQuaternion(qR).add(posR);
+    _eul.set(-0.08, -(K.angDireccion * 0.35 + K.angDerrape * 0.35) * D2R, 0, "YXZ");
     const objetivo = qR.clone().multiply(new Q().setFromEuler(_eul));
     if (saltoCamara) camQ.copy(objetivo); else camQ.slerp(objetivo, 1 - Math.exp(-14 * dt));
     camara.position.copy(ojo);
     camara.position.x += (Math.random() - 0.5) * vib * 0.6; camara.position.y += (Math.random() - 0.5) * vib * 0.6;
     camara.quaternion.copy(camQ);
-    camara.fov = lerp(76, 88, t * t) * factorAspecto();
+    camara.fov = lerp(70, 84, t * t) * factorAspecto();
     camDir.copy(plano(new V3(0, 0, -1).applyQuaternion(qR)));
     camara.near = 0.03;
   } else {
@@ -1701,18 +1885,19 @@ function camaraCarrera(dt, posR, qR) {
   saltoCamara = false;
   camara.updateProjectionMatrix();
 }
-const orbita = { ang: 0.8, alt: 0.32, dist: 3.3, distAct: 3.3, arrastrando: false, x0: 0, y0: 0, tQuieto: 0, foco: new V3(0, 0.35, 0) };
+const orbita = { ang: 0.8, alt: 0.3, dist: 7, distAct: 7, arrastrando: false, x0: 0, y0: 0, tQuieto: 0, foco: new V3(0, 0.35, 0) };
 const _focoObj = new V3();
 function camaraTaller(dt) {
   let distObj = orbita.dist, enMontaje = false;
-  _focoObj.set(0, 0.35, 0);
+  orbita.dist = clamp(orbita.dist, SPEC_J.orbita * 0.6, SPEC_J.orbita * 1.4);
+  _focoObj.set(0, 0.7, 0);
   if (montaje && kartModelo) {
     const p = montaje.pasos[Math.min(montaje.i, montaje.pasos.length - 1)];
     const pieza = p && kartModelo.piezas[p.obj];
     if (pieza) {
-      pieza.getWorldPosition(_focoObj); enMontaje = true; distObj = 1.9;
+      pieza.getWorldPosition(_focoObj); enMontaje = true; distObj = 3.2;
       if (!orbita.arrastrando) {
-        const angObj = Math.atan2(_focoObj.x, _focoObj.z + 0.15);
+        const angObj = Math.atan2(_focoObj.x * 1.6, _focoObj.z * 0.6 + 0.2);
         let d = angObj - orbita.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
         orbita.ang += d * (1 - Math.exp(-3 * dt));
         orbita.alt += (0.62 - orbita.alt) * (1 - Math.exp(-3 * dt));
@@ -1751,7 +1936,7 @@ renderer.domElement.addEventListener("pointermove", e => {
 const soltarOrbita = () => { orbita.arrastrando = false; };
 renderer.domElement.addEventListener("pointerup", soltarOrbita);
 renderer.domElement.addEventListener("pointercancel", soltarOrbita);
-renderer.domElement.addEventListener("wheel", e => { if (estado === "taller") orbita.dist = clamp(orbita.dist + e.deltaY * 0.002, 2.2, 5); }, { passive: true });
+renderer.domElement.addEventListener("wheel", e => { if (estado === "taller") orbita.dist = clamp(orbita.dist + e.deltaY * 0.004, SPEC_J.orbita * 0.6, SPEC_J.orbita * 1.4); }, { passive: true });
 
 // ═════════════════ Carrera ═════════════════
 let rivalesEnPista = [];
@@ -1770,11 +1955,12 @@ function grillaCampeonato(camp) {
   lista.sort((a, b) => a.pts - b.pts || (a.d.id === "jugador" ? 1 : b.d.id === "jugador" ? -1 : 0));
   return lista.map(x => x.d);
 }
-function lugarGrilla(k, conRivales) { return { idx: pista.N - 10 - k * 6, lat: conRivales ? (k % 2 ? 1.7 : -1.7) : 0 }; }
+function lugarGrilla(k, conRivales) { return { idx: pista.N - 16 - k * 18, lat: conRivales ? (k % 2 ? 3.2 : -3.2) : 0 }; }
 function prepararCarrera(modo) {
-  jugadorFis.C = configDesde(partida.partes);
+  jugadorFis.C = configDesde(auto().partes);
+  CAM.distancia = SPEC_J.camara.dist; CAM.altura = SPEC_J.camara.alt; CAM.alturaMirada = SPEC_J.camara.mira; CAM.velFovMax = jugadorFis.C.velocidadMaxima * 0.85;
   limpiarRivales();
-  const camp = partida.campeonato;
+  const camp = auto().campeonato;
   const vueltas = modo === "practica" ? Infinity : modo === "campeonato" ? FECHAS[camp.fecha].vueltas : 3;
   carrera = nuevaCarrera(modo, vueltas, false);
   const grilla = modo === "campeonato" ? grillaCampeonato(camp) : [JUGADOR];
@@ -1783,7 +1969,7 @@ function prepararCarrera(modo) {
     if (d.id === "jugador") { usar(jugadorFis); colocarKart(idx, lat); carrera.recorrido = idx - pista.N; carrera.posGrilla = k; return; }
     const partes = rivalPartes(d, camp.fecha, camp.temporada);
     // La compu maneja con un kart más estable: más agarre atrás y ayuda anti-trompo fuerte
-    const fis = nuevoKartFis(Object.assign(configDesde(partes), { agarreRelativoTrasero: 1.2, anguloDerrapeMaximo: 14, correccionDerrape: 4, asistenciaContravolanteo: 0.85, escalaInercia: 1.15 }));
+    const fis = nuevoKartFis(Object.assign(configDesde(partes, CAT.id), { agarreRelativoTrasero: 1.2, anguloDerrapeMaximo: 14, correccionDerrape: 4, asistenciaContravolanteo: 0.85, escalaInercia: 1.15 }), CAT.spec);
     usar(fis); colocarKart(idx, lat);
     const raiz = new THREE.Group();
     const modelo = construirKart(partes, { pintura: d.color, traje: d.traje, numero: d.numero, simple: prefs.calidad !== "alta" });
@@ -1860,7 +2046,7 @@ function pasoCarrera(dt, ent) {
     const ultima = c.vueltas.length >= c.vueltasTotales;
     if (!c.sinUI) {
       if (ultima && c.modo === "campeonato") mostrarAviso(`LLEGASTE ${posicionJugador()}º`, posicionJugador() === 1 ? "oro" : "bien", 2.2);
-      else if (v.valida && (partida.mejorVuelta == null || v.t < partida.mejorVuelta)) { mostrarAviso("¡RÉCORD DE VUELTA!", "oro", 1.8); sonido.tono(1046, 0.3); }
+      else if (v.valida && (auto().mejorVuelta == null || v.t < auto().mejorVuelta)) { mostrarAviso("¡RÉCORD DE VUELTA!", "oro", 1.8); sonido.tono(1046, 0.3); }
       else if (esMejor && c.vueltas.length > 1) mostrarAviso("MEJOR VUELTA", "bien", 1.4);
       else if (!v.valida) mostrarAviso(`${fmt(v.t)}  +3 s`, "mal", 1.4);
       else mostrarAviso(fmt(v.t), "", 1.2);
@@ -1880,13 +2066,13 @@ function ordenCarrera() {
 function posicionJugador() { return ordenCarrera().findIndex(x => x.jugador) + 1; }
 
 // Choques entre karts: cada kart son dos círculos (adelante y atrás).
-function centrosKart(Kx) { const f = new V3(0, 0, -1).applyQuaternion(Kx.q); return [Kx.pos.clone().addScaledVector(f, 0.42), Kx.pos.clone().addScaledVector(f, -0.42)]; }
+function centrosKart(fis) { const Kx = fis.K, o = fis.spec.circ[0], f = new V3(0, 0, -1).applyQuaternion(Kx.q); return [Kx.pos.clone().addScaledVector(f, o), Kx.pos.clone().addScaledVector(f, -o)]; }
 function colisionesKarts(lista) {
-  const R = 1.18;
   for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
     const A = lista[i].K, B = lista[j].K;
-    if (A.pos.distanceToSquared(B.pos) > 9) continue;
-    for (const a of centrosKart(A)) for (const b of centrosKart(B)) {
+    const R = lista[i].spec.circ[1] + lista[j].spec.circ[1];
+    if (A.pos.distanceToSquared(B.pos) > 49) continue;
+    for (const a of centrosKart(lista[i])) for (const b of centrosKart(lista[j])) {
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= R || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d, ov = (R - d) / 2;
@@ -1907,19 +2093,21 @@ function piloto(ent, factor = 0.74, lane = 0) {
   const { N, px, pz, tx, tz, radio } = pista;
   const v = K.v.length();
   const i = K.idx < 0 ? 0 : K.idx;
-  const L = 3.5 + v * 0.38;
+  const L = 5 + v * 0.36;
   const j = (i + Math.round(L / pista.paso)) % N;
   const f = new V3(0, 0, -1).applyQuaternion(K.q);
   const dx = px[j] + (-tz[j]) * lane - K.pos.x, dz = pz[j] + tx[j] * lane - K.pos.z;
   const alfa = Math.atan2(dx * (-f.z) + dz * f.x, dx * f.x + dz * f.z);
-  const delta = Math.atan(2 * 1.05 * Math.sin(alfa) / L) * R2D;
+  const delta = Math.atan(2 * SPEC.batalla * Math.sin(alfa) / L) * R2D;
   const angMax = lerp(C.anguloDireccionLento, C.anguloDireccionRapido, clamp01(v / C.velocidadDireccionReducida));
   ent.dir = clamp(delta / angMax, -1, 1);
   let vObj = 99;
-  const decel = (C.fuerzaFreno * 0.85) / C.masa;
-  for (let k = 0; k < 80; k += 2) {
+  const decel = Math.min((C.fuerzaFreno * 0.85) / C.masa, C.agarre * G * 0.72 * (1 + (C.aero || 0) * v * v / (C.masa * G) * 0.6));
+  for (let k = 0; k < 320; k += 4) {
     const ii = (i + k) % N;
-    const vc = Math.sqrt(C.agarre * G * factor * Math.max(4, radio[ii] + 2));
+    // Con carga aerodinámica, la velocidad posible en curva sube: v² = μgR / (1 − μ·aero·R/m)
+    const Rr = Math.max(4, radio[ii] + 3), mu = C.agarre * factor;
+    const vc = Math.sqrt(mu * G * Rr / Math.max(0.12, 1 - mu * (C.aero || 0) * Rr / C.masa));
     vObj = Math.min(vObj, Math.sqrt(vc * vc + 2 * decel * k * pista.paso));
   }
   const control = 1 - clamp01((Math.abs(K.angDerrape) - 5) / 9) - clamp01((K.deslizTras - 0.25) * 2.5);
@@ -1952,14 +2140,15 @@ function pilotoRival(r, dt) {
 window.__tap = {
   correrBot(partes, vueltas = 3, factor = 0.8) {
     const respJug = jugadorFis, respCarrera = carrera;
-    jugadorFis = nuevoKartFis(configDesde(partes)); usar(jugadorFis);
+    jugadorFis = nuevoKartFis(configDesde(partes, CAT.id), CAT.spec); usar(jugadorFis);
     carrera = nuevaCarrera("contrarreloj", vueltas, true);
-    colocarKart(pista.N - 10);
+    colocarKart(pista.N - 16);
     carrera.fase = "corriendo";
     const ent = { dir: 0, acel: 0, freno: 0, derrape: false, reinicio: false };
     let t = 0;
-    while (carrera.fase === "corriendo" && t < 600) { piloto(ent, factor); pasoCarrera(1 / 100, ent); t += 1 / 100; }
-    const r = { vueltas: carrera.vueltas.map(v => +v.t.toFixed(2)), invalidas: carrera.vueltas.filter(v => !v.valida).length, total: +carrera.tTotal.toFixed(2), desgaste: carrera.desgaste };
+    let vmax = 0; const traza = [];
+    while (carrera.fase === "corriendo" && t < 600) { piloto(ent, factor); pasoCarrera(1 / 100, ent); t += 1 / 100; vmax = Math.max(vmax, K.v.length()); if (Math.round(t * 100) % 50 === 0 && t < 70) traza.push([+t.toFixed(1), K.idx, +qLat().toFixed(1), +(K.v.length() * 3.6).toFixed(0), +K.angDerrape.toFixed(0), K.enPasto, K.enSuelo, +K.pos.y.toFixed(2), +ent.acel.toFixed(1), +ent.freno.toFixed(1), +ent.dir.toFixed(2)]); }
+    const r = { vueltas: carrera.vueltas.map(v => +v.t.toFixed(2)), invalidas: carrera.vueltas.filter(v => !v.valida).length, total: +carrera.tTotal.toFixed(2), desgaste: carrera.desgaste, vmax: Math.round(vmax * 3.6), traza };
     jugadorFis = respJug; usar(jugadorFis); carrera = respCarrera; eventos.length = 0;
     return r;
   },
@@ -1971,8 +2160,11 @@ window.__tap = {
     return { fase: carrera && carrera.fase, orden: carrera && ordenCarrera().map(x => x.nombre + (x.terminado ? " " + x.t.toFixed(1) : " @" + x.recorrido)) };
   },
   rivales: () => carrera ? carrera.rivales.map(r => ({ id: r.def.id, v: +r.fis.K.v.length().toFixed(1), ang: +r.fis.K.angDerrape.toFixed(0), motor: r.fis.C.velocidadMaxima })) : [],
-  estado: () => ({ estado, acel: entrada.acel, fase: carrera && carrera.fase, plata: partida.plata, partes: JSON.parse(JSON.stringify(partida.partes)), inventario: partida.inventario, campeonato: partida.campeonato, idx: K.idx, v: K.v.length(), vueltas: carrera && carrera.vueltas, montaje: montaje && { paso: montaje.i, total: montaje.pasos.length } }),
+  estado: () => ({ estado, acel: entrada.acel, fase: carrera && carrera.fase, plata: partida.plata, partes: JSON.parse(JSON.stringify(auto().partes)), inventario: partida.inventario, campeonato: auto().campeonato, idx: K.idx, v: K.v.length(), vueltas: carrera && carrera.vueltas, montaje: montaje && { paso: montaje.i, total: montaje.pasos.length } }),
   activarPiloto(si) { pilotoActivo = !!si; },
+  categoria(c) { activarCategoria(c); },
+  pista,
+  darAuto(c) { partida.desbloqueado = true; if (!partida.autos[c]) partida.autos[c] = nuevoAuto(c); cambiarAuto(c); },
   terminarPrueba(tiempos) { if (!carrera) return; carrera.vueltas = tiempos.map(t => ({ t, valida: true })); carrera.tTotal = tiempos.reduce((a, b) => a + b, 0); carrera.tFinal = carrera.tTotal; carrera.mejor = Math.min(...tiempos); carrera.fase = "fin"; carrera.tFin = 2; },
   darPlata(n) { partida.plata += n; guardar(); if (estado === "taller" && !montaje) renderTaller(); }
 };
@@ -2030,8 +2222,9 @@ function actualizarHud(dt) {
     lucesPortico.forEach(m => m.emissive.setHex(0x2bff7a));
   } else { hud.luces.hidden = true; lucesPortico.forEach(m => m.emissive.setHex(0x000000)); }
   const v = K.v.length();
-  hud.lineas.style.opacity = (clamp01((v - 13) / 10) * 0.5).toFixed(3);
-  if (v > 13) hud.lineas.style.setProperty("--giro", (Math.random() * 3).toFixed(2) + "deg");
+  const vr = v / Math.max(10, jugadorFis.C.velocidadMaxima);
+  hud.lineas.style.opacity = (clamp01((vr - 0.5) / 0.35) * 0.5).toFixed(3);
+  if (vr > 0.5) hud.lineas.style.setProperty("--giro", (Math.random() * 3).toFixed(2) + "deg");
   hudT += dt;
   if (hudT < 1 / 30) return;
   hudT = 0;
@@ -2062,20 +2255,20 @@ function statsDe(partes) {
   return { potencia: c.fuerzaMotor, vel: c.velocidadMaxima * 3.6 * 0.93, agarre: c.agarre, freno: c.fuerzaFreno };
 }
 function notaParte(k) {
-  const e = partida.partes[k].estado;
+  const e = auto().partes[k].estado;
   if (k === "motor") return e < 0.35 ? "Muy gastado: se corta, humea y pierde mucha potencia." : e < 0.6 ? "Gastado: humea y rinde menos." : "";
   if (k === "gomas") return e < 0.5 ? "Lisas: resbalan mucho en las curvas." : e < 0.7 ? "Algo gastadas: menos agarre." : "";
   return e < 0.5 ? "Desparejos: frenan poco y tiran para un costado." : e < 0.7 ? "Algo gastados: frenás más largo." : "";
 }
 function renderTaller() {
-  const s = statsDe(partida.partes);
-  const camp = partida.campeonato, fecha = FECHAS[camp.fecha];
+  const s = statsDe(auto().partes);
+  const camp = auto().campeonato, fecha = FECHAS[camp.fecha];
   const tabla = tablaCampeonato(camp);
   const miPos = tabla.findIndex(x => x.id === "jugador") + 1;
   const barra = (v, max) => `<div class="barra"><i style="width:${clamp01(v / max) * 100}%"></i></div>`;
-  const cajas = partida.inventario.map((it, i) => `<div class="caja-pieza"><div><b>${nombreParte(it.tipo, it.nivel)}</b><span>${PARTES[it.tipo].nombre} · nivel ${it.nivel} · en la caja, sin montar</span></div><button class="btn prim" type="button" data-accion="montar" data-valor="${i}">Montar</button></div>`).join("");
+  const cajas = partida.inventario.map((it, i) => it.auto !== partida.autoActual ? "" : `<div class="caja-pieza"><div><b>${nombreParte(it.tipo, it.nivel)}</b><span>${PARTES[it.tipo].nombre} · nivel ${it.nivel} · en la caja, sin montar</span></div><button class="btn prim" type="button" data-accion="montar" data-valor="${i}">Montar</button></div>`).join("");
   const partesHtml = Object.keys(PARTES).map(k => {
-    const p = partida.partes[k], def = PARTES[k];
+    const p = auto().partes[k], def = PARTES[k];
     const cr = costoReparar(k);
     const colorEstado = p.estado < 0.4 ? "var(--mal)" : p.estado < 0.7 ? "var(--ojo)" : "var(--bien)";
     const nota = notaParte(k);
@@ -2094,8 +2287,9 @@ function renderTaller() {
   const m = partida.medallas;
   panel.innerHTML = `
     <div class="cab-taller"><h1>Taller</h1><div class="plata tab">${pesos(partida.plata)}</div></div>
+    ${tarjetaAuto()}
     <section class="campeonato">
-      <div class="cab-taller"><h3>Copa Taller a Pista</h3><span class="sub">Temporada ${camp.temporada}${partida.titulos ? ` · ${partida.titulos} ${partida.titulos === 1 ? "título" : "títulos"}` : ""}</span></div>
+      <div class="cab-taller"><h3>Copa ${CAT.nombre}</h3><span class="sub">Temporada ${camp.temporada}${auto().titulos ? ` · ${auto().titulos} ${auto().titulos === 1 ? "título" : "títulos"}` : ""}</span></div>
       <div class="fechas" aria-label="Fecha ${camp.fecha + 1} de ${FECHAS.length}">${FECHAS.map((f, i) => `<i class="${i < camp.fecha ? "hecha" : i === camp.fecha ? "ahora" : ""}"></i>`).join("")}</div>
       <div class="sub">Próxima: <b>${fecha.nombre}</b> · ${fecha.vueltas} vueltas contra 5 rivales. ${camp.fecha === 0 && tabla.every(x => x.pts === 0) ? "Largás último." : `Vas <b>${miPos}º</b> con <b>${camp.puntos.jugador}</b> puntos.`}</div>
       <div class="dos"><button class="btn prim" type="button" data-accion="correrFecha">Correr la fecha</button><button class="btn" type="button" data-accion="verTabla">Tabla</button></div>
@@ -2103,10 +2297,10 @@ function renderTaller() {
     <button class="btn grande" type="button" data-accion="tienda">Tienda online de repuestos</button>
     ${cajas ? `<div class="etq">Cajas para montar</div><div class="inventario">${cajas}</div>` : ""}
     <div class="stats">
-      <div class="stat"><div class="cab"><span>Potencia</span><b>${Math.round(s.potencia)} N</b></div>${barra(s.potencia, 1350)}</div>
-      <div class="stat"><div class="cab"><span>Punta</span><b>${Math.round(s.vel)} km/h</b></div>${barra(s.vel, 85)}</div>
-      <div class="stat"><div class="cab"><span>Agarre</span><b>${s.agarre.toFixed(2)} g</b></div>${barra(s.agarre, 1.32)}</div>
-      <div class="stat"><div class="cab"><span>Frenada</span><b>${(s.freno / 1000).toFixed(1)} kN</b></div>${barra(s.freno, 3150)}</div>
+      <div class="stat"><div class="cab"><span>Potencia</span><b>${Math.round(s.potencia)} N</b></div>${barra(s.potencia, TABLA.fuerzaMotor[3])}</div>
+      <div class="stat"><div class="cab"><span>Punta</span><b>${Math.round(s.vel)} km/h</b></div>${barra(s.vel, TABLA.velocidadMaxima[3] * 3.6 * 0.93)}</div>
+      <div class="stat"><div class="cab"><span>Agarre</span><b>${s.agarre.toFixed(2)} g</b></div>${barra(s.agarre, TABLA.agarre[3])}</div>
+      <div class="stat"><div class="cab"><span>Frenada</span><b>${(s.freno / 1000).toFixed(1)} kN</b></div>${barra(s.freno, TABLA.fuerzaFreno[3])}</div>
     </div>
     ${partesHtml}
     <div class="correr">
@@ -2116,12 +2310,22 @@ function renderTaller() {
       <div class="objetivos"><span class="dot oro"></span>Oro ${fmt(MEDALLAS.oro)} · <span class="dot plata"></span>Plata ${fmt(MEDALLAS.plata)} · <span class="dot bronce"></span>Bronce ${fmt(MEDALLAS.bronce)}</div>
     </div>
     <div class="records">
-      <div><b>${fmt(partida.mejorVuelta)}</b><span>Mejor vuelta</span></div>
-      <div><b>${fmt(partida.mejorCarrera)}</b><span>Mejor contrarreloj</span></div>
+      <div><b>${fmt(auto().mejorVuelta)}</b><span>Mejor vuelta</span></div>
+      <div><b>${fmt(auto().mejorCarrera)}</b><span>Mejor contrarreloj</span></div>
       <div><b>${partida.carreras}</b><span>Carreras</span></div>
     </div>
     <div class="medallas"><span><span class="dot oro"></span>${m.oro}</span><span><span class="dot plata"></span>${m.plata}</span><span><span class="dot bronce"></span>${m.bronce}</span></div>
     ${guardadoOk ? "" : `<div class="nota" style="color:var(--ojo);font-size:12.5px;text-align:center">Este navegador no deja guardar: tu progreso se pierde al cerrar.</div>`}`;
+}
+function tarjetaAuto() {
+  const otros = ORDEN_CATEGORIAS.filter(id => id !== partida.autoActual && partida.autos[id]);
+  const bloqueados = ORDEN_CATEGORIAS.filter(id => !partida.autos[id]);
+  return `<section class="parte auto-actual">
+      <div class="tit"><h3>${CAT.auto}</h3><span class="etq">${CAT.nombre}</span></div>
+      ${otros.length ? `<div class="seg">${otros.map(id => `<button class="btn" type="button" data-accion="usarAuto" data-valor="${id}">Usar ${CATEGORIAS[id].auto}</button>`).join("")}</div>` : ""}
+      ${bloqueados.length ? `<div class="nota" style="color:var(--tenue)">${partida.desbloqueado ? `${bloqueados.map(id => CATEGORIAS[id].nombre).join(" y ")}: ya podés comprarlo en la concesionaria.` : `Terminá una temporada de Tuneados entre los 3 primeros para pasar a Turismos o Fórmula.`}</div>` : ""}
+      <button class="btn" type="button" data-accion="tienda" data-valor="autos">Concesionaria</button>
+    </section>`;
 }
 let toastT = null;
 function toast(txt) { const t = $("toast"); t.textContent = txt; t.classList.add("ver"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("ver"), 2000); }
@@ -2129,14 +2333,14 @@ function toast(txt) { const t = $("toast"); t.textContent = txt; t.classList.add
 // ═════════════════ Tienda online ═════════════════
 let tabTienda = "motor";
 const DESC = {
-  motor: ["", "Rectificado, aros nuevos y carburador limpio.", "Tapa de cilindro roja, escape de acero y filtro grande.", "El de los que pelean adelante: escape de titanio y filtro cónico."],
-  gomas: ["", "Compuesto duro: duran mucho y agarran parejo.", "Agarran bastante más en curva; se gastan un poco más.", "Máximo agarre. Llantas doradas incluidas."],
-  frenos: ["", "Disco y pastillas nuevos, caliper negro.", "Disco perforado y caliper deportivo rojo.", "Disco grande, caliper dorado y frenos delanteros."]
+  motor: ["", "Puesta a punto, escape libre y mejor admisión.", "Más presión y más potencia arriba. Se nota en la recta.", "Lo máximo para esta categoría."],
+  gomas: ["", "Agarran parejo y aguantan mucho.", "Más agarre en curva; se gastan un poco más.", "Máximo agarre, para pelear el campeonato."],
+  frenos: ["", "Discos y pastillas nuevos.", "Cálipers rojos y discos perforados.", "Frenos de competición: frenás más tarde."]
 };
 function specs(tipo, n) {
   if (tipo === "motor") return [`Potencia ${TABLA.fuerzaMotor[n]} N`, `Punta ${Math.round(TABLA.velocidadMaxima[n] * 3.6 * 0.93)} km/h`];
-  if (tipo === "gomas") return [`Agarre ${TABLA.agarre[n].toFixed(2)} g`, `Ancho trasero ${[17, 19, 21, 23][n]} cm`];
-  return [`Frenada ${(TABLA.fuerzaFreno[n] / 1000).toFixed(1)} kN`, `Disco de ${[170, 190, 210, 230][n]} mm`];
+  if (tipo === "gomas") return [`Agarre ${TABLA.agarre[n].toFixed(2)} g`, `Llantas de ${[15, 16, 17, 18][n]}"`];
+  return [`Frenada ${(TABLA.fuerzaFreno[n] / 1000).toFixed(1)} kN`, `Disco de ${[260, 300, 330, 360][n]} mm`];
 }
 function iconoPieza(tipo, n) {
   if (tipo === "motor") {
@@ -2153,12 +2357,41 @@ function iconoPieza(tipo, n) {
   let agujeros = ""; if (n >= 2) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; agujeros += `<circle cx="${80 + Math.cos(a) * 26}" cy="${55 + Math.sin(a) * 26}" r="3" fill="#2c2c30"/>`; }
   return `<svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="80" cy="55" r="${34 + n * 3}" fill="${disco}"/>${agujeros}<circle cx="80" cy="55" r="12" fill="#3a3d42"/><rect x="${104 + n * 2}" y="28" width="20" height="40" rx="6" fill="${cal}"/></svg>`;
 }
-function abrirTienda(tab) { if (tab && PARTES[tab]) tabTienda = tab; renderTienda(); $("tienda").hidden = false; sonido.iniciar(); }
+function abrirTienda(tab) { if (tab && (PARTES[tab] || tab === "autos")) tabTienda = tab; renderTienda(); $("tienda").hidden = false; sonido.iniciar(); }
+function iconoAuto(id) {
+  const c = { coupe: "#ff6a1a", turismo: "#1f6fe0", formula: "#d8231b" }[id];
+  if (id === "formula") return `<svg viewBox="0 0 160 110" aria-hidden="true"><rect x="20" y="70" width="120" height="6" rx="2" fill="#1a1c20"/><path d="M18 72 L60 60 L95 56 L120 50 L142 62 L142 72 Z" fill="${c}"/><rect x="128" y="40" width="22" height="5" fill="#1a1c20"/><rect x="10" y="74" width="26" height="4" fill="#1a1c20"/><circle cx="42" cy="76" r="13" fill="#151517"/><circle cx="122" cy="76" r="14" fill="#151517"/><circle cx="92" cy="52" r="6" fill="#f3f3ea"/></svg>`;
+  const techo = id === "turismo" ? "M48 54 L62 38 L104 38 L120 54 Z" : "M54 54 L68 38 L100 38 L114 56 Z";
+  return `<svg viewBox="0 0 160 110" aria-hidden="true"><path d="M14 74 L18 58 L50 52 L120 52 L146 60 L148 74 Z" fill="${c}"/><path d="${techo}" fill="#26303a"/>${id === "turismo" ? `<rect x="118" y="40" width="30" height="4" fill="#f2f2ee"/><rect x="130" y="44" width="3" height="10" fill="#1a1c20"/>` : ""}<circle cx="44" cy="76" r="13" fill="#151517"/><circle cx="44" cy="76" r="7" fill="#9aa0a6"/><circle cx="120" cy="76" r="13" fill="#151517"/><circle cx="120" cy="76" r="7" fill="#9aa0a6"/></svg>`;
+}
+function renderAutos() {
+  return ORDEN_CATEGORIAS.map(id => {
+    const c = CATEGORIAS[id], tengo = !!partida.autos[id], actual = id === partida.autoActual;
+    let txt, dis = false, acc = "comprarAuto";
+    if (actual) { txt = "Es tu auto actual"; dis = true; }
+    else if (tengo) { txt = "Ya lo tenés: usarlo"; acc = "usarAuto"; }
+    else if (!partida.desbloqueado) { txt = "Bloqueado"; dis = true; }
+    else if (c.precioAuto > partida.plata) { txt = `Te faltan ${pesos(c.precioAuto - partida.plata)}`; dis = true; }
+    else txt = "Comprar";
+    return `<article class="prod">${iconoAuto(id)}<div class="niv">${c.nombre}</div><h4>${c.auto}</h4>
+      <ul><li>${c.descripcion}</li><li>Punta de ${Math.round(c.tabla.velocidadMaxima[0] * 3.6 * 0.93)} a ${Math.round(c.tabla.velocidadMaxima[3] * 3.6 * 0.93)} km/h según el motor</li>${c.mult > 1 ? `<li>Premios ×${c.mult.toFixed(1)} respecto de Tuneados</li>` : ""}</ul>
+      <div class="precio">${c.precioAuto ? pesos(c.precioAuto) : "—"}</div>
+      <button class="btn-web" type="button" data-accion="${acc}" data-valor="${id}" ${dis ? "disabled" : ""}>${txt}</button></article>`;
+  }).join("");
+}
 function renderTienda() {
-  const tipo = tabTienda, p = partida.partes[tipo];
+  if (tabTienda === "autos") {
+    $("web").innerHTML = `
+    <div class="web-cab"><div class="web-logo">El <span>Pistón</span><small>REPUESTOS Y AUTOS DE CARRERA</small></div><div class="web-saldo">Tu saldo<br><b>${pesos(partida.plata)}</b></div></div>
+    <div class="web-tabs" role="tablist">${tabsTienda()}</div>
+    <div class="web-grid">${renderAutos()}</div>
+    <div class="web-pie">${partida.desbloqueado ? "Cada auto tiene sus propias piezas y su propio campeonato. Podés cambiar de auto en el taller cuando quieras." : "<b>Turismos y Fórmula se desbloquean</b> cuando terminás una temporada de Tuneados entre los 3 primeros."}</div>`;
+    return;
+  }
+  const tipo = tabTienda, p = auto().partes[tipo];
   const productos = [1, 2, 3].map(n => {
     const precio = PARTES[tipo].precio[n];
-    const enCaja = partida.inventario.some(x => x.tipo === tipo && x.nivel === n);
+    const enCaja = partida.inventario.some(x => x.auto === partida.autoActual && x.tipo === tipo && x.nivel === n);
     let txt = "Comprar", dis = false;
     if (p.nivel >= n) { txt = p.nivel === n ? "Ya lo tenés puesto" : "Tenés uno mejor"; dis = true; }
     else if (enCaja) { txt = "Ya está en tu taller"; dis = true; }
@@ -2174,15 +2407,35 @@ function renderTienda() {
   }).join("");
   $("web").innerHTML = `
     <div class="web-cab"><div class="web-logo">El <span>Pistón</span><small>REPUESTOS DE KARTING · ENTREGA EN EL TALLER AL INSTANTE</small></div><div class="web-saldo">Tu saldo<br><b>${pesos(partida.plata)}</b></div></div>
-    <div class="web-tabs" role="tablist">${Object.keys(PARTES).map(k => `<button class="web-tab" type="button" role="tab" aria-selected="${k === tipo}" data-accion="tabTienda" data-valor="${k}">${k === "motor" ? "Motores" : k === "gomas" ? "Gomas" : "Frenos"}</button>`).join("")}</div>
+    <div class="web-tabs" role="tablist">${tabsTienda()}</div>
     <div class="web-grid">${productos}</div>
     <div class="web-pie">Tenés puesto: <b>${nombreParte(tipo, p.nivel)}</b>. Podés saltearte niveles: si ahorrás, comprá directo el mejor. La pieza llega en una caja y la tenés que montar vos en el taller.</div>`;
 }
+function tabsTienda() {
+  return [...Object.keys(PARTES), "autos"].map(k => `<button class="web-tab" type="button" role="tab" aria-selected="${k === tabTienda}" data-accion="tabTienda" data-valor="${k}">${k === "motor" ? "Motores" : k === "gomas" ? "Gomas" : k === "frenos" ? "Frenos" : "Autos"}</button>`).join("");
+}
+function cambiarAuto(id) {
+  if (!partida.autos[id]) return;
+  partida.autoActual = id; activarCategoria(id);
+  jugadorFis = nuevoKartFis(configDesde(auto().partes), CAT.spec); usar(jugadorFis);
+  guardar(); orbita.dist = SPEC_J.orbita; irAlTaller();
+  if (!$("tienda").hidden) renderTienda();
+  toast(`Ahora usás: ${CAT.auto}`);
+}
+function comprarAuto(id) {
+  const c = CATEGORIAS[id];
+  if (!partida.desbloqueado || partida.autos[id] || partida.plata < c.precioAuto) return;
+  partida.plata -= c.precioAuto;
+  partida.autos[id] = nuevoAuto(id);
+  sonido.tono(784, 0.1, 0.15); setTimeout(() => sonido.tono(1175, 0.25, 0.15), 120);
+  cambiarAuto(id);
+  toast(`¡Compraste un ${c.auto}! Ya está en tu taller.`);
+}
 function comprar(tipo, n) {
   const precio = PARTES[tipo].precio[n];
-  if (!precio || partida.plata < precio || partida.partes[tipo].nivel >= n || partida.inventario.some(x => x.tipo === tipo && x.nivel === n)) return;
+  if (!precio || partida.plata < precio || auto().partes[tipo].nivel >= n || partida.inventario.some(x => x.auto === partida.autoActual && x.tipo === tipo && x.nivel === n)) return;
   partida.plata -= precio;
-  partida.inventario.push({ tipo, nivel: n });
+  partida.inventario.push({ auto: partida.autoActual, tipo, nivel: n });
   guardar(); renderTienda(); renderTaller();
   toast(`Compraste: ${nombreParte(tipo, n)}. Ya está en tu taller.`);
   sonido.tono(784, 0.1, 0.15); setTimeout(() => sonido.tono(1175, 0.18, 0.15), 100);
@@ -2210,43 +2463,49 @@ function pasosMontaje(tipo) {
   const P = [];
   const click = (obj, txt, etiqueta, hacer) => P.push({ tipo: "click", obj, txt, etiqueta, hacer });
   const hab_ = (juego, obj, txt, hacer) => P.push({ tipo: "hab", juego, obj, txt, hacer: hacer || (() => {}) });
+  const formula = SPEC_J.modelo === "formula";
+  const tuercas = (m, w, f) => { for (let k = 0; k < 4; k++) f(m, `tuerca-${w}-${k}`); };
   if (tipo === "gomas") {
     for (const w of ["DI", "DD", "TI", "TD"]) {
       const nom = NOMBRE_RUEDA[w];
-      hab_("aflojar", `tuerca-${w}-0`, `Rueda ${nom}: aflojá las 3 tuercas con la llave cruz`, m => { for (let k = 0; k < 3; k++) quitar(m, `tuerca-${w}-${k}`); });
-      click(`rueda-${w}`, `Sacá la rueda ${nom} del eje`, "Sacar rueda", m => quitar(m, `rueda-${w}`));
-      hab_("giro", `rueda-${w}`, `Montá la goma nueva en la llanta: el talón tiene que calzar justo`, m => { m.over.gomas[w] = m.nivel; });
-      click(`rueda-${w}`, `Poné la rueda ${nom} de vuelta en el eje`, "Poner rueda", m => { poner(m, `rueda-${w}`); for (let k = 0; k < 3; k++) m.ocultos.add(`tuerca-${w}-${k}`); });
-      hab_("torque", `rueda-${w}`, `Ajustá las tuercas de la rueda ${nom} con la llave de torque`, m => { for (let k = 0; k < 3; k++) poner(m, `tuerca-${w}-${k}`); });
+      hab_("aflojar", `tuerca-${w}-0`, `Rueda ${nom}: aflojá las 4 tuercas con la llave cruz`, m => tuercas(m, w, quitar));
+      click(`rueda-${w}`, `Sacá la rueda ${nom}`, "Sacar rueda", m => quitar(m, `rueda-${w}`));
+      hab_("giro", `disco-${w}`, `Montá la goma nueva en la llanta: el talón tiene que calzar justo`, m => { m.over.gomas[w] = m.nivel; });
+      click(`rueda-${w}`, `Poné la rueda ${nom} en el cubo`, "Poner rueda", m => { poner(m, `rueda-${w}`); for (let k = 0; k < 4; k++) m.ocultos.add(`tuerca-${w}-${k}`); });
+      hab_("torque", `rueda-${w}`, `Ajustá las tuercas de la rueda ${nom} con la llave de torque`, m => tuercas(m, w, poner));
     }
   } else if (tipo === "motor") {
-    click("cadena", "Sacá la cadena del piñón", "Sacar cadena", m => quitar(m, "cadena"));
-    for (let k = 0; k < 2; k++) click(`tornillo-esc-${k}`, `Desatornillá el escape (${k + 1} de 2)`, "Aflojar", m => quitar(m, `tornillo-esc-${k}`));
-    click("escape", "Sacá el escape", "Sacar escape", m => quitar(m, "escape"));
-    hab_("aflojar", "bulon-0", "Aflojá los 4 bulones del soporte: están trabados por el óxido", m => { for (let k = 0; k < 4; k++) quitar(m, `bulon-${k}`); });
-    click("motor", "Sacá el motor viejo", "Sacar motor", m => quitar(m, "motor"));
-    click("motor", "Poné el motor nuevo en el soporte", "Poner motor", m => { m.over.motor = m.nivel; poner(m, "motor"); });
-    hab_("giro", "motor", "Alineá el piñón del motor con la corona del eje");
-    hab_("torque", "motor", "Ajustá los bulones del soporte con la llave de torque", m => { for (let k = 0; k < 4; k++) poner(m, `bulon-${k}`); });
-    click("cadena", "Poné la cadena", "Poner cadena", m => poner(m, "cadena"));
-    hab_("tension", "cadena", "Tensá la cadena: ni floja ni tirante");
-    click("escape", "Poné el escape nuevo y atornillalo", "Poner escape", m => { poner(m, "escape"); poner(m, "tornillo-esc-0"); poner(m, "tornillo-esc-1"); });
+    click("capo", formula ? "Sacá la cubierta del motor" : "Abrí el capó", formula ? "Sacar cubierta" : "Abrir capó", m => { m.abiertos.add("capo"); });
+    click("correa", "Sacá la correa de distribución", "Sacar correa", m => quitar(m, "correa"));
+    hab_("aflojar", "bulon-0", "Aflojá los 4 bulones de los soportes del motor", m => { for (let k = 0; k < 4; k++) quitar(m, `bulon-${k}`); });
+    click("motor", "Sacá el motor viejo con el aparejo", "Sacar motor", m => quitar(m, "motor"));
+    click("motor", "Bajá el motor nuevo a su lugar", "Poner motor", m => { m.over.motor = m.nivel; poner(m, "motor"); });
+    hab_("giro", "motor", "Alineá el motor con la caja de cambios");
+    hab_("torque", "motor", "Ajustá los bulones de los soportes con la llave de torque", m => { for (let k = 0; k < 4; k++) poner(m, `bulon-${k}`); });
+    click("correa", "Poné la correa nueva", "Poner correa", m => poner(m, "correa"));
+    hab_("tension", "correa", "Tensá la correa: ni floja ni tirante");
+    click("escape", "Cambiá el escape por el del kit nuevo", "Cambiar escape", m => { quitar(m, "escape"); poner(m, "escape"); });
+    click("capo", formula ? "Poné la cubierta del motor" : "Cerrá el capó", formula ? "Poner cubierta" : "Cerrar capó", m => { m.abiertos.delete("capo"); });
   } else {
-    for (let k = 0; k < 2; k++) click(`tornillo-cal-${k}`, `Sacá los tornillos del caliper (${k + 1} de 2)`, "Aflojar", m => quitar(m, `tornillo-cal-${k}`));
-    click("caliper", "Sacá el caliper viejo", "Sacar caliper", m => quitar(m, "caliper"));
-    hab_("aflojar", "tornillo-disco-0", "Aflojá los 3 tornillos del disco", m => { for (let k = 0; k < 3; k++) quitar(m, `tornillo-disco-${k}`); });
-    click("disco", "Sacá el disco viejo", "Sacar disco", m => quitar(m, "disco"));
-    click("disco", "Poné el disco nuevo en el eje", "Poner disco", m => { m.over.frenos = m.nivel; poner(m, "disco"); });
-    hab_("torque", "disco", "Ajustá los tornillos del disco con la llave de torque", m => { for (let k = 0; k < 3; k++) poner(m, `tornillo-disco-${k}`); });
-    click("caliper", "Poné el caliper nuevo", "Poner caliper", m => { poner(m, "caliper"); poner(m, "tornillo-cal-0"); poner(m, "tornillo-cal-1"); });
-    hab_("purga", "caliper", "Purgá los frenos para sacar el aire del circuito");
+    const w = "DI";
+    hab_("aflojar", "tuerca-DI-0", "Rueda delantera izquierda: aflojá las 4 tuercas", m => tuercas(m, w, quitar));
+    click("rueda-DI", "Sacá la rueda para llegar al freno", "Sacar rueda", m => quitar(m, "rueda-DI"));
+    for (let k = 0; k < 2; k++) click(`tornillo-cal-DI-${k}`, `Sacá los tornillos del cáliper (${k + 1} de 2)`, "Aflojar", m => quitar(m, `tornillo-cal-DI-${k}`));
+    click("caliper-DI", "Sacá el cáliper viejo", "Sacar cáliper", m => quitar(m, "caliper-DI"));
+    click("disco-DI", "Sacá el disco viejo", "Sacar disco", m => quitar(m, "disco-DI"));
+    click("disco-DI", "Poné el disco nuevo", "Poner disco", m => { m.over.frenos = m.nivel; poner(m, "disco-DI"); });
+    click("caliper-DI", "Poné el cáliper nuevo", "Poner cáliper", m => { poner(m, "caliper-DI"); });
+    hab_("torque", "caliper-DI", "Ajustá los tornillos del cáliper con la llave de torque", m => { for (let k = 0; k < 2; k++) poner(m, `tornillo-cal-DI-${k}`); });
+    click("rueda-DI", "Poné la rueda de vuelta", "Poner rueda", m => { poner(m, "rueda-DI"); });
+    hab_("torque", "rueda-DI", "Ajustá las tuercas de la rueda", m => tuercas(m, w, poner));
+    hab_("purga", "caliper-DI", "Purgá el circuito de frenos (las otras tres ruedas se cambian igual)");
   }
   return P;
 }
 function iniciarMontaje(i) {
-  const it = partida.inventario[i]; if (!it) return;
+  const it = partida.inventario[i]; if (!it || it.auto !== partida.autoActual) return;
   sonido.iniciar();
-  montaje = { idx: i, tipo: it.tipo, nivel: it.nivel, pasos: pasosMontaje(it.tipo), i: 0, notas: [], ocultos: new Set(), over: { motor: null, frenos: null, gomas: {} } };
+  montaje = { idx: i, tipo: it.tipo, nivel: it.nivel, pasos: pasosMontaje(it.tipo), i: 0, notas: [], ocultos: new Set(), abiertos: new Set(), over: { motor: null, frenos: null, gomas: {} } };
   $("taller").hidden = true; $("montaje").hidden = false;
   $("mTitulo").textContent = `Montando: ${nombreParte(it.tipo, it.nivel)}`;
   actualizarKartVisual();
@@ -2275,7 +2534,7 @@ function completarPaso() {
 function finalizarMontaje() {
   const m = montaje;
   const cal = calidadMontaje(), estadoNuevo = clamp(0.7 + 0.3 * cal, 0.7, 1);
-  partida.partes[m.tipo] = { nivel: m.nivel, estado: estadoNuevo };
+  auto().partes[m.tipo] = { nivel: m.nivel, estado: estadoNuevo };
   partida.inventario.splice(m.idx, 1);
   guardar();
   const nombre = nombreParte(m.tipo, m.nivel);
@@ -2424,7 +2683,7 @@ function irAlTaller() {
   escenaTaller.add(kartRaiz);
   kartRaiz.position.set(0, 0.06, 0); kartRaiz.quaternion.identity();
   usar(jugadorFis);
-  for (const r of ruedas) { r.comp = 0.0156; r.giro = 0; }
+  for (const r of ruedas) { r.comp = SPEC.compEstatica; r.giro = 0; }
   K.v.set(0, 0, 0);
   actualizarKartVisual();
   renderTaller();
@@ -2446,9 +2705,9 @@ function empezar(modo) {
 function aplicarDesgaste(c) {
   const des = {};
   for (const k of ["motor", "gomas", "frenos"]) {
-    const antes = partida.partes[k].estado;
-    partida.partes[k].estado = clamp(antes - c.desgaste[k], 0.05, 1);
-    des[k] = Math.round((antes - partida.partes[k].estado) * 100);
+    const antes = auto().partes[k].estado;
+    auto().partes[k].estado = clamp(antes - c.desgaste[k], 0.05, 1);
+    des[k] = Math.round((antes - auto().partes[k].estado) * 100);
   }
   return des;
 }
@@ -2469,16 +2728,16 @@ function terminarCarrera() {
   const total = c.tTotal + invalidas * 3;
   const medalla = total <= MEDALLAS.oro ? "oro" : total <= MEDALLAS.plata ? "plata" : total <= MEDALLAS.bronce ? "bronce" : null;
   const validas = c.vueltas.length - invalidas;
-  const record = partida.mejorCarrera == null || total < partida.mejorCarrera;
+  const record = auto().mejorCarrera == null || total < auto().mejorCarrera;
   const lineas = [["Terminar la carrera", PREMIO.base]];
   if (medalla) lineas.push([`Medalla de ${medalla}`, PREMIO[medalla]]);
   if (validas) lineas.push([`Vueltas limpias (${validas} × ${pesos(PREMIO.vuelta)})`, validas * PREMIO.vuelta]);
-  if (record && partida.mejorCarrera != null) lineas.push(["Récord personal", PREMIO.record]);
+  if (record && auto().mejorCarrera != null) lineas.push(["Récord personal", PREMIO.record]);
   const ganado = lineas.reduce((a, l) => a + l[1], 0);
   partida.plata += ganado; partida.carreras++;
   if (medalla) partida.medallas[medalla]++;
-  if (record) partida.mejorCarrera = total;
-  if (c.mejor != null && (partida.mejorVuelta == null || c.mejor < partida.mejorVuelta)) partida.mejorVuelta = c.mejor;
+  if (record) auto().mejorCarrera = total;
+  if (c.mejor != null && (auto().mejorVuelta == null || c.mejor < auto().mejorVuelta)) auto().mejorVuelta = c.mejor;
   const des = aplicarDesgaste(c);
   guardar();
   abrirModal(`
@@ -2497,7 +2756,7 @@ function terminarCarrera() {
     <div class="acciones"><button class="btn prim" type="button" data-accion="volverTaller">Volver al taller</button><button class="btn" type="button" data-accion="correrDeNuevo">Correr de nuevo</button></div>`);
 }
 function terminarFecha() {
-  const c = carrera, camp = partida.campeonato, f = camp.fecha;
+  const c = carrera, camp = auto().campeonato, f = camp.fecha;
   // A los que no llegaron se les estima el tiempo por su ritmo
   for (const r of c.rivales) if (!r.terminado) {
     const falta = Math.max(0, c.vueltasTotales * pista.N - r.recorrido) * pista.paso;
@@ -2509,7 +2768,7 @@ function terminarFecha() {
   orden.forEach((x, i) => { camp.puntos[x.id] = (camp.puntos[x.id] || 0) + PUNTOS[i]; });
   const premio = premioFecha(posJ, f, camp.temporada);
   partida.plata += premio; partida.carreras++;
-  if (c.mejor != null && (partida.mejorVuelta == null || c.mejor < partida.mejorVuelta)) partida.mejorVuelta = c.mejor;
+  if (c.mejor != null && (auto().mejorVuelta == null || c.mejor < auto().mejorVuelta)) auto().mejorVuelta = c.mejor;
   const des = aplicarDesgaste(c);
   const ganador = orden[0];
   const filas = orden.map((x, i) => `<div class="f ${x.jugador ? "yo" : ""}"><span class="pos">${i + 1}</span><span class="col" style="background:${hex(x.color)}"></span><span>${x.nombre}</span><span class="t">${i === 0 ? fmt(x.t) : "+" + (x.t - ganador.t).toFixed(2) + " s"}</span><span class="pts">+${PUNTOS[i]}</span></div>`).join("");
@@ -2517,9 +2776,10 @@ function terminarFecha() {
   let cierre = "", tablaHtml = filasCampeonato(camp), titulo = `${FECHAS[f].nombre}: <span>${posJ + 1}º</span>`;
   if (camp.fecha >= FECHAS.length) {
     const tabla = tablaCampeonato(camp), miPos = tabla.findIndex(x => x.id === "jugador") + 1;
-    if (miPos === 1) { partida.titulos++; partida.plata += BONO_CAMPEON; titulo = `¡<span>Campeón</span> de la temporada ${camp.temporada}!`; cierre = `<p>Ganaste la Copa Taller a Pista y un bono de <b style="color:var(--bien)">${pesos(BONO_CAMPEON)}</b>. La próxima temporada los rivales vienen con karts mejores.</p>`; }
-    else cierre = `<p>Terminaste la temporada ${camp.temporada} en el ${miPos}º puesto. Arranca la temporada ${camp.temporada + 1}: puntos a cero y rivales más rápidos.</p>`;
-    partida.campeonato = nuevoCampeonato(camp.temporada + 1);
+    if (miPos === 1) { cierre = ""; auto().titulos++; partida.plata += BONO_CAMPEON; titulo = `¡<span>Campeón</span> de la temporada ${camp.temporada}!`; cierre += `<p>Ganaste la Copa ${CAT.nombre} y un bono de <b style="color:var(--bien)">${pesos(BONO_CAMPEON)}</b>. La próxima temporada los rivales vienen con karts mejores.</p>`; }
+    if (CAT.id === "coupe" && miPos <= 3 && !partida.desbloqueado) { partida.desbloqueado = true; cierre += `<p><b style="color:var(--oro)">¡Desbloqueaste Turismos y Fórmula!</b> Ya podés comprarlos en la concesionaria de la tienda online.</p>`; }
+    if (miPos !== 1) cierre += `<p>Terminaste la temporada ${camp.temporada} en el ${miPos}º puesto. Arranca la temporada ${camp.temporada + 1}: puntos a cero y rivales más rápidos.</p>`;
+    auto().campeonato = nuevoCampeonato(camp.temporada + 1, partida.autoActual);
   }
   guardar();
   abrirModal(`
@@ -2583,8 +2843,8 @@ function modalAjustes() {
 function modalIntro() {
   abrirModal(`
     <h2>Taller <span>a</span> Pista</h2>
-    <p>Compraste un kart destartalado en un remate. El motor humea, las gomas están lisas y los frenos tiran para un costado. Te quedan <b style="color:var(--bien)">$250</b>.</p>
-    <p>Corré la Copa Taller a Pista contra 5 rivales, ganá plata y comprá repuestos en la tienda online. Cada pieza nueva la montás vos en el taller: tornillo por tornillo.</p>
+    <p>Compraste un coupé tuneado hecho pelota: el motor humea, las gomas están lisas, los frenos tiran para un costado y tiene una puerta en antióxido. Te quedan <b style="color:var(--bien)">$250</b>.</p>
+    <p>Corré la Copa Tuneados contra 5 rivales, ganá plata y comprá repuestos en la tienda online; cada pieza la montás vos en el taller. Terminá entre los 3 primeros y pasá a <b>Turismos</b> o a <b>Fórmula</b>.</p>
     ${ayudaControles()}
     <div class="acciones"><button class="btn prim grande" type="button" data-accion="introOk">Ir al taller</button></div>`);
 }
@@ -2594,20 +2854,22 @@ function accion(nombre, el) {
   switch (nombre) {
     case "reparar": {
       const c = costoReparar(parte);
-      if (c > 0 && partida.plata >= c) { partida.plata -= c; partida.partes[parte].estado = 1; guardar(); actualizarKartVisual(); renderTaller(); toast(`${PARTES[parte].nombre}: reparado`); sonido.iniciar(); sonido.tono(660, 0.12, 0.15); }
+      if (c > 0 && partida.plata >= c) { partida.plata -= c; auto().partes[parte].estado = 1; guardar(); actualizarKartVisual(); renderTaller(); toast(`${PARTES[parte].nombre}: reparado`); sonido.iniciar(); sonido.tono(660, 0.12, 0.15); }
       break;
     }
     case "tienda": abrirTienda(valor); break;
     case "tabTienda": tabTienda = valor; renderTienda(); break;
     case "comprar": comprar(parte, +valor); break;
+    case "comprarAuto": comprarAuto(valor); break;
+    case "usarAuto": cambiarAuto(valor); break;
     case "cerrarTienda": $("tienda").hidden = true; break;
     case "montar": $("tienda").hidden = true; iniciarMontaje(+valor); break;
     case "objetivo": if (montaje && montaje.pasos[montaje.i] && montaje.pasos[montaje.i].tipo === "click") { sonido.tono(1320, 0.05, 0.12, "triangle"); completarPaso(); } break;
     case "cancelarMontaje": cerrarMontaje(); toast("Montaje cancelado: la pieza sigue en la caja"); break;
     case "correrFecha": empezar("campeonato"); break;
     case "verTabla": {
-      const camp = partida.campeonato;
-      abrirModal(`<h2>Copa <span>Taller a Pista</span></h2><p>Temporada ${camp.temporada} · próxima: ${FECHAS[camp.fecha].nombre}. Puntos por puesto: ${PUNTOS.join(", ")}.</p>${filasCampeonato(camp)}<div class="acciones"><button class="btn prim" type="button" data-accion="cerrar">Cerrar</button></div>`);
+      const camp = auto().campeonato;
+      abrirModal(`<h2>Copa <span>${CAT.nombre}</span></h2><p>Temporada ${camp.temporada} · próxima: ${FECHAS[camp.fecha].nombre}. Puntos por puesto: ${PUNTOS.join(", ")}.</p>${filasCampeonato(camp)}<div class="acciones"><button class="btn prim" type="button" data-accion="cerrar">Cerrar</button></div>`);
       break;
     }
     case "correr": empezar("contrarreloj"); break;
@@ -2630,9 +2892,9 @@ function accion(nombre, el) {
     case "setSonido": prefs.sonido = valor === "si"; guardarPrefs(); sonido.silenciar(!prefs.sonido); modalAjustes(); break;
     case "setCalidad": prefs.calidad = valor; guardarPrefs(); aplicarCalidad(); modalAjustes(); toast("Árboles y muros cambian la próxima vez que abras el juego"); break;
     case "borrarPreguntar":
-      $("zonaBorrar").innerHTML = `<div class="etq">Partida</div><p>Se borran tu plata, tus piezas, el campeonato y tus récords. No se puede deshacer.</p><div class="seg"><button class="btn peligro" type="button" data-accion="borrarSi">Borrar y empezar de cero</button><button class="btn" type="button" data-accion="cerrar">Cancelar</button></div>`;
+      $("zonaBorrar").innerHTML = `<div class="etq">Partida</div><p>Se borran tu plata, tus autos, tus piezas, los campeonatos y tus récords. No se puede deshacer.</p><div class="seg"><button class="btn peligro" type="button" data-accion="borrarSi">Borrar y empezar de cero</button><button class="btn" type="button" data-accion="cerrar">Cancelar</button></div>`;
       break;
-    case "borrarSi": partida = partidaNueva(); guardar(); cerrarModal(); if (montaje) cerrarMontaje(); irAlTaller(); modalIntro(); break;
+    case "borrarSi": partida = partidaNueva(); activarCategoria("coupe"); jugadorFis = nuevoKartFis(configDesde(auto().partes), CAT.spec); usar(jugadorFis); guardar(); cerrarModal(); if (montaje) cerrarMontaje(); irAlTaller(); modalIntro(); break;
     case "introOk": partida.vioIntro = true; guardar(); cerrarModal(); sonido.iniciar(); break;
   }
 }
@@ -2728,12 +2990,13 @@ function animarRuedas(fis, modelo, dt) {
   const k = fis.K;
   for (const r of fis.ruedas) {
     if (!r.vis) continue;
-    r.vis.position.y = -(fis.C.recorrido - r.comp);
+    r.dir.position.y = -(fis.C.recorrido - r.comp);
     if (!r.bloq && !pausado) r.giro = (r.giro + r.vLong / r.radio * dt) % (Math.PI * 2);
-    r.vis.rotation.set(-r.giro, r.del ? -k.angDireccion * D2R : 0, 0);
+    r.dir.rotation.y = r.del ? -k.angDireccion * D2R : 0;
+    r.vis.rotation.x = -r.giro;
   }
   if (modelo) {
-    modelo.volGiro.rotation.z = -k.angDireccion * D2R * 3.2;
+    modelo.volGiro.rotation.z = -k.angDireccion * D2R * 8;
     modelo.ejeGiro.rotation.x = -fis.ruedas[2].giro;
     modelo.discoMat.emissiveIntensity = k.tempFreno * k.tempFreno * 4;
   }
@@ -2766,7 +3029,7 @@ function cuadro(ahora) {
     animarRuedas(jugadorFis, kartModelo, dtReal);
     if (!pausado) { efectosKart(dtReal, posR, qR, false, true); procesarEventos(); humo.actualizar(dtReal); chispas.actualizar(dtReal); marcas.subir(); }
     camaraCarrera(dtReal, posR, qR);
-    sol.position.copy(posR).addScaledVector(DIR_SOL, 70); sol.target.position.copy(posR);
+    sol.position.copy(posR).addScaledVector(DIR_SOL, 120); sol.target.position.copy(posR);
     cieloMesh.position.copy(camara.position);
     const esc = renderer.domElement.height / (2 * Math.tan(camara.fov * D2R / 2));
     humo.mat.uniforms.uEscala.value = esc; chispas.mat.uniforms.uEscala.value = esc;
@@ -2778,8 +3041,8 @@ function cuadro(ahora) {
     camaraTaller(dtReal);
     if (kartModelo) {
       const giro = montaje ? 0 : Math.sin(tTaller * 0.7);
-      kartModelo.volGiro.rotation.z = giro * 0.4;
-      for (const r of ruedas) if (r.vis) r.vis.rotation.set(0, r.del ? -giro * 0.25 : 0, 0);
+      kartModelo.volGiro.rotation.z = giro * 1.2;
+      for (const r of ruedas) if (r.dir) { r.dir.rotation.y = r.del ? -giro * 0.3 : 0; r.vis.rotation.x = 0; }
       kartModelo.discoMat.emissiveIntensity = 0;
     }
     if (montaje) { actualizarHabilidad(dtReal); posicionarObjetivo(); }

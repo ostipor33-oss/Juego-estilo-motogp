@@ -3,16 +3,16 @@
 `taller-a-pista.html` es el juego completo. Se abre con doble clic y funciona sin
 internet (three.js r128, licencia MIT, va incluido adentro).
 
-- **Campeonato (modo principal):** Copa Taller a Pista, 5 fechas contra 5 rivales manejados
-  por la compu. Puntos 10-8-6-5-4-3, premio según el puesto y bono al campeón. Grilla
-  invertida (el puntero larga último). Cada temporada los rivales vienen mejores.
-- **Tienda online (El Pistón):** comprás motor, gomas o frenos de cualquier nivel; podés
-  ahorrar y saltearte niveles. La pieza llega en una caja al taller.
-- **Montaje a mano:** cada pieza se instala paso a paso (tuercas, ruedas, cadena, escape,
-  caliper, disco) con minijuegos de habilidad: llave de torque, alinear, tensar la cadena y
-  purgar los frenos. La calidad del trabajo define con qué estado arranca la pieza.
-- **Contrarreloj y práctica libre**, desgaste por carrera y reparación.
-- **Cámaras:** persecución o primera persona (C, Select o botón Cámara).
-- **Controles:** teclado, gamepad y táctil. **Guardado** automático en el navegador.
+- **Carrera de categorías:** arrancás en **Tuneados** con un coupé hecho pelota. Si terminás
+  una temporada entre los 3 primeros, se desbloquean **Turismos** y **Fórmula** en la
+  concesionaria. Cada auto tiene su física (masa, potencia, agarre, carga aerodinámica),
+  sus piezas, su campeonato y sus rivales.
+- **Campeonato:** 5 fechas contra 5 rivales de la compu; puntos 10-8-6-5-4-3, premios según
+  el puesto y bono al campeón. Grilla invertida.
+- **Tienda online (El Pistón):** motores, gomas, frenos y autos. Podés saltearte niveles.
+- **Montaje a mano:** capó, correa, bulones, motor; tuercas, ruedas y gomas; cáliper y
+  disco. Minijuegos: aflojar, alinear, llave de torque, tensar la correa y purgar frenos.
+- **Contrarreloj y práctica**, desgaste y reparación, cámaras de persecución y primera
+  persona, teclado / mando / táctil, guardado automático.
 
-La física es la misma de `ControladorKart.cs` (Etapa 1 de Unity).
+La física es la misma base de `ControladorKart.cs` (Etapa 1 de Unity), escalada a autos.
