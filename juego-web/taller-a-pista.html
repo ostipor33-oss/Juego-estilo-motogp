@@ -562,7 +562,7 @@ function validarPartida(p) {
   return p;
 }
 let partida = validarPartida(leerLS(CLAVE_PARTIDA)) || partidaNueva();
-const prefs = Object.assign({ camara: "persecucion", sonido: true, calidad: pareceTactil ? "baja" : "alta" }, leerLS(CLAVE_PREFS) || {});
+const prefs = Object.assign({ camara: "persecucion", sonido: true, mando: true, calidad: pareceTactil ? "baja" : "alta" }, leerLS(CLAVE_PREFS) || {});
 let guardadoOk = true;
 function guardar() { guardadoOk = escribirLS(CLAVE_PARTIDA, partida); }
 function guardarPrefs() { escribirLS(CLAVE_PREFS, prefs); }
@@ -882,7 +882,7 @@ function volverAPista() {
 // ═════════════════ Entrada ═════════════════
 const teclas = new Set();
 const tactil = { dir: 0, volante: false, acel: false, freno: false, derrape: false };
-let padPrev = {};
+let padPrev = {}, padArmado = {}, mandosVistos = [];
 function deadzone(v, min, max) { const a = Math.abs(v); return a < min ? 0 : Math.sign(v) * clamp01((a - min) / (max - min)); }
 function leerEntrada() {
   const t = c => teclas.has(c);
@@ -892,11 +892,18 @@ function leerEntrada() {
   let derrape = t("Space");
   let pads = [];
   try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { pads = []; }
+  mandosVistos = [];
   for (const gp of pads) {
     if (!gp || !gp.connected) continue;
-    const b = i => gp.buttons[i] ? gp.buttons[i].value : 0;
-    const p = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
-    const d = deadzone(gp.axes[0] || 0, 0.12, 0.95);
+    mandosVistos.push(gp.id);
+    if (!prefs.mando) continue;
+    // Un botón o eje solo cuenta después de haberlo visto suelto al menos una vez:
+    // así un mando o dispositivo que informa un gatillo "apretado" en reposo no acelera solo.
+    const arm = padArmado[gp.index] || (padArmado[gp.index] = {});
+    const b = i => { const bt = gp.buttons[i]; const v = bt ? bt.value : 0; if (v < 0.05 && !(bt && bt.pressed)) arm[i] = true; return arm[i] ? v : 0; };
+    const p = i => b(i) > 0.5;
+    const ax = gp.axes[0] || 0; if (Math.abs(ax) < 0.1) arm.eje = true;
+    const d = arm.eje ? deadzone(ax, 0.12, 0.95) : 0;
     if (Math.abs(d) > Math.abs(dir)) dir = d;
     acel = Math.max(acel, b(7), b(0));
     freno = Math.max(freno, b(6), b(2));
@@ -1964,7 +1971,7 @@ window.__tap = {
     return { fase: carrera && carrera.fase, orden: carrera && ordenCarrera().map(x => x.nombre + (x.terminado ? " " + x.t.toFixed(1) : " @" + x.recorrido)) };
   },
   rivales: () => carrera ? carrera.rivales.map(r => ({ id: r.def.id, v: +r.fis.K.v.length().toFixed(1), ang: +r.fis.K.angDerrape.toFixed(0), motor: r.fis.C.velocidadMaxima })) : [],
-  estado: () => ({ estado, fase: carrera && carrera.fase, plata: partida.plata, partes: JSON.parse(JSON.stringify(partida.partes)), inventario: partida.inventario, campeonato: partida.campeonato, idx: K.idx, v: K.v.length(), vueltas: carrera && carrera.vueltas, montaje: montaje && { paso: montaje.i, total: montaje.pasos.length } }),
+  estado: () => ({ estado, acel: entrada.acel, fase: carrera && carrera.fase, plata: partida.plata, partes: JSON.parse(JSON.stringify(partida.partes)), inventario: partida.inventario, campeonato: partida.campeonato, idx: K.idx, v: K.v.length(), vueltas: carrera && carrera.vueltas, montaje: montaje && { paso: montaje.i, total: montaje.pasos.length } }),
   activarPiloto(si) { pilotoActivo = !!si; },
   terminarPrueba(tiempos) { if (!carrera) return; carrera.vueltas = tiempos.map(t => ({ t, valida: true })); carrera.tTotal = tiempos.reduce((a, b) => a + b, 0); carrera.tFinal = carrera.tTotal; carrera.mejor = Math.min(...tiempos); carrera.fase = "fin"; carrera.tFin = 2; },
   darPlata(n) { partida.plata += n; guardar(); if (estado === "taller" && !montaje) renderTaller(); }
@@ -2409,6 +2416,7 @@ const modal = $("modal"), modalCuerpo = $("modalCuerpo");
 function abrirModal(html) { modalCuerpo.innerHTML = html; modal.hidden = false; const b = modalCuerpo.querySelector(".btn.prim") || modalCuerpo.querySelector(".btn"); if (b) setTimeout(() => b.focus(), 30); }
 function cerrarModal() { modal.hidden = true; modalCuerpo.innerHTML = ""; }
 function irAlTaller() {
+  soltarControles();
   estado = "taller"; pausado = false; carrera = null;
   limpiarRivales();
   document.body.classList.remove("en-carrera");
@@ -2423,6 +2431,7 @@ function irAlTaller() {
   sonido.actualizar(false);
 }
 function empezar(modo) {
+  soltarControles();
   sonido.iniciar();
   cerrarModal(); $("tienda").hidden = true;
   estado = "carrera"; pausado = false;
@@ -2452,6 +2461,7 @@ function filasCampeonato(camp) {
   return `<div class="tabla-pos">${tablaCampeonato(camp).map((x, i) => `<div class="f ${x.id === "jugador" ? "yo" : ""}"><span class="pos">${i + 1}</span><span class="col" style="background:${hex(x.color)}"></span><span>${x.nombre}</span><span></span><span class="pts">${x.pts} pts</span></div>`).join("")}</div>`;
 }
 function terminarCarrera() {
+  soltarControles();
   const c = carrera;
   if (c.modo === "practica") { irAlTaller(); return; }
   if (c.modo === "campeonato") { terminarFecha(); return; }
@@ -2544,7 +2554,7 @@ function ayudaControles() {
     <p class="solo-tactil">Volante abajo a la izquierda (deslizá el dedo). ACELERAR, FRENO y DERRAPE a la derecha. ↺ te devuelve a la pista. Se juega mejor en horizontal.</p>`;
 }
 function modalPausa() {
-  pausado = true; teclas.clear();
+  pausado = true; soltarControles();
   const md = carrera && carrera.modo;
   abrirModal(`
     <h2>En <span>pausa</span></h2>
@@ -2554,6 +2564,7 @@ function modalPausa() {
       <button class="btn" type="button" data-accion="camara">Cámara: ${prefs.camara === "primera" ? "primera persona" : "persecución"}</button>
       <button class="btn" type="button" data-accion="salir">${md === "practica" ? "Volver al taller" : "Abandonar y volver al taller"}</button>
     </div>
+    ${mandosVistos.length ? `<div class="opcion"><div class="etq">Mando detectado</div><p>${mandosVistos.map(x => x.replace(/[<>&]/g, "")).join(" · ")}</p><div class="seg"><button class="btn" type="button" data-accion="setMando" data-valor="si" aria-pressed="${prefs.mando}">Usar mando</button><button class="btn" type="button" data-accion="setMando" data-valor="no" aria-pressed="${!prefs.mando}">Ignorar mando</button></div></div>` : ""}
     ${md === "campeonato" ? `<p>Si abandonás, la fecha no cuenta y la podés correr de nuevo, pero el desgaste de lo que corriste queda.</p>` : md === "contrarreloj" ? `<p>Si abandonás no cobrás premio, pero el desgaste de lo que corriste queda.</p>` : ""}
     ${ayudaControles()}`);
 }
@@ -2563,6 +2574,7 @@ function modalAjustes() {
     <h2><span>Ajustes</span></h2>
     <div class="opcion"><div class="etq">Cámara en carrera</div><div class="seg">${seg("setCamara", "persecucion", prefs.camara, "Persecución")}${seg("setCamara", "primera", prefs.camara, "Primera persona")}</div></div>
     <div class="opcion"><div class="etq">Sonido</div><div class="seg">${seg("setSonido", "si", prefs.sonido ? "si" : "no", "Activado")}${seg("setSonido", "no", prefs.sonido ? "si" : "no", "Apagado")}</div></div>
+    <div class="opcion"><div class="etq">Mando${mandosVistos.length ? ` (detectado: ${mandosVistos.map(x => x.replace(/[<>&]/g, "")).join(" · ")})` : " (no hay ninguno conectado)"}</div><div class="seg">${seg("setMando", "si", prefs.mando ? "si" : "no", "Usar mando")}${seg("setMando", "no", prefs.mando ? "si" : "no", "Ignorar mando")}</div></div>
     <div class="opcion"><div class="etq">Calidad gráfica</div><div class="seg">${seg("setCalidad", "alta", prefs.calidad, "Alta (PC)")}${seg("setCalidad", "baja", prefs.calidad, "Liviana (celular)")}</div></div>
     ${ayudaControles()}
     <div class="opcion" id="zonaBorrar"><div class="etq">Partida</div><div class="seg"><button class="btn peligro" type="button" data-accion="borrarPreguntar">Empezar una partida nueva…</button></div></div>
@@ -2612,6 +2624,7 @@ function accion(nombre, el) {
       else toast(prefs.camara === "primera" ? "Cámara: primera persona" : "Cámara: persecución");
       break;
     case "ajustes": modalAjustes(); break;
+    case "setMando": prefs.mando = valor === "si"; guardarPrefs(); padArmado = {}; if (estado === "carrera" && pausado) modalPausa(); else modalAjustes(); break;
     case "cerrar": cerrarModal(); break;
     case "setCamara": prefs.camara = valor; guardarPrefs(); aplicarVistaPiloto(); modalAjustes(); break;
     case "setSonido": prefs.sonido = valor === "si"; guardarPrefs(); sonido.silenciar(!prefs.sonido); modalAjustes(); break;
@@ -2662,12 +2675,24 @@ window.addEventListener("keyup", e => {
 window.addEventListener("blur", () => { teclas.clear(); if (estado === "carrera" && !pausado && carrera && carrera.fase !== "fin") modalPausa(); });
 
 // Táctil
+const dedosTactil = {};
+const volanteTactil = { dedo: null };
+// Suelta todo (táctil y teclado): evita que un botón quede "apretado" si desapareció mientras lo tocabas.
+function soltarControles() {
+  teclas.clear();
+  for (const k of ["acel", "freno", "derrape"]) { tactil[k] = false; if (dedosTactil[k]) dedosTactil[k].clear(); }
+  tactil.volante = false; tactil.dir = 0; volanteTactil.dedo = null;
+  for (const el of document.querySelectorAll("#tactil .on")) el.classList.remove("on");
+  const per = document.querySelector("#tVolante .perilla"); if (per) per.style.transform = "";
+  entrada.acel = entrada.freno = entrada.dir = 0; entrada.derrape = false;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) soltarControles(); });
 function activarTactil() { document.body.classList.add("tactil"); }
 if (pareceTactil) activarTactil();
 window.addEventListener("pointerdown", e => { if (e.pointerType === "touch") activarTactil(); sonido.iniciar(); }, true);
 window.addEventListener("contextmenu", e => e.preventDefault());
 for (const [id, campo] of [["tAcel", "acel"], ["tFreno", "freno"], ["tDerrape", "derrape"]]) {
-  const el = $(id); const dedos = new Set();
+  const el = $(id); const dedos = dedosTactil[campo] = new Set();
   el.addEventListener("pointerdown", e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {} dedos.add(e.pointerId); tactil[campo] = true; el.classList.add("on"); });
   const off = e => { dedos.delete(e.pointerId); if (!dedos.size) { tactil[campo] = false; el.classList.remove("on"); } };
   el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("lostpointercapture", off);
@@ -2675,18 +2700,18 @@ for (const [id, campo] of [["tAcel", "acel"], ["tFreno", "freno"], ["tDerrape", 
 $("tReiniciar").addEventListener("pointerdown", e => { e.preventDefault(); entrada.reinicio = true; });
 {
   const zona = $("tVolante"), perilla = zona.querySelector(".perilla");
-  let dedo = null, x0 = 0;
+  let x0 = 0;
   const recorrido = () => Math.max(40, zona.clientWidth * 0.3);
   const mover = x => { const r = recorrido(); tactil.dir = clamp((x - x0) / r, -1, 1); perilla.style.transform = `translateX(${tactil.dir * r}px)`; };
   zona.addEventListener("pointerdown", e => {
-    e.preventDefault(); if (dedo !== null) return;
-    dedo = e.pointerId; try { zona.setPointerCapture(dedo); } catch (x) {}
+    e.preventDefault(); if (volanteTactil.dedo !== null) return;
+    volanteTactil.dedo = e.pointerId; try { zona.setPointerCapture(e.pointerId); } catch (x) {}
     const rect = zona.getBoundingClientRect(); x0 = rect.left + rect.width / 2;
     if (Math.abs(e.clientX - x0) < rect.width * 0.12) x0 = e.clientX;
     tactil.volante = true; zona.classList.add("on"); mover(e.clientX);
   });
-  zona.addEventListener("pointermove", e => { if (e.pointerId === dedo) { e.preventDefault(); mover(e.clientX); } });
-  const soltar = e => { if (e.pointerId !== dedo) return; dedo = null; tactil.volante = false; tactil.dir = 0; zona.classList.remove("on"); perilla.style.transform = ""; };
+  zona.addEventListener("pointermove", e => { if (e.pointerId === volanteTactil.dedo) { e.preventDefault(); mover(e.clientX); } });
+  const soltar = e => { if (e.pointerId !== volanteTactil.dedo) return; volanteTactil.dedo = null; tactil.volante = false; tactil.dir = 0; zona.classList.remove("on"); perilla.style.transform = ""; };
   zona.addEventListener("pointerup", soltar); zona.addEventListener("pointercancel", soltar); zona.addEventListener("lostpointercapture", soltar);
 }
 
