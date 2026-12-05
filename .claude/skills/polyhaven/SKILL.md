@@ -1,15 +1,20 @@
 ---
 name: polyhaven
-description: Busca y descarga assets CC0 de Poly Haven (HDRIs, texturas PBR y modelos 3D) al proyecto Unity TallerAPista y los anota en ASSETS.md. Usala cuando el usuario pida un cielo/HDRI, una textura (asfalto, pasto, tierra, cordón, concreto…) o un modelo de Poly Haven, o diga "polyhaven" / "poly haven".
+description: Busca y descarga assets CC0 de Poly Haven (HDRIs, texturas PBR y modelos 3D) para el proyecto Unity TallerAPista (los anota en ASSETS.md) o para artefactos de Claude / páginas three.js (formatos que el visor de artefactos acepta). Usala cuando el usuario pida un cielo/HDRI, una textura (asfalto, pasto, tierra, cordón, concreto…) o un modelo 3D, para Unity o para un artefacto/juego web, o diga "polyhaven" / "poly haven".
 ---
 
-# Poly Haven → TallerAPista
+# Poly Haven → TallerAPista y artefactos de Claude
+
+Dos destinos:
+- **Unity** (por defecto): baja al proyecto y anota en `ASSETS.md`. Ver "Pasos" y "Unity" abajo.
+- **Artefactos de Claude** (juegos o escenas 3D web con three.js): `bajar <id> --web <carpeta>`.
+  Ver la sección "Artefactos de Claude".
 
 Poly Haven (https://polyhaven.com) es una fuente aprobada en `ASSETS.md`: todo es **CC0**.
 La API pública (`https://api.polyhaven.com`) no necesita clave.
 
 Todo se hace con el script `scripts/polyhaven.py` (Python 3, solo librería estándar;
-Pillow es opcional, para generar el mapa Metallic/Smoothness). Correlo desde la raíz del repo:
+Pillow es opcional: genera el mapa Metallic/Smoothness de Unity y convierte HDRIs a JPG en modo web). Correlo desde la raíz del repo:
 
 ```bash
 S=.claude/skills/polyhaven/scripts/polyhaven.py
@@ -51,6 +56,43 @@ python3 $S bajar asphalt_02 --res 1k --uso "Pista: superficie"
 **Modelo** (`.fbx` + carpeta `textures/`):
 - Arrastrar el FBX a la escena. Si el material sale rosa/gris, en el import →
   *Materials → Extract Materials* y asignar las texturas de `textures/` como arriba.
+
+## Artefactos de Claude (three.js)
+
+Un artefacto **no puede cargar nada de polyhaven.com** (el visor bloquea imágenes y fetch de otros
+sitios), así que los assets se publican como archivos del propio artefacto y se cargan por ruta relativa.
+Además el servidor de artefactos solo sirve ciertos tipos (no `.hdr`, `.gltf`, `.bin`, `.glb`, `.exr`).
+El modo `--web` ya convierte todo a tipos que se sirven:
+
+| Tipo | Qué queda en `<carpeta>/<tipo>/<id>/` |
+|---|---|
+| Textura | `_diff` (color), `_nor_gl` (normal), `_arm` (R = AO, G = rugosidad, B = metal), todo JPG |
+| Modelo | `<id>_<res>.gltf.json` (glTF con la geometría incrustada) + `textures/*.jpg` |
+| HDRI | `<id>_<res>.jpg` equirectangular (convertido del HDR con tone mapping; necesita Pillow) |
+
+y suma cada asset a `<carpeta>/creditos.json` (nombre, autores, link, CC0).
+
+Pasos:
+1. Trabajá en una carpeta propia del artefacto (p. ej. en el scratchpad), con su `index.html`.
+2. `python3 .claude/skills/polyhaven/scripts/polyhaven.py bajar <id> --web <carpeta>` por cada asset
+   (1k por defecto; el total de una publicación tiene que quedar por debajo de 64 MB).
+3. Partí de **`plantilla-artefacto.html`** (al lado de este archivo): escena three.js 0.170 con cielo,
+   piso con textura PBR, un modelo glTF, OrbitControls y créditos. Cambiá las rutas por las de tus assets.
+4. Publicá con `publish_files`: `index.html`, `creditos.json` y **cada** archivo bajado, con su ruta
+   relativa como `as` (p. ej. `models/wooden_crate_01/textures/wooden_crate_01_arm_1k.jpg`).
+
+Detalles que la plantilla ya resuelve (no los saques):
+- **El visor bloquea `fetch()` de URLs `data:`**, y GLTFLoader pide así la geometría incrustada. Por eso
+  la plantilla usa un `LoadingManager` con `setURLModifier` que pasa cada `data:` a una URL `blob:`
+  (esas sí se permiten). Sin eso el modelo no carga en el artefacto aunque funcione en un navegador común.
+- Texturas de color (`_diff`, cielo) con `colorSpace = SRGBColorSpace`; `_nor_gl` y `_arm` sin tocar.
+- `aoMap`, `roughnessMap` y `metalnessMap` apuntan las tres al mismo `_arm`.
+- El cielo JPG tiene menos rango que el HDR: la plantilla sube `scene.environmentIntensity` y agrega
+  una luz direccional para el sol.
+- Para repetir una textura en un piso grande: `wrapS/wrapT = RepeatWrapping` y `repeat.set(n, n)`.
+
+Estos assets son para el artefacto, no para el proyecto Unity: no van a `ASSETS.md` ni se commitean
+(salvo que el usuario lo pida).
 
 ## Cuidado
 

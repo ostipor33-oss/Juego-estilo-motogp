@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba Poly Haven</title>
+<!-- Plantilla: escena three.js que carga assets bajados con  polyhaven.py bajar <id> --web <carpeta>
+     Los archivos van publicados junto a esta página (publish_files) y se cargan por ruta relativa. -->
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block}
+#m{position:fixed;left:10px;top:10px;color:#fff;font:14px system-ui,sans-serif;text-shadow:0 1px 2px #000}
+#cred{position:fixed;right:10px;bottom:8px;color:#fff;font:12px system-ui,sans-serif;opacity:.8;text-shadow:0 1px 2px #000}
+#cred a{color:inherit}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><div id="m">Cargando…</div><div id="cred"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const msg = document.getElementById('m');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+cam.position.set(1.6, 0.9, 1.8);
+const orbit = new OrbitControls(cam, renderer.domElement);
+orbit.target.set(0, 0.25, 0); orbit.update();
+
+const tl = new THREE.TextureLoader();
+let pendientes = 3;
+const listo = () => { if (--pendientes === 0) msg.textContent = ''; };
+const fallo = e => { msg.textContent = 'No se pudo cargar: ' + (e?.target?.src || e?.message || e); };
+
+// 1) Cielo: HDRI convertido a JPG equirectangular. Sirve de fondo y de luz ambiente.
+tl.load('hdris/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_1k.jpg', t => {
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; scene.environment = t;
+  scene.environmentIntensity = 1.6; // un JPG tiene menos rango que el HDR: subirlo un poco
+  listo();
+}, undefined, fallo);
+scene.add(new THREE.DirectionalLight(0xffffff, 1.2).translateX(3).translateY(5).translateZ(2));
+
+// 2) Textura PBR: diff (color) + nor_gl (relieve) + arm (R = AO, G = rugosidad, B = metal)
+const tex = (f, color) => {
+  const t = tl.load('textures/asphalt_02/' + f, undefined, undefined, fallo);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+const arm = tex('asphalt_02_arm_1k.jpg');
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({
+  map: tex('asphalt_02_diff_1k.jpg', true), normalMap: tex('asphalt_02_nor_gl_1k.jpg'),
+  aoMap: arm, roughnessMap: arm, metalnessMap: arm }));
+piso.rotation.x = -Math.PI / 2; scene.add(piso); listo();
+
+// 3) Modelo: glTF guardado como .gltf.json (geometría incrustada, texturas JPG al lado).
+//    El visor de artefactos bloquea fetch() de URLs data:, así que la geometría
+//    incrustada se pasa a una URL blob: (esas sí se permiten) antes de cargarla.
+const blobs = {};
+const manager = new THREE.LoadingManager();
+manager.setURLModifier(url => {
+  if (!url.startsWith('data:')) return url;
+  if (!blobs[url]) {
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    blobs[url] = URL.createObjectURL(new Blob([bytes]));
+  }
+  return blobs[url];
+});
+new GLTFLoader(manager).load('models/wooden_crate_01/wooden_crate_01_1k.gltf.json', g => {
+  scene.add(g.scene); listo();
+}, undefined, fallo);
+
+// Créditos (CC0 no los exige, pero queda bien)
+fetch('creditos.json').then(r => r.json()).then(lista => {
+  const c = document.getElementById('cred');
+  c.append('Assets: ');
+  lista.forEach((a, i) => {
+    const link = document.createElement('a');
+    link.href = a.url; link.textContent = a.nombre; link.target = '_blank';
+    if (i) c.append(' · ');
+    c.append(link);
+  });
+  c.append(' — Poly Haven (CC0)');
+}).catch(() => {});
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => renderer.render(scene, cam));
+</script></body></html>
