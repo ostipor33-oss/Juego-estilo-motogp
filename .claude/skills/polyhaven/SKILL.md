@@ -91,6 +91,17 @@ Detalles que la plantilla ya resuelve (no los saques):
   una luz direccional para el sol.
 - Para repetir una textura en un piso grande: `wrapS/wrapT = RepeatWrapping` y `repeat.set(n, n)`.
 
+Para sumar objetos a un juego que ya existe (como "Trinchera"):
+- Fijate qué versión de three.js usa. Hasta r128 (`three.min.js` + `GLTFLoader.js` sin módulos) el
+  `FileLoader` decodifica las URLs `data:` él mismo, así que el `.gltf.json` carga directo con
+  `new THREE.GLTFLoader().load(...)`; el truco de `blob:` hace falta en versiones nuevas.
+- En objetos chicos, achicá las texturas a 512 px con Pillow (mismo nombre de archivo): baja de ~23 MB a ~6 MB
+  para seis objetos, importante en tablet y celular.
+- Medí el tamaño real con `Box3().setFromObject` al cargar y ubicá el modelo por su base (o por una punta,
+  para apoyarlo inclinado). Algunos modelos de Poly Haven son más grandes de lo que parecen
+  (la `old_military_crate` mide 1,8 × 1,06 m): revisá que no tapen pasillos.
+- Cargalos aparte, sin frenar el inicio, y dejá el objeto simple que reemplazan hasta que lleguen.
+
 Estos assets son para el artefacto, no para el proyecto Unity: no van a `ASSETS.md` ni se commitean
 (salvo que el usuario lo pida).
 
