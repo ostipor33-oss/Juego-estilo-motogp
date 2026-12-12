@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Misiles 2</title>
+<meta name="claude:search" content="Juego arcade de esquivar misiles teledirigidos visto desde arriba. Manejás un avión con un joystick táctil flotante, juntás estrellas y power-ups y sobrevivís a misiles cada vez más rápidos (rojos, naranjas y verdes) y a hordas en línea recta. Tiene modo normal y rápido, monedas y aviones para desbloquear. Estilo plano turquesa, parecido a Missiles!.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#97dfd6;--brown:#5a2d1c;--red:#d93030}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--teal);touch-action:none;user-select:none;-webkit-user-select:none;
+  font-family:'Bebas Neue','Oswald','Arial Narrow',Impact,sans-serif;color:var(--brown)}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
+/* menú */
+#menu .top{width:100%;display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 0}
+.pill{display:flex;align-items:center;gap:8px;font-size:26px}
+.coin{width:24px;height:24px;border-radius:50%;background:#f5a623;border:3px solid #fff8;display:inline-block;box-shadow:inset 0 0 0 3px #d98a0c}
+.icon{font-size:24px;opacity:.8}
+.ribbon{margin-top:7vh;position:relative;transform:rotate(-5deg);background:var(--red);color:#fff;font-size:clamp(44px,13vw,70px);
+  padding:2px 34px 0;letter-spacing:2px;box-shadow:0 5px 0 #0002;z-index:1}
+.ribbon:before,.ribbon:after{content:'';position:absolute;top:12px;width:34px;height:100%;background:#b32222;z-index:-1}
+.ribbon:before{left:-22px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,28% 50%)}
+.ribbon:after{right:-22px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+.selector{margin-top:6vh;display:flex;align-items:center;gap:6px}
+.selector canvas{width:min(54vw,240px);height:auto}
+.arrow{font-size:26px;color:#fff;opacity:.85;padding:10px}
+#planeInfo{height:56px;display:flex;flex-direction:column;align-items:center;font-size:22px}
+#planeBtn{margin-top:4px;background:#fff;border-radius:18px;padding:3px 16px;font-size:20px;box-shadow:0 3px 0 #0002}
+#planeBtn[disabled]{opacity:.45}
+.modes{margin-top:3vh;display:flex;align-items:center;gap:12px}
+.mode{width:86px;height:86px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;line-height:1;border:3px solid transparent}
+.mode.sel{border-color:#fff}
+.mode small{font-size:15px;opacity:.75;margin-top:4px}
+.play{width:78px;height:78px;border-radius:50%;background:var(--red);box-shadow:0 5px 0 #0002;position:relative}
+.play:after{content:'';position:absolute;left:31px;top:23px;border-left:26px solid #fff;border-top:16px solid transparent;border-bottom:16px solid transparent}
+.cloudbase{position:fixed;left:-10%;right:-10%;bottom:-6vh;height:20vh;background:#fff;border-radius:50% 50% 0 0/60% 60% 0 0;z-index:-1}
+.hint{position:fixed;bottom:calc(4vh + env(safe-area-inset-bottom));font-size:18px;color:var(--brown);opacity:.7;text-align:center;padding:0 20px}
+/* HUD */
+#hud>*{position:fixed;pointer-events:none}
+#timeT{left:16px;top:calc(8px + env(safe-area-inset-top));font-size:36px}
+#starsT{right:16px;top:calc(8px + env(safe-area-inset-top));font-size:36px;display:flex;align-items:center;gap:8px}
+.staric{width:28px;height:28px;border-radius:50%;background:#fff;color:#f5a623;font-size:19px;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif}
+#pauseBtn{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:auto!important;width:44px;height:44px;border-radius:50%;background:var(--red);display:flex;gap:5px;align-items:center;justify-content:center}
+#pauseBtn i{width:5px;height:16px;background:#fff;border-radius:2px;display:block}
+#boostWrap{left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);width:90px;height:7px;border-radius:4px;background:#fff6;overflow:hidden}
+#boostBar{height:100%;width:100%;background:#17798f}
+/* overlays */
+.ov{background:#97dfd6dd;justify-content:center;gap:10px;text-align:center}
+.ov h2{margin:0;font-size:34px;opacity:.7;letter-spacing:1px}
+#ovScore{font-size:96px;line-height:.9}
+.rows{width:min(78vw,300px);font-size:26px}
+.row{display:flex;justify-content:space-between;padding:2px 0}
+.row span:last-child{color:#7a4a35}
+.rows .tot{border-top:2px solid #5a2d1c66;margin-top:6px;padding-top:6px}
+#newrec{color:var(--red);font-size:26px;height:28px}
+.btns{display:flex;gap:18px;margin-top:10px}
+.round{width:68px;height:68px;border-radius:50%;background:#17798f;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #0002}
+.round.red{background:var(--red)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="screen">
+  <div class="top"><div class="pill"><span class="coin"></span><span id="coinN">0</span></div><button id="muteBtn" class="icon">🔊</button></div>
+  <div class="ribbon">MISILES!</div>
+  <div class="selector"><button id="prevBtn" class="arrow">◀</button><canvas id="planeCv" width="480" height="320"></canvas><button id="nextBtn" class="arrow">▶</button></div>
+  <div id="planeInfo"><span id="planeName"></span><button id="planeBtn"></button></div>
+  <div class="modes">
+    <button id="mNormal" class="mode">NORMAL<small>RÉCORD <span id="recN">0</span></small></button>
+    <button id="playBtn" class="play" aria-label="Jugar"></button>
+    <button id="mFast" class="mode">RÁPIDO<small>RÉCORD <span id="recF">0</span></small></button>
+  </div>
+  <div class="cloudbase"></div>
+  <div class="hint">Arrastrá el dedo para girar el avión</div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="timeT">0:00</div>
+  <button id="pauseBtn" aria-label="Pausa"><i></i><i></i></button>
+  <div id="starsT"><span id="starN">0</span><span class="staric">★</span></div>
+  <div id="boostWrap" class="hidden"><div id="boostBar"></div></div>
+</div>
+
+<div id="pause" class="screen ov hidden">
+  <h2>PAUSA</h2>
+  <div class="btns"><button id="resumeBtn" class="round red">▶</button><button id="pHome" class="round">⌂</button></div>
+</div>
+
+<div id="over" class="screen ov hidden">
+  <h2>TU PUNTAJE</h2>
+  <div id="ovScore">0</div>
+  <div id="newrec"></div>
+  <div class="rows">
+    <div class="row"><span>★ ESTRELLAS <b id="oStarsN"></b></span><span id="oStars"></span></div>
+    <div class="row"><span>⏱ TIEMPO <b id="oTimeN"></b></span><span id="oTime"></span></div>
+    <div class="row"><span>BONUS CHOQUES <b id="oBonN"></b></span><span id="oBon"></span></div>
+    <div class="row tot"><span><i class="coin" style="width:18px;height:18px;border-width:2px;box-shadow:none"></i> MONEDAS</span><span id="oCoins"></span></div>
+  </div>
+  <div class="btns"><button id="retryBtn" class="round red">▶</button><button id="oHome" class="round">⌂</button></div>
+</div>
+
+<script>
+/* ===== utilidades ===== */
+const $ = s => document.querySelector(s);
+const TAU = Math.PI*2, rnd = (a,b)=>a+Math.random()*(b-a), pick = a=>a[(Math.random()*a.length)|0];
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+function angDiff(a,b){ let d=b-a; while(d>Math.PI) d-=TAU; while(d<-Math.PI) d+=TAU; return d; }
+function fmt(s){ s=Math.floor(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+/* ===== datos guardados ===== */
+let save = { coins:0, rec:{normal:0,fast:0}, owned:[0], sel:0, mode:'normal', mute:false };
+try{ const s=JSON.parse(localStorage.getItem('misiles2')||'null'); if(s) save=Object.assign(save,s); }catch(e){}
+function persist(){ try{ localStorage.setItem('misiles2',JSON.stringify(save)); }catch(e){} }
+
+/* ===== AJUSTES DEL JUEGO (cambiá acá) ===== */
+const PLANE_SPEED = 170;      // velocidad del avión (px/s en pantalla de 400px)
+const PLANE_TURN  = 3.3;      // qué tan rápido gira el avión (rad/s)
+const BOOST_MULT  = 2;        // power-up de velocidad: el avión va al doble
+const BOOST_TIME  = 5;        // duración del power-up
+const FAST_SCALE  = 2;        // modo rápido = todo al doble
+const TYPES = {               // spd = múltiplo de la velocidad del avión
+  normal:{ spd:1.0, turn:1.9, life:15, col:'#4a3a35', homing:true },
+  red:   { spd:2.2, turn:1.7, life:9,  col:'#e53935', homing:true },
+  orange:{ spd:3.3, turn:1.5, life:8,  col:'#fb8c00', homing:true },
+  green: { spd:6.6, turn:1.1, life:6,  col:'#43a047', homing:true },
+  horde: { spd:1.5, turn:0,   life:7,  col:'#5d4037', homing:false }
+};
+// línea de tiempo (segundos de juego en modo normal)
+const SCRIPT = [ {t:18,k:'horde'},{t:40,k:'red'},{t:48,k:'red'},{t:62,k:'horde'},
+  {t:80,k:'orange'},{t:88,k:'orange'},{t:96,k:'orange'},{t:115,k:'green'},{t:130,k:'green'} ];
+const MAX_GREEN = 3;
+const BONUS_PER_CRASH = 5;    // suposición mía: bonus por cada choque entre misiles
+const STAR_PTS = 10;
+
+/* ===== aviones (solo cambia el aspecto) ===== */
+const PLANES = [
+  {n:'AVIÓN ROJO',cost:0,kind:'prop',col:'#e03a3a'},
+  {n:'AVIÓN BLANCO',cost:300,kind:'prop',col:'#f4f4ee'},
+  {n:'JET AZUL',cost:1500,kind:'jet',col:'#16405b'},
+  {n:'SIGILOSO',cost:4000,kind:'stealth',col:'#35353b'},
+  {n:'AVIÓN DORADO',cost:9000,kind:'prop',col:'#e8b020'}
+];
+function drawPlane(c,kind,col,x,y,a,s,alpha=1){
+  c.save(); c.translate(x,y); c.rotate(a); c.scale(s,s); c.globalAlpha=alpha; c.fillStyle=col;
+  if(kind==='prop'){
+    c.beginPath(); c.roundRect(-4,-22,10,44,4); c.fill();
+    c.beginPath(); c.roundRect(-19,-9,6,18,3); c.fill();
+    c.beginPath(); c.ellipse(0,0,18,5.5,0,0,TAU); c.fill();
+    c.fillStyle='rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(5,0,4,2.6,0,0,TAU); c.fill();
+    c.fillStyle='rgba(60,40,30,.45)'; c.fillRect(17,-8,2.2,16);
+  } else {
+    const pts = kind==='jet' ? [[20,0],[6,-4],[-4,-19],[-9,-19],[-8,-5],[-15,-9],[-17,-8],[-14,0]]
+                             : [[16,0],[-14,-22],[-8,0]];
+    c.beginPath(); c.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]);
+    for(let i=pts.length-1;i>=1;i--) c.lineTo(pts[i][0],-pts[i][1]);
+    c.closePath(); c.fill();
+    c.fillStyle='rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(6,0,5,2,0,0,TAU); c.fill();
+  }
+  c.restore();
+}
+
+/* ===== audio sintetizado ===== */
+let ac;
+function audio(){ if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ac&&ac.state==='suspended') ac.resume(); return ac; }
+function tone(f,d,type='sine',v=.08,end=.5){
+  if(save.mute) return; const c=audio(); if(!c) return; const o=c.createOscillator(), g=c.createGain(), t=c.currentTime;
+  o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(Math.max(40,f*end),t+d);
+  g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+d);
+}
+function boom(v=.25,d=.5){
+  if(save.mute) return; const c=audio(); if(!c) return; const n=Math.floor(c.sampleRate*d), b=c.createBuffer(1,n,c.sampleRate), a=b.getChannelData(0);
+  for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  const s=c.createBufferSource(); s.buffer=b; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+  const g=c.createGain(); g.gain.value=v; s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+}
+
+/* ===== canvas ===== */
+const cv=$('#c'), ctx=cv.getContext('2d');
+let W,H,dpr,U;
+function resize(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*dpr; cv.height=H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0); U=clamp(Math.min(W,H)/400,.8,2); }
+addEventListener('resize',resize); resize();
+
+/* ===== estado ===== */
+let state='menu', G=null, last=performance.now();
+const menuCam={x:0,y:0};
+const joy={active:false,id:null,bx:0,by:0,x:0,y:0};
+const keys={};
+
+function newGame(mode){
+  G={ mode, scale: mode==='fast'?FAST_SCALE:1, plane:{x:0,y:0,a:-Math.PI/2,boost:0,trail:[]}, cam:{x:0,y:0},
+    ms:[], parts:[], stars:[], pups:[], warns:[], pops:[], script:SCRIPT.map(e=>({...e})),
+    realT:0, gt:0, starCount:0, bonus:0, alive:true, deadT:0, overShown:false, paused:false, shake:0,
+    lastNormal:-.2, nextStars:1.5, nextPup:22, greens:0, lastGreen:-99, randOn:false, nextRand:0, gid:0, god:false };
+  joy.active=false;
+}
+
+/* ===== vista / indicadores ===== */
+const AY=.45; // el avión se dibuja al 45% de la altura
+function viewR(){ return Math.hypot(W/2,H*(1-AY))+60; }
+function edgePoint(wx,wy,m=22){
+  const ax=W/2, ay=H*AY, sx=wx-G.cam.x+ax, sy=wy-G.cam.y+ay, vx=sx-ax, vy=sy-ay;
+  const L=m, R=W-m, T=m+54, B=H-m; let s=Infinity;
+  if(vx>0) s=Math.min(s,(R-ax)/vx); else if(vx<0) s=Math.min(s,(L-ax)/vx);
+  if(vy>0) s=Math.min(s,(B-ay)/vy); else if(vy<0) s=Math.min(s,(T-ay)/vy);
+  const k=Math.min(s,1); return { x:ax+vx*k, y:ay+vy*k, on:s>=1, a:Math.atan2(vy,vx) };
+}
+
+/* ===== spawns ===== */
+function addMissile(kind,x,y,a){ const T=TYPES[kind]; G.ms.push({kind,x,y,a,mult:T.spd,turn:T.turn,life:T.life,t:0,homing:T.homing,col:T.col,trail:[]}); }
+function ringPos(ang){ const R=viewR(); return { x:G.cam.x+Math.cos(ang)*R, y:G.cam.y+Math.sin(ang)*R }; }
+function spawnNormal(){
+  const ang=rnd(0,TAU), p=ringPos(ang); addMissile('normal',p.x,p.y,Math.atan2(G.plane.y-p.y,G.plane.x-p.x)); G.lastNormal=G.gt;
+}
+function scheduleSpecial(kind){
+  const ang=rnd(0,TAU);
+  if(kind==='horde'){
+    const n=11, sp=40*U, lanes=[]; for(let i=0;i<n;i++) lanes.push((i-(n-1)/2)*sp);
+    lanes.splice(1+((Math.random()*(n-3))|0),2);           // hueco para pasar
+    G.warns.push({kind,t:1.8,ang,heading:ang+Math.PI+rnd(-.3,.3),lanes});
+  } else G.warns.push({kind,t:1.3,ang});
+}
+function fireWarn(w){
+  const base=ringPos(w.ang);
+  if(w.kind==='horde'){
+    const px=-Math.sin(w.ang), py=Math.cos(w.ang);
+    for(const off of w.lanes) addMissile('horde',base.x+px*off,base.y+py*off,w.heading);
+  } else addMissile(w.kind,base.x,base.y,Math.atan2(G.plane.y-base.y,G.plane.x-base.x));
+  tone(w.kind==='green'?900:500,.2,'sawtooth',.04,.4);
+}
+function fireEvent(k){
+  if(k==='green'){ if(G.greens>=MAX_GREEN) return; G.greens++; G.lastGreen=G.gt; }
+  scheduleSpecial(k);
+}
+function randomEvent(){
+  const o=[['normal',3],['horde',2],['red',2],['orange',2]];
+  if(G.greens<MAX_GREEN && G.gt-G.lastGreen>12) o.push(['green',1.5]);
+  let r=Math.random()*o.reduce((s,e)=>s+e[1],0);
+  for(const [k,w] of o){ if((r-=w)<=0){ if(k==='normal') spawnNormal(); else fireEvent(k); return; } }
+}
+function spawnStars(){
+  const p=G.plane, ang=rnd(0,TAU), dist=rnd(380,720)*U, cx=p.x+Math.cos(ang)*dist, cy=p.y+Math.sin(ang)*dist, id=++G.gid;
+  const kind=pick(['line','line','tri','one','hex','hex']); const pts=[];
+  if(kind==='line'){ const m=Math.random()<.5?1:-1, s=46*U*.7071; for(let i=-2;i<=2;i++) pts.push([cx+i*s,cy+i*s*m]); }
+  else if(kind==='tri'){ for(let i=0;i<3;i++){ const a=-Math.PI/2+i*TAU/3; pts.push([cx+Math.cos(a)*38*U,cy+Math.sin(a)*38*U]); } }
+  else if(kind==='hex'){ for(let i=0;i<6;i++){ const a=i*TAU/6; pts.push([cx+Math.cos(a)*52*U,cy+Math.sin(a)*52*U]); } }
+  else pts.push([cx,cy]);
+  for(const q of pts) G.stars.push({x:q[0],y:q[1],g:id});
+}
+function spawnPup(){ const p=G.plane, a=rnd(0,TAU), d=rnd(500,800)*U; G.pups.push({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d,t:0}); }
+
+function puff(x,y,n,r,col='#fff'){ for(let i=0;i<n;i++){ const a=rnd(0,TAU), s=rnd(10,90)*U;
+  G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:rnd(.6,1)*r*U,t:0,life:rnd(.45,.9),col}); } }
+function pop(x,y,text){ G.pops.push({x,y,text,t:0}); }
+
+/* ===== simulación ===== */
+function step(dt){
+  const g=G, p=g.plane;
+  g.gt+=dt;
+  if(g.alive){
+    let tgt=null;
+    if(joy.active){ const dx=joy.x-joy.bx, dy=joy.y-joy.by; if(Math.hypot(dx,dy)>8*U) tgt=Math.atan2(dy,dx); }
+    const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0), ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+    if(kx||ky) tgt=Math.atan2(ky,kx);
+    if(tgt!==null) p.a+=clamp(angDiff(p.a,tgt),-PLANE_TURN*dt,PLANE_TURN*dt);
+    if(p.boost>0) p.boost=Math.max(0,p.boost-dt);
+    const sp=PLANE_SPEED*U*(p.boost>0?BOOST_MULT:1);
+    p.x+=Math.cos(p.a)*sp*dt; p.y+=Math.sin(p.a)*sp*dt;
+    const lt=p.trail[p.trail.length-1]; if(!lt||Math.hypot(p.x-lt.x,p.y-lt.y)>4*U) p.trail.push({x:p.x,y:p.y,b:g.gt});
+    while(p.trail.length&&g.gt-p.trail[0].b>3.5) p.trail.shift();
+
+    // misiles normales: la cantidad casi no sube, lo que sube es la velocidad de los especiales
+    const want=Math.min(1+Math.floor(g.gt/30),3), cnt=g.ms.filter(m=>m.kind==='normal').length;
+    if(cnt<want && g.gt-g.lastNormal>(cnt===0?.8:3)) spawnNormal();
+    while(g.script.length&&g.gt>=g.script[0].t) fireEvent(g.script.shift().k);
+    if(!g.script.length){ if(!g.randOn){ g.randOn=true; g.nextRand=g.gt+8; } else if(g.gt>=g.nextRand){ randomEvent(); g.nextRand=g.gt+rnd(7,10); } }
+    // estrellas y power-ups
+    const groups=new Set(g.stars.map(s=>s.g));
+    if(groups.size<2 && g.gt>=g.nextStars){ spawnStars(); g.nextStars=g.gt+rnd(4,8); }
+    if(!g.pups.length && g.gt>=g.nextPup){ spawnPup(); g.nextPup=g.gt+rnd(25,40); }
+    g.stars=g.stars.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<1700*U);
+    g.pups=g.pups.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<1700*U);
+    for(let i=g.stars.length-1;i>=0;i--){ const s=g.stars[i];
+      if(Math.hypot(s.x-p.x,s.y-p.y)<26*U){ g.stars.splice(i,1); g.starCount++; pop(s.x,s.y,'+'+STAR_PTS); tone(880,.12,'sine',.07,1.6); } }
+    for(let i=g.pups.length-1;i>=0;i--){ const s=g.pups[i];
+      if(Math.hypot(s.x-p.x,s.y-p.y)<30*U){ g.pups.splice(i,1); p.boost=BOOST_TIME; tone(400,.3,'triangle',.08,3); } }
+  }
+  for(let i=g.warns.length-1;i>=0;i--){ const w=g.warns[i]; w.t-=dt; if(w.t<=0){ if(g.alive) fireWarn(w); g.warns.splice(i,1); } }
+
+  for(const m of g.ms){
+    m.t+=dt;
+    if(m.homing) m.a+=clamp(angDiff(m.a,Math.atan2(p.y-m.y,p.x-m.x)),-m.turn*dt,m.turn*dt);
+    const v=m.mult*PLANE_SPEED*U; m.x+=Math.cos(m.a)*v*dt; m.y+=Math.sin(m.a)*v*dt;
+    const lt=m.trail[m.trail.length-1]; if(!lt||Math.hypot(m.x-lt.x,m.y-lt.y)>5*U) m.trail.push({x:m.x,y:m.y,b:g.gt});
+    while(m.trail.length&&g.gt-m.trail[0].b>2.5) m.trail.shift();
+  }
+  const dead=new Set();
+  for(let i=0;i<g.ms.length;i++){ const m=g.ms[i];
+    if(g.alive&&!g.god&&Math.hypot(m.x-p.x,m.y-p.y)<11*U) die();
+    if(m.t>m.life){ dead.add(m); puff(m.x,m.y,5,8); }
+    for(let j=i+1;j<g.ms.length;j++){ const n=g.ms[j];
+      if(m.t>.5&&n.t>.5&&Math.hypot(m.x-n.x,m.y-n.y)<9*U&&!dead.has(m)&&!dead.has(n)){
+        dead.add(m); dead.add(n); const x=(m.x+n.x)/2, y=(m.y+n.y)/2; puff(x,y,10,13); puff(x,y,4,9,'#ffb74d');
+        if(g.alive){ g.bonus+=BONUS_PER_CRASH; pop(x,y,'+'+BONUS_PER_CRASH); } boom(.12,.3); }
+    }
+  }
+  if(dead.size) g.ms=g.ms.filter(m=>!dead.has(m));
+  for(const q of g.parts){ q.t+=dt; q.x+=q.vx*dt; q.y+=q.vy*dt; q.vx*=.96; q.vy*=.96; }
+  g.parts=g.parts.filter(q=>q.t<q.life);
+  for(const q of g.pops) q.t+=dt; g.pops=g.pops.filter(q=>q.t<1);
+}
+function die(){
+  const g=G, p=g.plane; g.alive=false; g.shake=.5; puff(p.x,p.y,16,24); puff(p.x,p.y,8,12,'#ffcc80'); boom(.35,.8); tone(140,.5,'sawtooth',.1,.3);
+}
+
+/* ===== dibujo ===== */
+function hash(i,j){ let h=(i*374761393+j*668265263)^0x5bd1e995; h=(h^(h>>>13))*1274126177; return ((h^(h>>>16))>>>0)/4294967295; }
+function cloud(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.arc(x+r*.95,y+r*.3,r*.7,0,TAU); ctx.arc(x-r*.95,y+r*.3,r*.7,0,TAU);
+  ctx.arc(x-r*.3,y-r*.5,r*.7,0,TAU); ctx.arc(x+r*.45,y-r*.55,r*.6,0,TAU); ctx.fill(); }
+function drawBG(cam){
+  ctx.fillStyle='#97dfd6'; ctx.fillRect(0,0,W,H);
+  const cell=380*U, par=.7, ox=cam.x*par, oy=cam.y*par;
+  ctx.fillStyle='#b9eee5';
+  for(let i=Math.floor((ox-W/2-cell)/cell);i<=Math.floor((ox+W/2+cell)/cell);i++)
+    for(let j=Math.floor((oy-H*AY-cell)/cell);j<=Math.floor((oy+H*(1-AY)+cell)/cell);j++){
+      if(hash(i,j)<.35) continue;
+      const cx=(i+hash(j,i)*.8)*cell, cy=(j+hash(i+7,j+3)*.8)*cell, r=(34+hash(i+1,j+9)*40)*U;
+      cloud(cx-ox+W/2,cy-oy+H*AY,r);
+    }
+}
+function drawTrail(tr,w,rgb){
+  if(tr.length<2) return; ctx.setLineDash([9*U,8*U]); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=w*U; ctx.strokeStyle=rgb;
+  const n=tr.length, a=[.2,.5,.85];
+  for(let s=0;s<3;s++){ const i0=Math.floor(n*s/3), i1=Math.min(n-1,Math.floor(n*(s+1)/3)); if(i1<=i0) continue;
+    ctx.globalAlpha=a[s]; ctx.beginPath(); ctx.moveTo(tr[i0].x,tr[i0].y); for(let i=i0+1;i<=i1;i++) ctx.lineTo(tr[i].x,tr[i].y); ctx.stroke(); }
+  ctx.globalAlpha=1; ctx.setLineDash([]);
+}
+function star(x,y,r,col){ ctx.fillStyle=col; ctx.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rr=i%2?r*.45:r; ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr); } ctx.closePath(); ctx.fill(); }
+function drawMissile(m){
+  ctx.save(); ctx.translate(m.x,m.y); ctx.rotate(m.a); ctx.scale(U,U);
+  ctx.fillStyle=m.col; ctx.beginPath(); ctx.roundRect(-8,-2.4,16,4.8,2); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(-9,-5,4,10); // aletas
+  ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(8,-2.4); ctx.lineTo(12,0); ctx.lineTo(8,2.4); ctx.fill();
+  ctx.restore();
+}
+function tri(x,y,a,s,col){ ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(s,0); ctx.lineTo(-s*.7,-s*.8); ctx.lineTo(-s*.7,s*.8); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function badge(x,y,a,col){ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(x,y,12,0,TAU); ctx.fill(); tri(x,y,a,5,'#fff'); }
+
+function render(){
+  const g=G, p=g.plane; drawBG(g.cam);
+  ctx.save();
+  if(g.shake>0) ctx.translate(rnd(-1,1)*g.shake*14,rnd(-1,1)*g.shake*14);
+  ctx.translate(W/2-g.cam.x,H*AY-g.cam.y);
+  drawTrail(p.trail,2.6,'#fff'); for(const m of g.ms) drawTrail(m.trail,1.8,'#fff');
+  for(const s of g.stars){ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(s.x,s.y,12*U,0,TAU); ctx.fill(); star(s.x,s.y,8.5*U,'#f5a623'); }
+  for(const s of g.pups){ s.t+=.016; const k=1+Math.sin(s.t*6)*.08; ctx.fillStyle='#17798f'; ctx.beginPath(); ctx.arc(s.x,s.y,15*U*k,0,TAU); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(s.x+2*U,s.y-9*U); ctx.lineTo(s.x-6*U,s.y+2*U); ctx.lineTo(s.x,s.y+2*U); ctx.lineTo(s.x-2*U,s.y+9*U); ctx.lineTo(s.x+6*U,s.y-2*U); ctx.lineTo(s.x,s.y-2*U); ctx.closePath(); ctx.fill(); }
+  for(const m of g.ms) drawMissile(m);
+  if(g.alive){
+    if(p.boost>0){ ctx.strokeStyle='#17798f'; ctx.lineWidth=3*U; ctx.globalAlpha=.5+.3*Math.sin(g.gt*20); ctx.beginPath(); ctx.arc(p.x,p.y,19*U,0,TAU); ctx.stroke(); ctx.globalAlpha=1; }
+    const pl=PLANES[save.sel]; drawPlane(ctx,pl.kind,pl.col,p.x,p.y,p.a,1.0*U);
+  }
+  for(const q of g.parts){ const k=q.t/q.life; ctx.globalAlpha=1-k; ctx.fillStyle=q.col; ctx.beginPath(); ctx.arc(q.x,q.y,q.r*(.6+.9*k),0,TAU); ctx.fill(); }
+  ctx.globalAlpha=1;
+  ctx.font=(26*U)+"px 'Bebas Neue',Impact,sans-serif"; ctx.textAlign='center'; ctx.fillStyle='#5a2d1c';
+  for(const q of g.pops){ ctx.globalAlpha=1-q.t; ctx.fillText(q.text,q.x,q.y-q.t*40*U); } ctx.globalAlpha=1;
+  ctx.restore();
+
+  // indicadores de borde
+  if(g.alive){
+    const byG={}; for(const s of g.stars){ const d=Math.hypot(s.x-p.x,s.y-p.y); if(!byG[s.g]||d<byG[s.g].d) byG[s.g]={s,d}; }
+    for(const k in byG){ const e=edgePoint(byG[k].s.x,byG[k].s.y); if(!e.on) badge(e.x,e.y,e.a,'#f5a623'); }
+    for(const s of g.pups){ const e=edgePoint(s.x,s.y); if(!e.on) badge(e.x,e.y,e.a,'#17798f'); }
+  }
+  const blink=.55+.45*Math.sin(performance.now()/90);
+  for(const w of g.warns){
+    const R=viewR(), sz=(w.kind==='horde'?8:12), pts=[];
+    const base={x:g.cam.x+Math.cos(w.ang)*R,y:g.cam.y+Math.sin(w.ang)*R};
+    if(w.kind==='horde'){ const px=-Math.sin(w.ang), py=Math.cos(w.ang); for(const o of w.lanes) pts.push([base.x+px*o,base.y+py*o]); } else pts.push([base.x,base.y]);
+    ctx.globalAlpha=blink;
+    for(const q of pts){ const e=edgePoint(q[0],q[1],16); tri(e.x,e.y,w.kind==='horde'?w.heading:e.a+Math.PI,sz,'#e53935'); }
+    ctx.globalAlpha=1;
+  }
+  // joystick flotante
+  if(joy.active&&state==='play'){
+    const Ro=64*U, Ri=30*U; ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(joy.bx,joy.by,Ro,0,TAU); ctx.stroke();
+    const dx=joy.x-joy.bx, dy=joy.y-joy.by, d=Math.hypot(dx,dy), k=d>34*U?34*U/d:1, kx=joy.bx+dx*k, ky=joy.by+dy*k;
+    ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(kx,ky,Ri,0,TAU); ctx.stroke();
+    for(let i=0;i<4;i++) tri(kx+Math.cos(i*Math.PI/2)*20*U,ky+Math.sin(i*Math.PI/2)*20*U,i*Math.PI/2,4*U,'rgba(255,255,255,.9)');
+  }
+}
+
+/* ===== entrada ===== */
+cv.addEventListener('pointerdown',e=>{
+  audio(); if(state!=='play'||G.paused||!G.alive) return;
+  joy.active=true; joy.id=e.pointerId; joy.bx=joy.x=e.clientX; joy.by=joy.y=e.clientY; try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+cv.addEventListener('pointermove',e=>{ if(joy.active&&e.pointerId===joy.id){ joy.x=e.clientX; joy.y=e.clientY; } });
+const up=e=>{ if(joy.id===e.pointerId) joy.active=false; };
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{ keys[e.key]=true; if(e.key==='p'&&state==='play') togglePause(); });
+addEventListener('keyup',e=>{ keys[e.key]=false; });
+
+/* ===== pantallas ===== */
+function show(id,v){ $(id).classList.toggle('hidden',!v); }
+let menuIdx=0;
+function renderMenu(){
+  $('#coinN').textContent=save.coins; $('#recN').textContent=save.rec.normal; $('#recF').textContent=save.rec.fast;
+  $('#mNormal').classList.toggle('sel',save.mode==='normal'); $('#mFast').classList.toggle('sel',save.mode==='fast');
+  $('#muteBtn').textContent=save.mute?'🔇':'🔊';
+  const pl=PLANES[menuIdx], owned=save.owned.includes(menuIdx), c=$('#planeCv').getContext('2d'); c.clearRect(0,0,480,320);
+  drawPlane(c,pl.kind,owned?pl.col:'#4b6d6a',240,160,-.35,5.2,owned?1:.6);
+  $('#planeName').textContent=pl.n; const b=$('#planeBtn');
+  if(owned){ b.textContent=save.sel===menuIdx?'EN USO':'USAR'; b.disabled=save.sel===menuIdx; }
+  else { b.textContent='COMPRAR · '+pl.cost; b.disabled=save.coins<pl.cost; }
+}
+$('#prevBtn').onclick=()=>{ menuIdx=(menuIdx+PLANES.length-1)%PLANES.length; renderMenu(); };
+$('#nextBtn').onclick=()=>{ menuIdx=(menuIdx+1)%PLANES.length; renderMenu(); };
+$('#planeBtn').onclick=()=>{ const pl=PLANES[menuIdx];
+  if(!save.owned.includes(menuIdx)){ if(save.coins<pl.cost) return; save.coins-=pl.cost; save.owned.push(menuIdx); }
+  save.sel=menuIdx; persist(); renderMenu(); };
+$('#mNormal').onclick=()=>{ save.mode='normal'; persist(); renderMenu(); };
+$('#mFast').onclick=()=>{ save.mode='fast'; persist(); renderMenu(); };
+$('#muteBtn').onclick=()=>{ save.mute=!save.mute; persist(); renderMenu(); };
+$('#playBtn').onclick=()=>startGame(save.mode);
+$('#retryBtn').onclick=()=>startGame(G.mode);
+$('#oHome').onclick=toMenu; $('#pHome').onclick=toMenu;
+$('#resumeBtn').onclick=togglePause; $('#pauseBtn').onclick=togglePause;
+function startGame(mode){ audio(); newGame(mode); state='play'; show('#menu',false); show('#over',false); show('#pause',false); show('#hud',true); show('#boostWrap',false); tone(500,.15,'sine',.06,1.5); }
+function toMenu(){ state='menu'; show('#over',false); show('#pause',false); show('#hud',false); show('#menu',true); menuIdx=save.sel; renderMenu(); }
+function togglePause(){ if(state!=='play'||!G.alive) return; G.paused=!G.paused; joy.active=false; show('#pause',G.paused); }
+function showOver(){
+  const g=G, mult=g.mode==='fast'?2:1, tp=Math.floor(g.realT*mult), sp=g.starCount*STAR_PTS, total=tp+sp+g.bonus;
+  const nr=total>save.rec[g.mode]; if(nr) save.rec[g.mode]=total; save.coins+=total; persist();
+  $('#ovScore').textContent=total; $('#newrec').textContent=nr?'¡NUEVO RÉCORD!':'';
+  $('#oStarsN').textContent='×'+g.starCount; $('#oStars').textContent='+'+sp;
+  $('#oTimeN').textContent=fmt(g.realT)+(mult>1?' ×2':''); $('#oTime').textContent='+'+tp;
+  $('#oBonN').textContent=''; $('#oBon').textContent='+'+g.bonus; $('#oCoins').textContent='+'+total;
+  show('#hud',false); show('#over',true);
+}
+
+/* ===== bucle ===== */
+function frame(now){
+  const rdt=Math.min(.05,(now-last)/1000); last=now;
+  if(state==='menu'){ menuCam.x+=rdt*30; menuCam.y+=rdt*10; drawBG(menuCam); }
+  else {
+    const g=G;
+    if(!g.paused){
+      if(g.alive) g.realT+=rdt;
+      const sd=rdt*g.scale, n=Math.max(1,Math.ceil(sd/(1/90))); for(let i=0;i<n;i++) step(sd/n);
+      g.cam.x+=(g.plane.x-g.cam.x)*Math.min(1,rdt*6); g.cam.y+=(g.plane.y-g.cam.y)*Math.min(1,rdt*6);
+      g.shake=Math.max(0,g.shake-rdt);
+      if(!g.alive){ g.deadT+=rdt; if(g.deadT>1.0&&!g.overShown){ g.overShown=true; showOver(); } }
+    }
+    render();
+    $('#timeT').textContent=fmt(g.realT); $('#starN').textContent=g.starCount;
+    const b=g.plane.boost>0; show('#boostWrap',b&&g.alive); if(b) $('#boostBar').style.width=(g.plane.boost/BOOST_TIME*100)+'%';
+  }
+  requestAnimationFrame(frame);
+}
+toMenu(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
