@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Misiles</title>
+<meta name="claude:search" content="Juego arcade de esquivar misiles teledirigidos. Manejás un avión rojo tocando o arrastrando el dedo, y tenés que sobrevivir el mayor tiempo posible haciendo que los misiles choquen entre sí. Fondo turquesa, estética simple y minimalista, parecido a Missile Command o a Missiles!.">
 <style>
   html,body{margin:0;height:100%;background:#8fd3cf;overflow:hidden;touch-action:none;
     font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none}
@@ -31,7 +32,7 @@ function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = i
   cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
 addEventListener('resize', resize); resize();
 
-let best = +localStorage.getItem('misiles_best') || 0;
+let best = 0; try{ best = +localStorage.getItem('misiles_best') || 0; }catch(e){}
 $best.textContent = best ? 'Récord: ' + best.toFixed(1) + ' s' : '';
 
 // --- entrada ---
@@ -91,7 +92,7 @@ function explode(x, y, n, col){
 }
 function die(){
   state = 'dead'; shake = .5; explode(plane.x, plane.y, 50, '#ffb347'); beep(120, .6, 'sawtooth', .15);
-  if (time > best){ best = time; localStorage.setItem('misiles_best', best); }
+  if (time > best){ best = time; try{ localStorage.setItem('misiles_best', best); }catch(e){} }
   $best.textContent = 'Récord: ' + best.toFixed(1) + ' s';
   setTimeout(() => {
     $msg.innerHTML = '<h1>¡Boom!</h1><p>Aguantaste ' + time.toFixed(1) + ' s</p><p>Choques entre misiles: ' + kills + '</p><p><b>Tocá para reintentar</b></p>';
