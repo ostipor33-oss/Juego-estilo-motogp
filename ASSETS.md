@@ -5,7 +5,7 @@ proyecto se anota acá **antes** de commitearlo.
 
 | Asset | Tipo | Autor / Sitio | URL | Licencia | Dónde se usa |
 |---|---|---|---|---|---|
-| _(todavía ninguno)_ | | | | | |
+| Kart provisorio (carrocería, 4 ruedas, volante) | Modelo 3D | Propio, generado con Sculta (código en `kart.sculta`) | https://github.com/wrong-nebula/sculta | Propio (el modelo es nuestro); la herramienta es GPL-3.0 y no se incluye en el repo | `TallerAPista/Assets/_Project/Art/Models/Kart/` |
 
 ## Fuentes aprobadas
 - Poly Haven — https://polyhaven.com — HDRIs, texturas, modelos (CC0)
