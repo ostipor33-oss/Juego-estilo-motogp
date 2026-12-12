@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Misiles</title>
+<style>
+  html,body{margin:0;height:100%;background:#8fd3cf;overflow:hidden;touch-action:none;
+    font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+  #score{margin-top:18px;font-size:44px;font-weight:700;color:#fff;text-shadow:0 2px 0 #0003}
+  #best{font-size:16px;color:#fff;opacity:.85}
+  #msg{position:absolute;top:38%;text-align:center;color:#fff;text-shadow:0 2px 0 #0003}
+  #msg h1{margin:0 0 8px;font-size:40px}
+  #msg p{margin:4px 0;font-size:18px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="score">0.0</div>
+  <div id="best"></div>
+  <div id="msg"><h1>MISILES</h1><p>Arrastrá el dedo: el avión gira hacia donde tocás</p><p>Esquivá y hacé que choquen entre ellos</p><p><b>Tocá para empezar</b></p></div>
+</div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $score = document.getElementById('score'), $best = document.getElementById('best'), $msg = document.getElementById('msg');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+let best = +localStorage.getItem('misiles_best') || 0;
+$best.textContent = best ? 'Récord: ' + best.toFixed(1) + ' s' : '';
+
+// --- entrada ---
+const input = { x: 0, y: 0, active: false, left: false, right: false };
+function pt(e){ input.x = e.clientX; input.y = e.clientY; input.active = true; }
+cv.addEventListener('pointerdown', e => { pt(e); if (state !== 'play') start(); });
+cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') pt(e); });
+cv.addEventListener('pointerup', () => { input.active = false; });
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
+  if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
+  if ((e.key === ' ' || e.key === 'Enter') && state !== 'play') start();
+});
+addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
+});
+
+// --- audio simple ---
+let actx;
+function beep(f, d, type='square', v=.08){
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, f*.3), actx.currentTime + d);
+    g.gain.setValueAtTime(v, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+  }catch(e){}
+}
+
+// --- estado ---
+let state = 'menu', plane, missiles = [], parts = [], trail = [], time = 0, spawnT = 0, shake = 0, kills = 0;
+const TAU = Math.PI*2;
+const rnd = (a,b) => a + Math.random()*(b-a);
+function angDiff(a,b){ let d = b - a; while(d > Math.PI) d -= TAU; while(d < -Math.PI) d += TAU; return d; }
+
+function start(){
+  state = 'play'; $msg.style.display = 'none';
+  plane = { x: W/2, y: H/2, a: -Math.PI/2, speed: 170 };
+  missiles = []; parts = []; trail = []; time = 0; spawnT = 0; shake = 0; kills = 0;
+  for (let i = 0; i < 2; i++) spawn();
+  beep(500, .15, 'sine');
+}
+function spawn(){
+  const side = (Math.random()*4)|0, m = 30;
+  let x, y;
+  if (side === 0){ x = rnd(0,W); y = -m; } else if (side === 1){ x = W+m; y = rnd(0,H); }
+  else if (side === 2){ x = rnd(0,W); y = H+m; } else { x = -m; y = rnd(0,H); }
+  // no aparecer encima del avión
+  if (Math.hypot(x-plane.x, y-plane.y) < 200) return spawn();
+  missiles.push({ x, y, a: Math.atan2(plane.y-y, plane.x-x), speed: 130 + Math.min(time*1.5, 80),
+    turn: 1.5 + Math.min(time*.02, .9), life: 9, t: 0 });
+}
+function explode(x, y, n, col){
+  for (let i = 0; i < n; i++){ const a = rnd(0,TAU), s = rnd(40,260);
+    parts.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: rnd(.3,.8), t: 0, r: rnd(2,6), col }); }
+}
+function die(){
+  state = 'dead'; shake = .5; explode(plane.x, plane.y, 50, '#ffb347'); beep(120, .6, 'sawtooth', .15);
+  if (time > best){ best = time; localStorage.setItem('misiles_best', best); }
+  $best.textContent = 'Récord: ' + best.toFixed(1) + ' s';
+  setTimeout(() => {
+    $msg.innerHTML = '<h1>¡Boom!</h1><p>Aguantaste ' + time.toFixed(1) + ' s</p><p>Choques entre misiles: ' + kills + '</p><p><b>Tocá para reintentar</b></p>';
+    $msg.style.display = 'block';
+  }, 700);
+}
+
+function update(dt){
+  if (state === 'play'){
+    time += dt;
+    // control: girar hacia el dedo o con teclas
+    let turn = 0; const maxTurn = 3.4;
+    if (input.active){ turn = Math.max(-1, Math.min(1, angDiff(plane.a, Math.atan2(input.y-plane.y, input.x-plane.x))*2.5)); }
+    if (input.left) turn = -1; if (input.right) turn = 1;
+    plane.a += turn*maxTurn*dt;
+    plane.x += Math.cos(plane.a)*plane.speed*dt; plane.y += Math.sin(plane.a)*plane.speed*dt;
+    // rebote suave en bordes
+    if (plane.x < 15 || plane.x > W-15) { plane.a = Math.PI - plane.a; plane.x = Math.max(15, Math.min(W-15, plane.x)); }
+    if (plane.y < 15 || plane.y > H-15) { plane.a = -plane.a; plane.y = Math.max(15, Math.min(H-15, plane.y)); }
+    trail.push({ x: plane.x - Math.cos(plane.a)*14, y: plane.y - Math.sin(plane.a)*14, t: 0 });
+
+    spawnT += dt;
+    const interval = Math.max(1.6, 5 - time*.06);
+    if (spawnT > interval){ spawnT = 0; spawn(); }
+    $score.textContent = time.toFixed(1);
+  }
+  for (const m of missiles){
+    m.t += dt;
+    if (state === 'play'){
+      const want = Math.atan2(plane.y-m.y, plane.x-m.x), d = angDiff(m.a, want);
+      m.a += Math.max(-m.turn*dt, Math.min(m.turn*dt, d));
+    }
+    m.x += Math.cos(m.a)*m.speed*dt; m.y += Math.sin(m.a)*m.speed*dt;
+    if (Math.random() < .9) parts.push({ x: m.x - Math.cos(m.a)*12, y: m.y - Math.sin(m.a)*12, vx: 0, vy: 0, life: .5, t: 0, r: 4, col: '#fff', smoke: true });
+  }
+  // colisiones
+  const dead = new Set();
+  for (let i = 0; i < missiles.length; i++){
+    const m = missiles[i];
+    if (state === 'play' && Math.hypot(m.x-plane.x, m.y-plane.y) < 16){ die(); }
+    if (m.t > m.life){ dead.add(m); explode(m.x, m.y, 14, '#ffd27a'); }
+    for (let j = i+1; j < missiles.length; j++){
+      const n = missiles[j];
+      if (m.t > .6 && n.t > .6 && Math.hypot(m.x-n.x, m.y-n.y) < 16){
+        dead.add(m); dead.add(n); explode((m.x+n.x)/2, (m.y+n.y)/2, 30, '#ff7043'); kills++; shake = Math.max(shake, .15); beep(220, .3, 'square', .06);
+      }
+    }
+  }
+  if (dead.size) missiles = missiles.filter(m => !dead.has(m));
+  for (const p of parts){ p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; }
+  parts = parts.filter(p => p.t < p.life);
+  for (const t of trail) t.t += dt; trail = trail.filter(t => t.t < .6);
+  shake = Math.max(0, shake - dt);
+}
+
+function drawPlane(){
+  ctx.save(); ctx.translate(plane.x, plane.y); ctx.rotate(plane.a + Math.PI/2);
+  ctx.fillStyle = '#d32f2f';
+  ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(4,-6); ctx.lineTo(22,2); ctx.lineTo(22,7); ctx.lineTo(4,6); ctx.lineTo(3,16);
+  ctx.lineTo(10,19); ctx.lineTo(10,23); ctx.lineTo(0,21); ctx.lineTo(-10,23); ctx.lineTo(-10,19); ctx.lineTo(-3,16);
+  ctx.lineTo(-4,6); ctx.lineTo(-22,7); ctx.lineTo(-22,2); ctx.lineTo(-4,-6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.ellipse(0,-2,3,6,0,0,TAU); ctx.fill();
+  ctx.restore();
+}
+function drawMissile(m){
+  ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a);
+  ctx.fillStyle = '#eceff1'; ctx.fillRect(-10,-3,20,6);
+  ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.moveTo(10,-3); ctx.lineTo(16,0); ctx.lineTo(10,3); ctx.fill();
+  ctx.fillStyle = '#546e7a'; ctx.fillRect(-10,-6,5,12);
+  ctx.restore();
+}
+function draw(){
+  ctx.fillStyle = '#8fd3cf'; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if (shake > 0) ctx.translate(rnd(-1,1)*shake*30, rnd(-1,1)*shake*30);
+  if (state !== 'menu'){
+    for (const t of trail){ ctx.globalAlpha = (1-t.t/.6)*.6; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(t.x, t.y, 3, 0, TAU); ctx.fill(); }
+    for (const p of parts){
+      const k = 1 - p.t/p.life; ctx.globalAlpha = p.smoke ? k*.5 : k; ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r*(p.smoke ? (1.5-k*.5) : k), 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const m of missiles) drawMissile(m);
+    if (state === 'play') drawPlane();
+  } else { // menú: avión decorativo
+    plane = plane || { x: W/2, y: H*.65, a: -Math.PI/2 }; plane.x = W/2; plane.y = H*.65; plane.a = -Math.PI/2; drawPlane();
+  }
+  ctx.restore();
+}
+let last = performance.now();
+function loop(now){ const dt = Math.min(.05, (now-last)/1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
