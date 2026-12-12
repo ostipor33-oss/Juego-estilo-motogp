@@ -142,26 +142,65 @@ const HITBOX = 18;            // mitad del lado del cuadrado de choque del avió
 const PLANES = [
   {n:'AVIÓN ROJO',cost:0,kind:'prop',col:'#e03a3a'},
   {n:'AVIÓN BLANCO',cost:300,kind:'prop',col:'#f4f4ee'},
+  {n:'BIPLANO',cost:800,kind:'biplane',col:'#e3c26a'},
   {n:'JET AZUL',cost:1500,kind:'jet',col:'#16405b'},
+  {n:'TRANSBORDADOR',cost:3000,kind:'shuttle',col:'#f2f2f2'},
   {n:'SIGILOSO',cost:4000,kind:'stealth',col:'#35353b'},
-  {n:'AVIÓN DORADO',cost:9000,kind:'prop',col:'#e8b020'}
+  {n:'CAZA OSCURO',cost:6000,kind:'fighter',col:'#3a3338'},
+  {n:'AVIÓN ESPÍA',cost:9000,kind:'spy',col:'#8a9296'},
+  {n:'HELICÓPTERO',cost:12000,kind:'heli',col:'#4a5560'}
 ];
+function mirrorPoly(c,pts){
+  c.beginPath(); c.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]);
+  for(let i=pts.length-1;i>=1;i--) c.lineTo(pts[i][0],-pts[i][1]);
+  c.closePath(); c.fill();
+}
+function dot(c,x,y,r,col){ c.fillStyle=col; c.beginPath(); c.arc(x,y,r,0,TAU); c.fill(); }
 function drawPlane(c,kind,col,x,y,a,s,alpha=1){
   c.save(); c.translate(x,y); c.rotate(a); c.scale(s,s); c.globalAlpha=alpha; c.fillStyle=col;
+  const blur=(r)=>{ c.fillStyle='rgba(70,60,55,.14)'; c.beginPath(); c.arc(r,0,6.5,0,TAU); c.fill(); };
   if(kind==='prop'){
     c.beginPath(); c.roundRect(-4,-22,10,44,4); c.fill();
     c.beginPath(); c.roundRect(-19,-9,6,18,3); c.fill();
     c.beginPath(); c.ellipse(0,0,18,5.5,0,0,TAU); c.fill();
-    c.fillStyle='rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(5,0,4,2.6,0,0,TAU); c.fill();
-    c.fillStyle='rgba(60,40,30,.45)'; c.fillRect(17,-8,2.2,16);
-  } else {
-    const pts = kind==='jet' ? [[20,0],[6,-4],[-4,-19],[-9,-19],[-8,-5],[-15,-9],[-17,-8],[-14,0]]
-                             : [[16,0],[-14,-22],[-8,0]];
-    c.beginPath(); c.moveTo(pts[0][0],pts[0][1]);
-    for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]);
-    for(let i=pts.length-1;i>=1;i--) c.lineTo(pts[i][0],-pts[i][1]);
-    c.closePath(); c.fill();
+    c.fillStyle='rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(5,0,4,2.6,0,0,TAU); c.fill(); blur(19);
+  } else if(kind==='biplane'){
+    c.beginPath(); c.roundRect(-9,-21,8,42,3); c.fill();       // ala de arriba
+    c.beginPath(); c.roundRect(2,-21,8,42,3); c.fill();        // ala de abajo
+    c.fillStyle='#4b8fa3'; c.beginPath(); c.ellipse(0,0,19,4.6,0,0,TAU); c.fill();
+    c.fillStyle=col; c.beginPath(); c.roundRect(-20,-8,5,16,2); c.fill(); blur(19);
+  } else if(kind==='jet'){
+    mirrorPoly(c,[[20,0],[6,-4],[-4,-19],[-9,-19],[-8,-5],[-15,-9],[-17,-8],[-14,0]]);
     c.fillStyle='rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(6,0,5,2,0,0,TAU); c.fill();
+  } else if(kind==='shuttle'){
+    c.fillStyle='#9aa3a8'; mirrorPoly(c,[[2,-3],[-12,-20],[-18,-20],[-17,-3]]);
+    c.fillStyle=col; c.beginPath(); c.ellipse(0,0,20,5,0,0,TAU); c.fill();
+    c.fillStyle='#2f3a40'; c.beginPath(); c.ellipse(14,0,3,1.8,0,0,TAU); c.fill();
+    dot(c,-19,-2.5,1.8,'#f39c3a'); dot(c,-19,2.5,1.8,'#f39c3a');
+  } else if(kind==='stealth'){
+    mirrorPoly(c,[[16,0],[-14,-22],[-8,0]]);
+    c.fillStyle='rgba(255,255,255,.3)'; c.beginPath(); c.ellipse(5,0,4,1.6,0,0,TAU); c.fill();
+    dot(c,-9,-3,1.6,'#f39c3a'); dot(c,-9,3,1.6,'#f39c3a');
+  } else if(kind==='fighter'){
+    mirrorPoly(c,[[18,0],[4,-3],[-6,-21],[-10,-21],[-9,-4],[-16,-9],[-17,-7],[-14,0]]);
+    c.beginPath(); c.roundRect(-3,-3,2.2,0,0); c.fill();
+    dot(c,-12,-3,2,'#f39c3a'); dot(c,-12,3,2,'#f39c3a');
+    c.fillStyle='rgba(120,200,230,.55)'; c.beginPath(); c.ellipse(7,0,4,1.8,0,0,TAU); c.fill();
+  } else if(kind==='spy'){
+    mirrorPoly(c,[[22,0],[8,-2],[-2,-14],[-9,-14],[-8,-2]]);
+    c.beginPath(); c.ellipse(0,0,22,2.6,0,0,TAU); c.fill();
+    c.fillStyle='#5d666a'; c.beginPath(); c.ellipse(-6,-6,7,1.9,0,0,TAU); c.ellipse(-6,6,7,1.9,0,0,TAU); c.fill();
+    dot(c,-13,-6,1.4,'#e8553a'); dot(c,-13,6,1.4,'#e8553a');
+  } else if(kind==='heli'){
+    c.beginPath(); c.roundRect(-24,-1.4,16,2.8,1); c.fill();   // cola
+    c.beginPath(); c.roundRect(-26,-5,3,6,1); c.fill();
+    c.beginPath(); c.ellipse(0,0,10,5.5,0,0,TAU); c.fill();
+    c.fillStyle='rgba(150,210,235,.6)'; c.beginPath(); c.ellipse(5,0,4,3,0,0,TAU); c.fill();
+    const r=(performance.now()/35)%TAU; c.fillStyle='rgba(70,60,55,.18)'; c.beginPath(); c.arc(0,0,21,0,TAU); c.fill();
+    c.strokeStyle='rgba(40,40,40,.55)'; c.lineWidth=2.2; c.beginPath();
+    for(let i=0;i<2;i++){ c.moveTo(0,0); c.lineTo(Math.cos(r+i*Math.PI)*21,Math.sin(r+i*Math.PI)*21); } c.stroke();
+    dot(c,0,0,2.2,'#222');
   }
   c.restore();
 }
