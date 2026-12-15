@@ -118,8 +118,8 @@ try{ const s=JSON.parse(localStorage.getItem('misiles2')||'null'); if(s) save=Ob
 function persist(){ try{ localStorage.setItem('misiles2',JSON.stringify(save)); }catch(e){} }
 
 /* ===== AJUSTES DEL JUEGO (cambiá acá) ===== */
-const PLANE_SPEED = 175;      // velocidad del avión (px/s en pantalla de 400px)
-const PLANE_TURN  = 2.0;      // qué tan rápido gira el avión (rad/s)
+const PLANE_SPEED = 130;      // velocidad del avión (px/s en pantalla de 400px)
+const PLANE_TURN  = 1.6;      // qué tan rápido gira el avión (rad/s)
 const BOOST_MULT  = 2;        // power-up de velocidad: el avión va al doble
 const BOOST_TIME  = 5;        // duración del power-up
 const FAST_SCALE  = 1.5;      // modo rápido = todo a 1,5 veces el modo normal
@@ -309,7 +309,7 @@ function randomEvent(){
   for(const [k,w] of o){ if((r-=w)<=0){ if(k==='normal') spawnNormal(); else fireEvent(k); return; } }
 }
 function spawnStars(){
-  const p=G.plane, ang=rnd(0,TAU), dist=rnd(380,720)*U, cx=p.x+Math.cos(ang)*dist, cy=p.y+Math.sin(ang)*dist, id=++G.gid;
+  const p=G.plane, ang=rnd(0,TAU), dist=rnd(300,600)*U, cx=p.x+Math.cos(ang)*dist, cy=p.y+Math.sin(ang)*dist, id=++G.gid;
   const kind=pick(['line','line','tri','one','hex','hex']); const pts=[];
   if(kind==='line'){ const m=Math.random()<.5?1:-1, s=46*U*.7071; for(let i=-2;i<=2;i++) pts.push([cx+i*s,cy+i*s*m]); }
   else if(kind==='tri'){ for(let i=0;i<3;i++){ const a=-Math.PI/2+i*TAU/3; pts.push([cx+Math.cos(a)*38*U,cy+Math.sin(a)*38*U]); } }
