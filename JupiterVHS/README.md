@@ -38,6 +38,7 @@ Sin arma, el clic es un **empujón** que aleja y frena a las llaves. Si agarran 
 
 ## Tipos de llave
 Cuanto más rápida, menos vida. Cada una tiene su color de contorno y una barra de vida cuando la lastimás.
+Todas llevan en la cabeza la cara de Joe, borrosa y casi transparente: se nota apenas, y aparece un instante más fuerte cuando les pegás o cuando falla la imagen.
 | Llave | Vida | Velocidad | Notas |
 |---|---|---|---|
 | Normal | 4 | media | blanca |

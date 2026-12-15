@@ -1000,7 +1000,7 @@ function keyOutline(seed) {
   const hr = rh * (0.35 + R() * 0.2), hole = [], hs = 6 + Math.floor(R() * 6);
   for (let k = 0; k < hs; k++) { const a = k / hs * Math.PI * 2; hole.push([Math.cos(a) * hr * (0.8 + R() * 0.4), hy + Math.sin(a) * hr * (0.8 + R() * 0.4)]); }
   const mid = (bottom + hy + rh) / 2;
-  return { pts: pts.map(p => [p[0], p[1] - mid]), hole: hole.map(p => [p[0], p[1] - mid]) };
+  return { pts: pts.map(p => [p[0], p[1] - mid]), hole: hole.map(p => [p[0], p[1] - mid]), head: { y: hy - mid, r: rh } };
 }
 function offsetPoly(pts, d) {
   const n = pts.length, out = [];
@@ -1022,13 +1022,47 @@ function shapeFrom(pts, hole) {
 }
 const KEY_GEOS = [];
 for (let s = 0; s < 7; s++) {
-  let { pts, hole } = keyOutline(s + 1);
+  let { pts, hole, head } = keyOutline(s + 1);
   if (signedArea(pts) < 0) pts.reverse();
   if (signedArea(hole) < 0) hole.reverse();
   const body = new THREE.ExtrudeGeometry(shapeFrom(pts, hole), { depth: 0.14, bevelEnabled: false }); body.translate(0, 0, -0.07);
   const rimO = offsetPoly(pts, 0.055), rimH = offsetPoly(hole, -0.055);
   const rim = new THREE.ExtrudeGeometry(shapeFrom(rimO, signedArea(rimH) > 0.002 ? rimH : null), { depth: 0.06, bevelEnabled: false }); rim.translate(0, 0, -0.03);
-  KEY_GEOS.push({ body, rim });
+  KEY_GEOS.push({ body, rim, head });
+}
+// cara borrosa en la cabeza de las llaves (la de Joe, apenas visible)
+const keyFaceTex = (function () {
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const tex = new THREE.CanvasTexture(cv);
+  const img = new Image();
+  img.onload = () => {
+    // achicar mucho y volver a agrandar = borroso en cualquier navegador
+    const sm = document.createElement('canvas'); sm.width = sm.height = 26;
+    const gs = sm.getContext('2d'); gs.imageSmoothingEnabled = true; gs.drawImage(img, 0, 0, 26, 26);
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(sm, 0, 0, S, S);
+    const id = g.getImageData(0, 0, S, S), d = id.data;
+    for (let k = 0; k < d.length; k += 4) { const L0 = d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11, L = Math.max(0, Math.min(235, (L0 - 150) * 1.7 + 115)); d[k] = L; d[k + 1] = L * 0.96; d[k + 2] = L * 0.93; }
+    g.putImageData(id, 0, 0);
+    g.globalCompositeOperation = 'destination-in';
+    const gr = g.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S / 2); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    tex.needsUpdate = true;
+  };
+  img.src = TRIPULACION[TRAIDOR].foto;
+  return tex;
+})();
+function addKeyFace(grp, geo) {
+  const mat = new THREE.MeshBasicMaterial({ map: keyFaceTex, transparent: true, opacity: 0.22, depthWrite: false, fog: false });
+  const r = geo.head.r * 1.05, cg = new THREE.CircleGeometry(r, 24);
+  const f1 = new THREE.Mesh(cg, mat); f1.position.set(0, geo.head.y, 0.09); grp.add(f1);
+  const f2 = new THREE.Mesh(cg, mat); f2.position.set(0, geo.head.y, -0.09); f2.rotation.y = Math.PI; grp.add(f2);
+  return mat;
+}
+function keyFaceFlicker(e) {
+  if (!e.faceMat) return;
+  let o = 0.2 + 0.06 * Math.sin(T * 2.3 + e.seed) + e.flash * 0.3 + (e.stat > 0.5 ? 0.12 : 0);
+  if (Math.random() < 0.008) o = 0.5; // a veces se ve un instante
+  e.faceMat.opacity = o;
 }
 const KEY_VS = `
 uniform float time,seed,jit,grow; varying vec3 vP;
@@ -1212,7 +1246,7 @@ function setJoe(mode, s) {
   const ju = new THREE.Mesh(new THREE.SphereGeometry(1100, 64, 48), jupMat); ju.position.set(-5200, -600, -2600); bridgeOut.add(ju); bridgeOut.userData.ju = ju;
   const sl = new THREE.DirectionalLight(0xffffff, 1.4); sl.position.set(1, 0.3, 0.4); bridgeOut.add(sl);
   const km = keyMaterials(); km.uni.jit.value = 0.12;
-  windowKey = new THREE.Group(); windowKey.add(new THREE.Mesh(KEY_GEOS[2].rim, km.rim)); windowKey.add(new THREE.Mesh(KEY_GEOS[2].body, km.body));
+  windowKey = new THREE.Group(); windowKey.add(new THREE.Mesh(KEY_GEOS[2].rim, km.rim)); windowKey.add(new THREE.Mesh(KEY_GEOS[2].body, km.body)); addKeyFace(windowKey, KEY_GEOS[2]);
   if (TRAIDOR >= 0) {
     joeStand = makeCrew(TRIPULACION[TRAIDOR], 'stand'); joeStand.position.set(0.5, 0, -3.55); joeStand.rotation.y = Math.PI; joeStand.visible = false; bridge.add(joeStand);
     if (joeStand.userData.face) joeStand.userData.face.material = joeStand.userData.face.material.clone();
@@ -1615,7 +1649,7 @@ const cineCam = new THREE.PerspectiveCamera(60, 1, 0.1, 3000);
 const podSpace = makePod(ARMADO); space.add(podSpace); podSpace.visible = false;
 const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFlash, color: 0xffe0b0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 })); space.add(flare);
 const blast = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); blast.visible = false; world.add(blast);
-const horde = Array.from({ length: 16 }, (_, k) => { const km = keyMaterials(); km.uni.jit.value = 0.08; const g = new THREE.Group(); g.add(new THREE.Mesh(KEY_GEOS[k % KEY_GEOS.length].rim, km.rim)); g.add(new THREE.Mesh(KEY_GEOS[k % KEY_GEOS.length].body, km.body)); g.scale.setScalar(rand(1.0, 1.5)); g.visible = false; g.userData = { uni: km.uni, x: cx(6) + k * (cx(28) - cx(6)) / 15 + rand(-2, 2), z0: 45 * C + rand(4, 18) }; world.add(g); return g; });
+const horde = Array.from({ length: 16 }, (_, k) => { const km = keyMaterials(); km.uni.jit.value = 0.08; const g = new THREE.Group(); g.add(new THREE.Mesh(KEY_GEOS[k % KEY_GEOS.length].rim, km.rim)); g.add(new THREE.Mesh(KEY_GEOS[k % KEY_GEOS.length].body, km.body)); addKeyFace(g, KEY_GEOS[k % KEY_GEOS.length]); g.scale.setScalar(rand(1.0, 1.5)); g.visible = false; g.userData = { uni: km.uni, x: cx(6) + k * (cx(28) - cx(6)) / 15 + rand(-2, 2), z0: 45 * C + rand(4, 18) }; world.add(g); return g; });
 let outroFigs = [], cast = {};
 const VICTIMS = ['darren', 'forrest', 'mateo'];
 function faceTint(f, r) { const fc = f.userData.face; if (fc) fc.material.color.setRGB(1, r, r); }
@@ -2310,8 +2344,9 @@ function spawnEnemy(sp, kind) {
   const geo = KEY_GEOS[Math.floor(Math.random() * KEY_GEOS.length)], mats = keyMaterials();
   mats.uni.rimCol.value.setRGB(K.rim[0], K.rim[1], K.rim[2]);
   const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo.rim, mats.rim)); grp.add(new THREE.Mesh(geo.body, mats.body)); world.add(grp);
+  const faceMat = addKeyFace(grp, geo);
   const sc = rand(K.sc[0], K.sc[1]); grp.scale.setScalar(sc);
-  const e = { kind, grp, mats, x: sp.x + rand(-0.5, 0.5), z: sp.z + rand(-0.5, 0.5), y: 0.2, sc, big: K.hp >= 12, hp: K.hp, maxHp: K.hp, speed: rand(K.speed[0], K.speed[1]), dmg: K.dmg, ty: K.y, rad: Math.min(0.45 * sc, 0.9), atkCd: K.atk,
+  const e = { kind, grp, mats, faceMat, x: sp.x + rand(-0.5, 0.5), z: sp.z + rand(-0.5, 0.5), y: 0.2, sc, big: K.hp >= 12, hp: K.hp, maxHp: K.hp, speed: rand(K.speed[0], K.speed[1]), dmg: K.dmg, ty: K.y, rad: Math.min(0.45 * sc, 0.9), atkCd: K.atk,
     state: 'emerge', grow: 0, t: Math.random() * 10, seed: Math.random() * 100, freq: rand(1.5, 3.2), atk: 0.6, blink: rand(3, 7), flash: 0, stat: 1, lunge: 0, jingleT: rand(1, 4), wander: rand(0, 6), stun: 0, tgt: null, tgtT: 0, owner: null, spawnT: 2 };
   if (kind !== 'colosal') e.bar = makeBar();
   enemies.push(e);
@@ -2320,7 +2355,7 @@ function spawnEnemy(sp, kind) {
   return e;
 }
 function removeEnemy(e) {
-  world.remove(e.grp); e.mats.body.dispose(); e.mats.rim.dispose();
+  world.remove(e.grp); e.mats.body.dispose(); e.mats.rim.dispose(); if (e.faceMat) e.faceMat.dispose();
   if (e.bar) { world.remove(e.bar); e.bar.userData.fg.material.dispose(); }
   const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1);
 }
@@ -2433,6 +2468,7 @@ function updateColossus(e, dt) {
   e.stat = Math.max(e.stat * 0.98, 0); e.flash = Math.max(0, e.flash - dt * 7);
   e.grp.position.set(e.x + (Math.random() < 0.03 ? rand(-0.3, 0.3) : 0), e.y + Math.sin(e.t * 0.6) * 0.3, e.z);
   e.grp.rotation.set(Math.sin(e.t * 0.4) * 0.05, e.t * 0.15, Math.sin(e.t * 0.3) * 0.08);
+  keyFaceFlicker(e);
   const u = e.mats.uni; u.time.value = T; u.stat.value = e.stat; u.flash.value = e.flash; u.grow.value = e.state === 'emerge' ? 0.2 + 0.8 * e.grow : 1; u.jit.value = 0.06 + e.stat * 0.3;
 }
 function colossusNear() { let best = null, bd = 90; enemies.forEach(e => { if (e.kind !== 'colosal') return; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }); return best; }
@@ -2569,6 +2605,7 @@ function updateEnemy(e, dt) {
   e.grp.position.set(e.x + jx + fx * e.lunge * 0.6, ly, e.z + fz * e.lunge * 0.6);
   const fpx = P.x - e.x, fpz = P.z - e.z;
   e.grp.rotation.set(Math.sin(e.t * 0.9 + e.seed) * 0.12 + (e.stun > 0 ? 0.5 : 0), Math.atan2(fpx, fpz) + Math.sin(e.t * 6.1 + e.seed) * 0.12 * (Math.random() < 0.1 ? 4 : 1), Math.sin(e.t * 1.3 + e.seed) * 0.22);
+  keyFaceFlicker(e);
   const u = e.mats.uni; u.time.value = T; u.stat.value = e.stat; u.flash.value = e.flash; u.grow.value = e.state === 'emerge' ? 0.2 + 0.8 * e.grow : 1;
   u.jit.value = 0.04 + e.stat * 0.25 + (dist < 4 ? 0.05 : 0) + (e.stun > 0 ? 0.15 : 0);
   updateBar(e);
@@ -3161,7 +3198,7 @@ window.__juego = {
   choose(k) { pick = k; JUGADOR = k; setViewModel(); setupMates(); ui.camid.textContent = 'CAM-0' + (k + 1) + ' · ' + yo().nombre; },
   jumpIntro(t) { if (state !== 'intro') startCine('intro'); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   play() { show(ui.title, false); show(ui.select, false); show(ui.cine, false); state = 'play'; startPlay(true); paused = false; show(ui.pause, false); P.wake = 1; },
-  ending(kind) { startEnding(kind); }, endless(k = 0) { JUGADOR = pick = k; setViewModel(); setupMates(); MODE = 'infinito'; startEndless(); paused = false; show(ui.pause, false); P.wake = 1; }, spawnKind(kind) { return spawnEnemy(pickSpawn(spawnListFor()), kind); }, killAll() { enemies.slice().forEach(e => killEnemy(e, false)); }, fight() { startFinalFight(); }, controlJoe, endFight,
+  ending(kind) { startEnding(kind); }, endless(k = 0) { JUGADOR = pick = k; setViewModel(); setupMates(); MODE = 'infinito'; startEndless(); paused = false; show(ui.pause, false); P.wake = 1; }, spawnKind(kind) { return spawnEnemy(pickSpawn(spawnListFor()), kind); }, killAll() { enemies.slice().forEach(e => killEnemy(e, false)); }, keyFaceTex, pause() { pauseGame(); }, fight() { startFinalFight(); }, controlJoe, endFight,
   outro(t = 0) { G.endKind = 'sacrificio'; startOutro(); I.t = t; I.fired = I.cues.findIndex(c => c[0] >= t); if (I.fired < 0) I.fired = I.cues.length; },
   spawn(big) { spawnEnemy(pickSpawn(spawnListFor()), big); }, tp(i, j, yaw = 0) { P.x = cx(i); P.z = cx(j); P.yaw = P.yawT = yaw; placeMates(P.x, P.z); },
   sim(sec) { for (let k = 0; k < sec * 20; k++) { T += 0.05; if (state === 'play' && !paused) updatePlay(0.05); updateLights(0.05); } },
