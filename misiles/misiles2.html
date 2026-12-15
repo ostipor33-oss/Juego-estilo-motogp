@@ -124,16 +124,16 @@ const BOOST_MULT  = 2;        // power-up de velocidad: el avión va al doble
 const BOOST_TIME  = 5;        // duración del power-up
 const FAST_SCALE  = 1.5;      // modo rápido = todo a 1,5 veces el modo normal
 const TYPES = {               // spd = múltiplo de la velocidad del avión
-  normal:{ spd:1.05, turn:2.0, life:15, col:'#4a3a35', homing:true },
+  normal:{ spd:0.85, turn:1.7, life:15, col:'#4a3a35', homing:true },
   red:   { spd:2.0, turn:1.9, life:9,  col:'#e53935', homing:true },
   orange:{ spd:3.0, turn:1.5, life:8,  col:'#fb8c00', homing:true },
   green: { spd:6.0, turn:1.1, life:6,  col:'#43a047', homing:true },
-  horde: { spd:1.2, turn:0,   life:7,  col:'#5d4037', homing:false }
+  horde: { spd:1.1, turn:0,   life:7,  col:'#5d4037', homing:false }
 };
 // línea de tiempo (segundos de juego en modo normal)
 const SCRIPT = [ {t:18,k:'horde'},{t:40,k:'red'},{t:48,k:'red'},{t:62,k:'horde'},
   {t:80,k:'orange'},{t:88,k:'orange'},{t:96,k:'orange'},{t:115,k:'green'},{t:130,k:'green'} ];
-const NORMAL_SPEEDS = [1.05,1.15,1.25]; // el 1.º misil normal, el 2.º y del 3.º en adelante
+const NORMAL_SPEEDS = [0.85,0.95,1.05]; // el 1.º misil normal, el 2.º y del 3.º en adelante
 const PLANE_SCALE = 0.68;     // tamaño del avión en pantalla
 const MISSILE_SCALE = 0.55;   // tamaño de los misiles
 const MAX_GREEN = 3;
