@@ -119,13 +119,13 @@ function persist(){ try{ localStorage.setItem('misiles2',JSON.stringify(save)); 
 
 /* ===== AJUSTES DEL JUEGO (cambiá acá) ===== */
 const PLANE_SPEED = 130;      // velocidad del avión (px/s en pantalla de 400px)
-const PLANE_TURN  = 1.6;      // qué tan rápido gira el avión (rad/s)
+const PLANE_TURN  = 1.3;      // qué tan rápido gira el avión (rad/s)
 const BOOST_MULT  = 2;        // power-up de velocidad: el avión va al doble
 const BOOST_TIME  = 5;        // duración del power-up
 const FAST_SCALE  = 1.5;      // modo rápido = todo a 1,5 veces el modo normal
 const TYPES = {               // spd = múltiplo de la velocidad del avión
-  normal:{ spd:0.85, turn:1.4, life:15, col:'#4a3a35', homing:true },
-  red:   { spd:2.0, turn:1.9, life:9,  col:'#e53935', homing:true },
+  normal:{ spd:0.85, turn:0.95, life:15, col:'#4a3a35', homing:true },
+  red:   { spd:2.0, turn:1.7, life:9,  col:'#e53935', homing:true },
   orange:{ spd:3.0, turn:1.5, life:8,  col:'#fb8c00', homing:true },
   green: { spd:6.0, turn:1.1, life:6,  col:'#43a047', homing:true },
   horde: { spd:1.1, turn:0,   life:7,  col:'#5d4037', homing:false }
@@ -332,7 +332,9 @@ function step(dt){
     if(joy.active){ const dx=joy.x-joy.bx, dy=joy.y-joy.by; if(Math.hypot(dx,dy)>8*U) tgt=Math.atan2(dy,dx); }
     const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0), ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
     if(kx||ky) tgt=Math.atan2(ky,kx);
-    if(tgt!==null) p.a+=clamp(angDiff(p.a,tgt),-PLANE_TURN*dt,PLANE_TURN*dt);
+    // el giro se acelera y frena suave (no arranca ni se corta de golpe)
+    const wTurn=tgt===null?0:clamp(angDiff(p.a,tgt)*4,-PLANE_TURN,PLANE_TURN);
+    p.w=(p.w||0)+(wTurn-(p.w||0))*Math.min(1,dt*7); p.a+=p.w*dt;
     if(p.boost>0) p.boost=Math.max(0,p.boost-dt);
     const sp=PLANE_SPEED*U*(p.boost>0?BOOST_MULT:1);
     p.x+=Math.cos(p.a)*sp*dt; p.y+=Math.sin(p.a)*sp*dt;
