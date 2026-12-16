@@ -75,6 +75,15 @@ Si agarrás un arma mejor que la tuya, la vieja se la das al compañero desarmad
 4. Aguantar la pelea final hasta que llegue el rescate.
 5. Opcional: arreglar la antena de afuera (oxígeno limitado). Cuando abrís la esclusa, el grupo entero va con vos a hacerla y después vuelven a la misión principal.
 
+## Sonido
+Cuando una llave se te acerca suena su voz («keys keys keys... o algo»): más bajito cuanto más lejos está y del lado donde viene. Las grandes y gigantes suenan más graves, y las rápidas y mini, más agudas. Con auriculares se nota de qué lado vienen.
+
+## Modo celular
+Se activa solo al tocar la pantalla:
+- Menos cosas tapando la vista: arriba solo el objetivo en una línea, la tripulación y el minimapa chiquitos; abajo, en una línea, la vida y las balas. Menos ojo de pez y menos oscuro en los bordes, y el arma un poco más abajo.
+- Botones transparentes y el joystick aparece donde apoyás el dedo en la mitad izquierda.
+- Botón ❚❚ de pausa con: sensibilidad de la cámara (− / +), pantalla completa (intenta poner el celu acostado) y ayuda para apuntar (los tiros se corren un poco hacia la llave más cercana a la mira). Se guarda para la próxima vez.
+
 ## Pantalla
 - **Minimapa** arriba a la derecha: gira con vos (adelante es arriba). Verde: la nave; marrón: afuera; puntos rojos: llaves; círculos rojos: dónde caen las bombas; amarillo: armas y la antena; blanco: botiquines; los compañeros con su color. Tocándolo (o con Tab) se abre el plano grande.
 - **Botiquines:** hay pocos, pero te curan al 100%.
