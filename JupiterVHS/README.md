@@ -76,7 +76,7 @@ Si agarrás un arma mejor que la tuya, la vieja se la das al compañero desarmad
 5. Opcional: arreglar la antena de afuera (oxígeno limitado). Cuando abrís la esclusa, el grupo entero va con vos a hacerla y después vuelven a la misión principal.
 
 ## Sonido
-Cuando una llave se te acerca suena su voz («keys keys keys... o algo»): más bajito cuanto más lejos está y del lado donde viene. Las grandes y gigantes suenan más graves, y las rápidas y mini, más agudas. Con auriculares se nota de qué lado vienen.
+Cuando una llave se te acerca suena su voz: se oye desde unos 90 m, bajito y apagado de lejos y fuerte y claro de cerca, del lado donde viene. Cada vez dice algo distinto: a veces solo «keys», «keys keys», «o algo», y a veces la frase entera, con el tono un poco cambiado, para que no se repita siempre igual. Las grandes y gigantes suenan más graves, y las rápidas y mini, más agudas. Con auriculares se nota de qué lado vienen.
 
 ## Modo celular
 Se activa solo al tocar la pantalla:

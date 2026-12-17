@@ -3211,7 +3211,25 @@ function drawMap() {
 
 // ============================ la voz de las llaves ============================
 // suena cuando una llave se te acerca: más bajito cuanto más lejos, y del lado donde está
-const KV = { buf: null, src: null, gain: null, pan: null, target: null, cd: 2, loading: false };
+const KV = { buf: null, src: null, gain: null, pan: null, lp: null, target: null, cd: 2, loading: false, last: -1 };
+// pedazos del audio: a veces solo "keys", a veces "keys keys", "o algo" o todo
+const KV_CLIPS = [
+  { off: 0.0,  dur: 0.42, w: 3, txt: 'keys' },
+  { off: 0.43, dur: 0.38, w: 2, txt: 'keys' },
+  { off: 0.0,  dur: 0.82, w: 4, txt: 'keys keys' },
+  { off: 0.43, dur: 1.35, w: 2, txt: 'keys keys' },
+  { off: 0.0,  dur: 1.8,  w: 3, txt: 'keys keys keys' },
+  { off: 2.2,  dur: 0.95, w: 2, txt: 'o algo' },
+  { off: 2.2,  dur: 2.45, w: 1, txt: 'o algo o algo' },
+  { off: 0.0,  dur: 3.15, w: 2, txt: 'keys keys keys o algo' },
+  { off: 0.0,  dur: 4.68, w: 2, txt: 'todo' },
+];
+function pickKeyClip() {
+  let tot = 0; KV_CLIPS.forEach((c, i) => { if (i !== KV.last) tot += c.w; });
+  let r = Math.random() * tot;
+  for (let i = 0; i < KV_CLIPS.length; i++) { if (i === KV.last) continue; r -= KV_CLIPS[i].w; if (r <= 0) { KV.last = i; return KV_CLIPS[i]; } }
+  KV.last = 0; return KV_CLIPS[0];
+}
 function loadKeyVoice() {
   if (!A.ctx || KV.buf || KV.loading) return; KV.loading = true;
   try {
@@ -3221,8 +3239,9 @@ function loadKeyVoice() {
   } catch (e) { KV.loading = false; }
 }
 function keyVoiceLevel(e) {
-  const d = Math.hypot(e.x - P.x, e.z - P.z), MAX = 42;
-  return { d, vol: Math.pow(clamp(1 - d / MAX, 0, 1), 1.7), pan: panFor(e.x, e.z).pan };
+  const d = Math.hypot(e.x - P.x, e.z - P.z), MAX = 90;
+  // de lejos se escucha bajito y apagado; de cerca, fuerte y claro
+  return { d, vol: Math.pow(clamp(1 - d / MAX, 0, 1), 1.35), pan: panFor(e.x, e.z).pan, cut: 1100 + 15000 * Math.pow(clamp(1 - d / 60, 0, 1), 2) };
 }
 function stopKeyVoice() { if (KV.src) { try { KV.src.stop(); } catch (e) { /* ya terminó */ } } KV.src = null; KV.target = null; }
 function updateKeyVoice(dt) {
@@ -3236,24 +3255,29 @@ function updateKeyVoice(dt) {
     const L = keyVoiceLevel(e);
     KV.gain.gain.setTargetAtTime(Math.max(0.0001, L.vol * 1.1), t, 0.08);
     if (KV.pan) KV.pan.pan.setTargetAtTime(L.pan, t, 0.08);
+    if (KV.lp) KV.lp.frequency.setTargetAtTime(L.cut, t, 0.1);
     return;
   }
   KV.cd -= dt;
   if (KV.cd > 0 || P.dead || paused) return;
-  let best = null, bv = 0.04;
+  let best = null, bv = 0.015;
   for (const e of enemies) { if (e.kind === 'colosal' || e.state !== 'chase' || !e.kvApproach) continue; const L = keyVoiceLevel(e); if (L.vol > bv) { bv = L.vol; best = e; } }
   if (!best) return;
   const ctx = A.ctx, t = now(), L = keyVoiceLevel(best);
   const src = ctx.createBufferSource(); src.buffer = KV.buf;
   // las grandes suenan más graves, las rápidas y las mini más agudas
-  src.playbackRate.value = { gigante: 0.72, grande: 0.85, rapida: 1.22, mini: 1.4 }[best.kind] || rand(0.95, 1.05);
-  const g = ctx.createGain(); g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0001, L.vol * 1.1), t + 0.05);
+  const rate = ({ gigante: 0.72, grande: 0.85, rapida: 1.22, mini: 1.4 }[best.kind] || 1) * rand(0.93, 1.07);
+  src.playbackRate.value = rate;
+  const clip = pickKeyClip();
+  const g = ctx.createGain(); g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0001, L.vol * 1.1), t + 0.04);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = L.cut; lp.connect(g);
   let node = g, p = null;
   if (ctx.createStereoPanner) { p = ctx.createStereoPanner(); p.pan.value = L.pan; g.connect(p); node = p; }
   node.connect(A.master); const w = ctx.createGain(); w.gain.value = 0.35; node.connect(w); w.connect(A.verb);
-  src.connect(g); src.start(t);
-  KV.src = src; KV.gain = g; KV.pan = p; KV.target = best;
-  src.onended = () => { if (KV.src === src) { KV.src = null; KV.target = null; } KV.cd = rand(1.5, 4); };
+  src.connect(lp); src.start(t, clip.off, clip.dur);
+  KV.src = src; KV.gain = g; KV.pan = p; KV.lp = lp; KV.target = best; KV.clip = clip.txt;
+  // después de un pedazo corto a veces vuelve enseguida; después de uno largo, descansa más
+  src.onended = () => { if (KV.src === src) { KV.src = null; KV.target = null; } KV.cd = clip.dur < 1 ? rand(0.4, 3) : rand(1.8, 5); };
 }
 
 // ============================ título (fondo) ============================
