@@ -1,4 +1,4 @@
-# Las Llaves de Júpiter
+# Jupiter 2011 Incident
 
 Shooter y supervivencia en 3D, en primera persona, con look de VHS y cámara corporal (bodycam).
 Es un solo archivo: abrí `index.html` en Chrome, Edge o Firefox (necesita internet para cargar Three.js y la fuente).
