@@ -5,7 +5,7 @@ Es un solo archivo: abrí `index.html` en Chrome, Edge o Firefox (necesita inter
 
 ## Historia
 1. **Cinemática:** la nave *Calisto-9* va a Europa con 5 tripulantes. Joe, con el cerebro lavado, cambia el rumbo a Júpiter, bloquea los controles y la nave cae.
-2. **Juego:** los cinco sobreviven al choque y siguen juntos. Al rato entran las llaves negras por las grietas del casco.
+2. **Juego:** los cinco sobreviven al choque y siguen juntos. Al rato entran las llaves doradas por las grietas del casco.
 3. **Pelea final:** al prender la baliza viene una nave de rescate, pero hay que aguantar 1:30 contra una horda. Ahí sí se puede morir: si agarran a alguien y nadie lo levanta en 15 segundos, muere de verdad.
 
 ## Los 7 finales
@@ -38,7 +38,7 @@ Sin arma, el clic es un **empujón** que aleja y frena a las llaves. Si agarran 
 
 ## Tipos de llave
 Cuanto más rápida, menos vida. Cada una tiene su color de contorno y una barra de vida cuando la lastimás.
-Todas llevan en la cabeza la cara de Joe, borrosa y casi transparente: se nota apenas, y aparece un instante más fuerte cuando les pegás o cuando falla la imagen.
+Son llaves doradas como las del meme del 2011 Jupiter incident: cabeza redonda con un agujerito arriba y la cara en el medio. Cuando falla la imagen VHS, la cara se pierde un instante.
 | Llave | Vida | Velocidad | Notas |
 |---|---|---|---|
 | Normal | 4 | media | blanca |
