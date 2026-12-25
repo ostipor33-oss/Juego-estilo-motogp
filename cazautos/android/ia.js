@@ -23,7 +23,7 @@
       headers:{'content-type':'application/json', 'x-api-key':clave, 'anthropic-version':'2026-10-21',
         'anthropic-beta':'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:'claude-opus-5-6', max_tokens:8000, output_config:{effort:'low'}, fallbacks:'default',
-        messages:[{role:'user', content:[{type:'image', source:{type:'base64', media_type:tipo, data:datos}}, {type:'text', text:pedido}]}]})
+        messages:[{role:'user', content:[...(datos ? [{type:'image', source:{type:'base64', media_type:tipo, data:datos}}] : []), {type:'text', text:pedido}]}]})
     }));
     if (r.stop_reason === 'refusal') throw fallo('refused', 'No se puede analizar esa foto. Probá con otra.');
     return aJson(r.content.filter(b => b.type === 'text').map(b => b.text).join(''));
@@ -46,7 +46,7 @@
     for (const modelo of modelos.slice(0, 5)) {
       try {
         const r = await revisar(await fetch(api + modelo + ':generateContent', {method:'POST', signal, headers,
-          body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:tipo, data:datos}}, {text:pedido}]}], generationConfig:{responseMimeType:'application/json'}})}));
+          body:JSON.stringify({contents:[{parts:[...(datos ? [{inline_data:{mime_type:tipo, data:datos}}] : []), {text:pedido}]}], generationConfig:{responseMimeType:'application/json'}})}));
         const texto = r.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
         if (!texto) throw fallo('refused', 'No se puede analizar esa foto. Probá con otra.');
         modelos = [modelo, ...modelos.filter(m => m !== modelo)];
@@ -64,7 +64,7 @@
   sample.json = async (pedido, {images, signal} = {}) => {
     const clave = leerClave();
     if (!clave) { pedirClave(); throw fallo('clave', 'Primero cargá tu clave de IA y volvé a sacar la foto.'); }
-    const datos = await base64(images), tipo = images.type || 'image/jpeg';
+    const datos = images ? await base64(images) : null, tipo = images?.type || 'image/jpeg';
     try { return await (clave.startsWith('sk-ant-') ? claude : gemini)(clave, pedido, datos, tipo, signal); }
     catch (e) {
       if (e.name === 'AbortError') throw fallo('cancelled');

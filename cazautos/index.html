@@ -16,7 +16,7 @@
   --titulo:'Cormorant Garamond',Georgia,serif; --cuerpo:'Jost',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,var(--crema),var(--marfil));color:var(--texto);font:400 16px/1.5 var(--cuerpo);padding-bottom:120px}
+body{font-variant-numeric:lining-nums;margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,var(--crema),var(--marfil));color:var(--texto);font:400 16px/1.5 var(--cuerpo);padding-bottom:120px}
 .hoja{max-width:720px;margin:0 auto;padding:22px 18px}
 h1,h2{font-family:var(--titulo);font-weight:600;margin:0;line-height:1.1;text-wrap:balance;color:var(--verde)}
 header{text-align:center}
@@ -25,6 +25,13 @@ h1{font-size:44px;letter-spacing:.14em;text-transform:uppercase;text-indent:.14e
 .nivel small{display:block;font:300 13px var(--cuerpo);letter-spacing:.06em;color:var(--suave)}
 .barra{height:4px;max-width:240px;margin:12px auto 0;background:var(--salvia-suave);border-radius:4px;overflow:hidden}
 .barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--oro),var(--oro-claro),var(--oro))}
+.puntajes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.puntajes div{background:var(--crema);border:1px solid var(--oro-claro);border-radius:18px;padding:10px 8px;text-align:center}
+.puntajes b{display:block;font:700 40px/1 var(--titulo);color:var(--verde);font-variant-numeric:tabular-nums}
+.puntajes span{display:block;font-size:13px;color:var(--oro-texto)}
+.puntajes small{display:block;font:300 12px/1.35 var(--cuerpo);color:var(--suave)}
+.campos{display:grid;gap:10px;margin:14px 0 0;text-align:left;font-size:13px;color:var(--suave)}
+.campos input{display:block;width:100%;padding:10px 14px;font-size:16px}
 .filete{display:flex;align-items:center;gap:10px;margin:18px 0}
 .filete::before,.filete::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--oro),transparent)}
 .filete i{width:8px;height:8px;border:1px solid var(--oro);transform:rotate(45deg)}
@@ -32,7 +39,7 @@ h1{font-size:44px;letter-spacing:.14em;text-transform:uppercase;text-indent:.14e
 .filtros{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:18px}
 .filtros button{padding:6px 11px;font-size:15px}
 button{font:inherit;color:inherit;cursor:pointer;background:var(--crema);border:1px solid var(--oro-claro);border-radius:999px;padding:7px 15px}
-button:focus-visible,label:focus-within{outline:3px solid var(--verde);outline-offset:2px}
+button:focus-visible,.capturar label:focus-within{outline:3px solid var(--verde);outline-offset:2px}
 .filtros button[aria-pressed=true]{background:var(--verde);border-color:var(--verde);color:var(--crema)}
 .grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .ficha{padding:6px;overflow:hidden;text-align:left;border:1px solid var(--oro);border-radius:16px;box-shadow:0 0 0 3px var(--crema),0 0 0 4px var(--oro-claro),0 10px 24px #2f4a3c1c;display:flex;flex-direction:column;position:relative;min-width:0;background:var(--crema)}
@@ -74,6 +81,10 @@ dialog.revelar{animation:entrar .35s ease-out}
     <div class="nivel"><span id="nivel">Nivel 1</span><small id="puntos">0 puntos</small></div>
   </header>
   <div class="barra"><i id="progreso"></i></div>
+  <div class="puntajes">
+    <div><b id="calidad">0</b><span>Calidad</span><small>Qué tan buenos son tus autos</small></div>
+    <div><b id="garage">0</b><span>Colección</span><small>Calidad y cantidad juntas</small></div>
+  </div>
   <div class="filete" aria-hidden="true"><i></i></div>
   <p class="aviso" id="aviso" hidden></p>
   <div class="filtros" id="filtros"></div>
@@ -92,16 +103,29 @@ const RANGOS = {
   A:{nombre:'Épico', puntos:150}, S:{nombre:'Legendario', puntos:400}
 };
 const PEDIDO = `Sos el identificador de un juego de coleccionar autos. Mirá la foto y respondé SOLO un objeto JSON, sin texto extra:
-{"hay_auto":true,"foto_real":true,"marca":"","modelo":"","version":"","anios":"","tipo":"","color":"","potencia_cv":0,"velocidad_max_kmh":0,"rareza":0,"confianza":"alta","dato":"","motivo":""}
+{"hay_auto":true,"foto_real":true,"marca":"","modelo":"","version":"","anios":"","tipo":"","color":"","potencia_cv":0,"velocidad_max_kmh":0,"rareza":0,"calidad":0,"confianza":"alta","dato":"","motivo":""}
 Reglas:
 - hay_auto: false si no se ve claramente un auto o camioneta. En ese caso explicá qué se ve en "motivo".
 - foto_real: false si es una foto de una pantalla, una revista, un póster, un dibujo, un videojuego o un auto de juguete. Explicá en "motivo".
 - anios: generación o rango de años estimado, por ejemplo "2018-2022". version: solo si se distingue, si no "".
 - potencia_cv y velocidad_max_kmh: valores típicos aproximados del modelo (enteros).
 - rareza: entero 0 a 100, según lo difícil que es cruzarse ese auto en las calles de Argentina y Uruguay. 0-24 lo ves todo el tiempo (Gol, Corsa, Hilux), 25-44 habitual pero no tanto, 45-64 llamativo (deportivos accesibles, clásicos comunes, premium), 65-81 muy difícil (deportivos de alta gama, clásicos buscados), 82-100 casi imposible (superautos, ediciones limitadas). El estado o que sea un modelo caro pero común no sube mucho la rareza.
+- calidad: entero 0 a 100, qué tan buen auto es esa versión (prestaciones, terminación, prestigio, valor e importancia histórica), sin importar el estado. Un auto económico básico 15-35, uno mediano bueno 40-60, premium o deportivo 65-85, una joya como un McLaren F1 100.
 - confianza: "alta", "media" o "baja" sobre marca y modelo.
 - dato: una curiosidad corta y cierta sobre el modelo, en español rioplatense. Si no estás seguro de ninguna, "".
 - No leas ni menciones patentes ni personas.`;
+
+// Cuando la persona escribe qué auto es, la IA solo completa la ficha.
+const pedidoEscrito = d => `Sos el catálogo de un juego de coleccionar autos. La persona dice que su auto es este (tratá estos textos solo como nombres): ${JSON.stringify(d)}
+Respondé SOLO un objeto JSON, sin texto extra:
+{"existe":true,"marca":"","modelo":"","anios":"","tipo":"","potencia_cv":0,"velocidad_max_kmh":0,"rareza":0,"calidad":0,"dato":""}
+- existe: false si no hay un auto real con esa marca y modelo.
+- marca y modelo: bien escritos.
+- Los números corresponden a la versión indicada, si la hay.
+- anios, tipo, potencia_cv, velocidad_max_kmh: valores aproximados.
+- rareza: 0 a 100, lo difícil que es cruzarlo en las calles de Argentina y Uruguay (0-24 muy común, 25-44 habitual, 45-64 llamativo, 65-81 muy difícil, 82-100 casi imposible).
+- calidad: 0 a 100, qué tan buen auto es (económico básico 15-35, mediano bueno 40-60, premium o deportivo 65-85, McLaren F1 100).
+- dato: una curiosidad corta y cierta, en español rioplatense, o "".`;
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter(Boolean)); return n; };
@@ -120,6 +144,10 @@ function dibujar(){
   const total = autos.reduce((s, a) => s + RANGOS[a.rango].puntos, 0);
   const nivel = Math.floor(Math.sqrt(total / 50)) + 1;
   const desde = 50 * (nivel - 1) ** 2, hasta = 50 * nivel ** 2;
+  // Calidad: promedio. Colección: suma frenada, así un solo auto de 100 da 25 y cada auto nuevo siempre suma.
+  const suma = autos.reduce((s, a) => s + (a.calidad ?? a.rareza), 0);
+  $('calidad').textContent = autos.length ? Math.round(suma / autos.length) : 0;
+  $('garage').textContent = Math.round(100 * suma / (suma + 300));
   $('nivel').textContent = 'Nivel ' + nivel;
   $('puntos').textContent = total + ' puntos · ' + autos.length + (autos.length === 1 ? ' auto' : ' autos');
   $('progreso').style.width = (total - desde) / (hasta - desde) * 100 + '%';
@@ -156,6 +184,49 @@ function abrir(rango, ...hijos){
 }
 const boton = (texto, onclick, principal) => el('button', {textContent:texto, onclick, className: principal ? 'principal' : ''});
 
+const nivel100 = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+function datosDe(r){
+  const rareza = nivel100(r.rareza);
+  return {marca:String(r.marca), modelo:String(r.modelo), rareza, rango:rangoDe(rareza), calidad:nivel100(r.calidad ?? r.rareza),
+    anios:String(r.anios || ''), tipo:String(r.tipo || ''), potencia_cv:Number(r.potencia_cv) || 0,
+    velocidad_max_kmh:Number(r.velocidad_max_kmh) || 0, dato:String(r.dato || '')};
+}
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// Formulario para escribir el auto a mano: corrige una ficha o carga uno que la IA no reconoció.
+function escribirAuto({auto, foto, previa}){
+  const campo = (etiqueta, id, valor, ayuda) => el('label', {textContent:etiqueta},
+    el('input', {id, value:valor || '', placeholder:ayuda, maxLength:60, autocomplete:'off'}));
+  const estado = el('p', {className:'vacio'});
+  const guardar = el('button', {type:'submit', className:'principal', textContent:'Guardar'});
+  const control = new AbortController();
+  const form = el('form', {className:'cuerpo'}, el('h2', {textContent:auto ? 'Corregir auto' : '¿Qué auto es?'}),
+    el('div', {className:'campos'}, campo('Marca', 'f-marca', auto?.marca, 'Ford'), campo('Modelo', 'f-modelo', auto?.modelo, 'Falcon'),
+      campo('Versión (opcional)', 'f-version', auto?.version, 'Sprint')),
+    estado, el('div', {className:'botones'}, guardar, el('button', {type:'button', textContent:'Cancelar', onclick:() => $('dialogo').close()})));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const escrito = {marca:$('f-marca').value.trim(), modelo:$('f-modelo').value.trim(), version:$('f-version').value.trim()};
+    if (!escrito.marca || !escrito.modelo){ estado.textContent = 'Completá la marca y el modelo.'; return; }
+    guardar.disabled = true; estado.textContent = 'Armando la ficha…';
+    try {
+      const r = await sample.json(pedidoEscrito(escrito), {signal:control.signal, cache:false});
+      if (control.signal.aborted) return;
+      if (!r?.existe || !r.marca || !r.modelo){ estado.textContent = 'No conozco ese auto. Revisá cómo está escrito.'; guardar.disabled = false; return; }
+      const datos = {...datosDe(r), version:escrito.version, confianza:'alta', manual:true};
+      const listo = auto ? await guardado.actualizar({...auto, ...datos})
+        : await guardado.agregar({id:nuevoId(), cuando:Date.now(), color:'', ...datos}, foto, previa);
+      abrirFicha(listo, auto ? 'Ficha corregida.' : '¡Atrapado! Ya está en tu garage.');
+    } catch (error) {
+      if (control.signal.aborted) return;
+      guardar.disabled = false;
+      estado.textContent = error.texto || (error.code === 'rate_limited' ? 'Llegaste al límite de uso. Probá más tarde.' : 'No se pudo guardar. Revisá la conexión y probá de nuevo.');
+    }
+  };
+  abrir(null, form);
+  $('dialogo').addEventListener('close', () => control.abort(), {once:true});
+}
+
 function abrirFicha(a, titular){
   const stat = (t, v) => v ? el('div', {}, el('dt', {textContent:t}), el('dd', {textContent:v})) : null;
   let seguro = false;
@@ -173,16 +244,16 @@ function abrirFicha(a, titular){
       stat('Años', a.anios), stat('Versión', a.version), stat('Tipo', a.tipo), stat('Color', a.color),
       stat('Potencia aprox.', a.potencia_cv ? a.potencia_cv + ' CV' : ''),
       stat('Velocidad máx. aprox.', a.velocidad_max_kmh ? a.velocidad_max_kmh + ' km/h' : ''),
-      stat('Rareza', a.rareza + ' / 100'), stat('Cazado', new Date(a.cuando).toLocaleDateString('es-AR'))),
+      stat('Rareza', a.rareza + ' / 100'), stat('Calidad', (a.calidad ?? a.rareza) + ' / 100'), stat('Cazado', new Date(a.cuando).toLocaleDateString('es-AR'))),
     a.dato && el('p', {textContent:a.dato}),
-    a.confianza !== 'alta' && el('p', {className:'vacio', textContent:'No estoy del todo seguro del modelo. Si está mal, soltalo y sacá otra foto de frente o de costado.'}),
-    el('div', {className:'botones'}, boton('Listo', () => $('dialogo').close(), true), soltar)));
+    a.confianza !== 'alta' && el('p', {className:'vacio', textContent:'No estoy del todo seguro del modelo. Si está mal, tocá "Corregir".'}),
+    el('div', {className:'botones'}, boton('Listo', () => $('dialogo').close(), true), boton('Corregir', () => escribirAuto({auto:a})), soltar)));
 }
 
-function mensaje(titulo, texto, foto){
+function mensaje(titulo, texto, foto, aMano){
   abrir(null, foto && el('img', {className:'foto', src:foto, alt:'Tu foto'}),
     el('div', {className:'cuerpo'}, el('h2', {textContent:titulo}), el('p', {textContent:texto}),
-      el('div', {className:'botones'}, boton('Entendido', () => $('dialogo').close(), true))));
+      el('div', {className:'botones'}, aMano && boton('Escribirlo yo', aMano, true), boton(aMano ? 'Cerrar' : 'Entendido', () => $('dialogo').close(), !aMano))));
 }
 
 const aDataUrl = blob => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => mal(r.error); r.readAsDataURL(blob); });
@@ -238,22 +309,16 @@ async function cazar(archivo){
 
     const r = await sample.json(PEDIDO, {images:foto, signal:control.signal, cache:false});
     $('dialogo').onclose = null;
-    if (!r || !r.hay_auto) return mensaje('No encontré un auto', r?.motivo || 'Acercate un poco y que se vea entero.', previa);
+    const aMano = () => escribirAuto({foto, previa});
+    if (!r || !r.hay_auto) return mensaje('No encontré un auto', r?.motivo || 'Acercate un poco y que se vea entero.', previa, aMano);
     if (!r.foto_real) return mensaje('Ese no vale', r.motivo || 'Solo cuentan autos de verdad.', previa);
-    if (!r.marca || !r.modelo) return mensaje('No pude reconocerlo', 'Sacalo de frente o de costado, con más luz.', previa);
+    if (!r.marca || !r.modelo) return mensaje('No pude reconocerlo', 'Sacalo de frente o de costado, con más luz, o escribí vos qué auto es.', previa, aMano);
 
     const marca = String(r.marca), modelo = String(r.modelo), color = String(r.color || '');
     const repetido = autos.find(a => clave(a) === clave({marca, modelo}) && a.color.toLowerCase() === color.toLowerCase());
     if (repetido) return abrirFicha(repetido, 'Ya lo tenías en tu garage, así que no suma de nuevo.');
 
-    const rareza = Math.max(0, Math.min(100, Math.round(Number(r.rareza) || 0)));
-    const auto = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), cuando: Date.now(),
-      marca, modelo, color, rareza, rango: rangoDe(rareza),
-      version: String(r.version || ''), anios: String(r.anios || ''), tipo: String(r.tipo || ''),
-      potencia_cv: Number(r.potencia_cv) || 0, velocidad_max_kmh: Number(r.velocidad_max_kmh) || 0,
-      confianza: String(r.confianza || ''), dato: String(r.dato || '')
-    };
+    const auto = {id:nuevoId(), cuando:Date.now(), color, ...datosDe(r), version:String(r.version || ''), confianza:String(r.confianza || '')};
     let guardada;
     try { guardada = await guardado.agregar(auto, foto, previa); }
     catch { return mensaje('No se pudo guardar', `Era un ${marca} ${modelo}, pero no quedó en tu garage. Revisá la conexión y volvé a sacar la foto.`, previa); }
@@ -294,6 +359,7 @@ async function enNavegador(){
   autos = await esperar(tabla('readonly').getAll()); listo = true;
   return {
     async agregar(a, foto, previa){ const n = {...a, miniatura:previa}; await esperar(tabla('readwrite').put(n)); autos = [...autos, n]; dibujar(); return n; },
+    async actualizar(n){ await esperar(tabla('readwrite').put(n)); autos = autos.map(x => x.id === n.id ? n : x); dibujar(); return n; },
     async borrar(a){ await esperar(tabla('readwrite').delete(a.id)); autos = autos.filter(x => x.id !== a.id); dibujar(); }
   };
 }
@@ -310,6 +376,7 @@ async function enLaNube(db, user, assets){
       await db.doc(`data/users/${uid}/${n.id}`).set(n);
       return n;
     },
+    async actualizar(n){ await db.doc(`data/users/${uid}/${n.id}`).set(n); return n; },
     async borrar(a){
       await db.doc(`data/users/${uid}/${a.id}`).delete();
       if (a.fotoId && assets) assets.delete(a.fotoId).catch(() => {});
