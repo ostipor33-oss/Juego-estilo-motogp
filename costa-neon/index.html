@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Costa Neón</title>
+<meta name="claude:search" content="Costa Neón es un juego 2D casual en el navegador: paseás en moto por una costanera estilo Miami, tocás para saltar conos y charcos y juntás estrellas. No hay game over. El cielo pasa del atardecer a la noche.">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#241047; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; user-select:none; -webkit-user-select:none; }
+  button { position:fixed; top:10px; border:0; border-radius:20px; padding:8px 14px;
+           background:#0007; color:#fff; font:600 14px system-ui, sans-serif; }
+  #sonido { right:10px; }
+  #pausa { right:130px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Juego: tocá o apretá espacio para saltar"></canvas>
+<button id="pausa">Pausar</button>
+<button id="sonido">Sonido: no</button>
+<script>
+"use strict";
+const canvas = document.getElementById("c");
+const g = canvas.getContext("2d");
+const ALTO = 450;                 // alto lógico; el ancho depende de la pantalla
+let W = 800, escala = 1, arriba = 0;
+
+function ajustar() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = innerWidth * d;
+  canvas.height = innerHeight * d;
+  escala = Math.min(canvas.height / ALTO, canvas.width / 480);
+  W = canvas.width / escala;
+  arriba = canvas.height / escala - ALTO;   // espacio extra de cielo en vertical
+}
+addEventListener("resize", ajustar);
+ajustar();
+
+const SUELO = 380, MOTO_X = 130;
+let estrellas = 0, mejor = 0, metros = 0, t = 0;
+let y = 0, vy = 0, saltos = 0, golpe = 0, pausado = false, empezo = false;
+let cosas = [], textos = [], proximo = 600;
+try { mejor = Number(localStorage.getItem("costa-neon-mejor")) || 0; } catch (e) {}
+
+// ---------- Sonido ----------
+let audio = null, sonando = false;
+function nota(f, dur, tipo, vol, cuando) {
+  if (!sonando || !audio) return;
+  const o = audio.createOscillator(), v = audio.createGain();
+  const ini = audio.currentTime + (cuando || 0);
+  o.type = tipo; o.frequency.value = f;
+  v.gain.setValueAtTime(vol, ini);
+  v.gain.exponentialRampToValueAtTime(0.001, ini + dur);
+  o.connect(v).connect(audio.destination);
+  o.start(ini); o.stop(ini + dur);
+}
+const bajo = [110, 110, 87.3, 87.3, 130.8, 130.8, 98, 98];
+const arpegio = [1, 1.5, 2, 3];
+let paso = 0, reloj = 0;
+function musica(dt) {
+  reloj += dt;
+  if (reloj < 0.24) return;
+  reloj = 0;
+  const base = bajo[Math.floor(paso / 8) % bajo.length];
+  if (paso % 2 === 0) nota(base, 0.3, "triangle", 0.12);
+  nota(base * 2 * arpegio[paso % 4], 0.18, "sine", 0.035);
+  paso++;
+}
+document.getElementById("sonido").onclick = e => {
+  sonando = !sonando;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch (err) { sonando = false; }
+  e.target.textContent = "Sonido: " + (sonando ? "sí" : "no");
+  e.target.blur();
+};
+const botonPausa = document.getElementById("pausa");
+function pausar(v) { pausado = v; botonPausa.textContent = v ? "Seguir" : "Pausar"; }
+botonPausa.onclick = e => { pausar(!pausado); e.target.blur(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) pausar(true); });
+
+// ---------- Controles ----------
+function saltar() {
+  if (pausado) { pausar(false); return; }
+  empezo = true;
+  if (saltos < 2) {
+    vy = saltos ? 520 : 600;
+    saltos++;
+    nota(saltos > 1 ? 520 : 390, 0.15, "square", 0.04);
+  }
+}
+canvas.addEventListener("pointerdown", e => { e.preventDefault(); saltar(); });
+addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+    e.preventDefault();
+    if (!e.repeat) saltar();
+  }
+  if (e.code === "KeyP") pausar(!pausado);
+});
+
+// ---------- Lógica ----------
+function crear() {
+  const x = W + 60, r = Math.random();
+  if (r < 0.45) {
+    // arco de estrellas
+    for (let i = 0; i < 5; i++)
+      cosas.push({ tipo: "estrella", x: x + i * 42, alto: 55 + Math.sin(i / 4 * Math.PI) * 90 });
+  } else {
+    const tipo = r < 0.75 ? "cono" : "charco";
+    cosas.push({ tipo, x, alto: 0 });
+    cosas.push({ tipo: "estrella", x: x + 4, alto: 125 });
+  }
+}
+
+function actualizar(dt) {
+  t += dt;
+  const vel = (golpe > 0 ? 190 : 300) * (empezo ? 1 : 0.6);
+  if (empezo) metros += vel * dt / 20;
+  golpe = Math.max(0, golpe - dt);
+
+  vy -= 1500 * dt;
+  y += vy * dt;
+  if (y <= 0) { y = 0; vy = 0; saltos = 0; }
+
+  if (empezo) {
+    proximo -= vel * dt;
+    if (proximo <= 0) { crear(); proximo = 380 + Math.random() * 220; }
+  }
+  for (const c of cosas) {
+    c.x -= vel * dt;
+    const dx = Math.abs(c.x - MOTO_X);
+    if (c.tipo === "estrella") {
+      if (dx < 36 && Math.abs(c.alto - (y + 35)) < 42) {
+        c.fuera = true; estrellas++;
+        nota(880, 0.12, "sine", 0.1); nota(1320, 0.16, "sine", 0.08, 0.07);
+        if (estrellas > mejor) {
+          mejor = estrellas;
+          try { localStorage.setItem("costa-neon-mejor", mejor); } catch (e) {}
+        }
+      }
+    } else if (!c.tocado && dx < 34 && y < 22) {
+      c.tocado = true; golpe = 1.2;
+      nota(90, 0.35, "sawtooth", 0.1);
+      textos.push({ s: c.tipo === "cono" ? "¡Uy, el cono!" : "¡Splash!", vida: 1.2 });
+    }
+  }
+  cosas = cosas.filter(c => !c.fuera && c.x > -80);
+  for (const x of textos) x.vida -= dt;
+  textos = textos.filter(x => x.vida > 0);
+  musica(dt);
+}
+
+// ---------- Dibujo ----------
+function mezcla(a, b, k) {
+  const n = i => Math.round(a[i] + (b[i] - a[i]) * k);
+  return `rgb(${n(0)},${n(1)},${n(2)})`;
+}
+function rect(x, yy, w, h, color) { g.fillStyle = color; g.fillRect(x, yy, w, h); }
+function circulo(x, yy, r, color) {
+  g.fillStyle = color; g.beginPath(); g.arc(x, yy, r, 0, 7); g.fill();
+}
+function linea(puntos, ancho, color) {
+  g.strokeStyle = color; g.lineWidth = ancho; g.lineCap = g.lineJoin = "round";
+  g.beginPath();
+  puntos.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  g.stroke();
+}
+function repetir(sep, vel, fn) {
+  const corrido = (metros * 20 + t * 8) * vel;
+  let i = Math.floor(corrido / sep);
+  for (let x = -(corrido % sep) - sep; x < W + sep; x += sep, i++) fn(x, Math.abs(i));
+}
+
+function fondo() {
+  // ciclo atardecer -> noche, de 100 segundos
+  const noche = (1 - Math.cos(t / 50 * Math.PI)) / 2;
+  const cielo = g.createLinearGradient(0, -arriba, 0, 290);
+  cielo.addColorStop(0, mezcla([78, 52, 140], [10, 8, 40], noche));
+  cielo.addColorStop(0.6, mezcla([232, 92, 150], [62, 30, 100], noche));
+  cielo.addColorStop(1, mezcla([255, 180, 110], [150, 50, 130], noche));
+  rect(0, -arriba, W, 290 + arriba, cielo);
+
+  g.globalAlpha = noche;
+  for (let i = 0; i < 60; i++)
+    rect((i * 137) % W, ((i * 71) % (200 + arriba)) - arriba, 2, 2, "#fff");
+  g.globalAlpha = 1;
+  circulo(W * 0.72, 150 + noche * 190, 62, "#ffd36b");
+  g.globalAlpha = noche;
+  circulo(W * 0.25, 80, 24, "#f4f0ff");
+  g.globalAlpha = 1;
+
+  // hoteles lejanos
+  repetir(96, 0.15, (x, i) => {
+    const h = 55 + (i * 47) % 80;
+    const color = ["#7b4a9e", "#5f4b9b", "#8a4a8c"][i % 3];
+    rect(x, 290 - h, 70, h, color);
+    rect(x + 22, 282 - h, 26, 8, color);
+    rect(x, 290 - h, 70, 3, i % 2 ? "#4ff2e4" : "#ff5fb4");
+    for (let f = 0; f < h - 24; f += 14)
+      for (let c = 0; c < 4; c++)
+        if ((i + f + c) % 3) rect(x + 8 + c * 15, 300 - h + f, 7, 6, noche > 0.4 ? "#ffe58a" : "#c9a5d8");
+  });
+
+  // bahía
+  rect(0, 290, W, 55, mezcla([70, 130, 180], [25, 30, 80], noche));
+  repetir(70, 0.3, (x, i) => {
+    const onda = Math.sin(t * 2 + i) * 5;
+    rect(x + onda, 300 + (i * 17) % 38, 30, 2, "#ffffff55");
+  });
+
+  // palmeras
+  repetir(260, 0.6, (x, i) => {
+    const h = 110 + (i * 31) % 40, px = x + 40, cima = 352 - h;
+    const color = mezcla([60, 30, 80], [15, 10, 35], noche);
+    linea([[px, 352], [px + 4, 352 - h / 2], [px + 14, cima]], 8, color);
+    for (const [dx, dy] of [[-52, 8], [-36, -22], [6, -34], [40, -18], [52, 14]]) {
+      g.strokeStyle = color; g.lineWidth = 7; g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(px + 14, cima);
+      g.quadraticCurveTo(px + 14 + dx / 2, cima + dy - 14, px + 14 + dx, cima + dy);
+      g.stroke();
+    }
+  });
+
+  // costanera y calle
+  rect(0, 345, W, 12, "#d9a6b8");
+  rect(0, 357, W, ALTO - 357, "#2e2945");
+  rect(0, 357, W, 3, "#ff5fb4");
+  repetir(90, 1, x => rect(x, 405, 44, 5, "#f7e27a"));
+}
+
+function rueda(x, yy) {
+  circulo(x, yy, 17, "#14111f");
+  circulo(x, yy, 9, "#4ff2e4");
+  const a = metros * 1.4;
+  linea([[x - Math.cos(a) * 9, yy - Math.sin(a) * 9], [x + Math.cos(a) * 9, yy + Math.sin(a) * 9]], 2, "#14111f");
+}
+
+function moto() {
+  g.fillStyle = "#0005";
+  g.beginPath(); g.ellipse(MOTO_X, SUELO + 2, 46 - y / 8, 6, 0, 0, 7); g.fill();
+  g.save();
+  g.translate(MOTO_X, SUELO - 17 - y);
+  g.rotate(Math.max(-0.2, Math.min(0.2, -vy / 2600)));
+  if (golpe > 0 && Math.floor(t * 12) % 2) g.globalAlpha = 0.4;
+  rueda(-30, 0); rueda(30, 0);
+  linea([[30, 0], [18, -30], [10, -34]], 5, "#cfd3e6");        // horquilla
+  linea([[-30, -6], [-12, -18], [20, -20], [8, -4], [-30, -6]], 9, "#ff3d8b");
+  linea([[-32, -20], [-10, -22]], 7, "#14111f");               // asiento
+  linea([[-8, -28], [8, -16], [6, -3]], 8, "#263a6b");         // pierna
+  linea([[-9, -30], [0, -50]], 13, "#4ff2e4");                 // torso
+  linea([[0, -46], [8, -36], [15, -33]], 5, "#4ff2e4");        // brazo
+  circulo(5, -62, 11, "#ffd23f");                              // casco
+  rect(8, -66, 9, 6, "#14111f");
+  g.restore();
+}
+
+function objeto(c) {
+  if (c.tipo === "estrella") {
+    const cy = SUELO - c.alto + Math.sin(t * 4 + c.x / 40) * 3;
+    g.fillStyle = "#ffe95c";
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 6 : 13;
+      g.lineTo(c.x + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    g.fill();
+  } else if (c.tipo === "cono") {
+    g.fillStyle = "#ff7a2f";
+    g.beginPath(); g.moveTo(c.x - 14, SUELO); g.lineTo(c.x, SUELO - 34); g.lineTo(c.x + 14, SUELO); g.fill();
+    rect(c.x - 7, SUELO - 17, 14, 5, "#fff");
+    rect(c.x - 18, SUELO - 3, 36, 5, "#ff7a2f");
+  } else {
+    g.fillStyle = "#59c9f5";
+    g.beginPath(); g.ellipse(c.x, SUELO + 2, 34, 7, 0, 0, 7); g.fill();
+  }
+}
+
+function texto(s, x, yy, tam, centro) {
+  g.font = `800 ${tam}px system-ui, sans-serif`;
+  g.textAlign = centro ? "center" : "left";
+  g.lineWidth = 4; g.strokeStyle = "#2a0f45"; g.lineJoin = "round";
+  g.strokeText(s, x, yy);
+  g.fillStyle = "#fff";
+  g.fillText(s, x, yy);
+}
+
+function dibujar() {
+  g.setTransform(escala, 0, 0, escala, 0, arriba * escala);
+  fondo();
+  cosas.forEach(objeto);
+  moto();
+  const hud = 34 - arriba;
+  texto("★ " + estrellas, 16, hud, 24);
+  texto(Math.floor(metros) + " m  ·  récord ★ " + mejor, 16, hud + 24, 14);
+  for (const x of textos) texto(x.s, MOTO_X + 30, 250 + x.vida * 20, 20, true);
+  if (!empezo) {
+    texto("COSTA NEÓN", W / 2, 120, 44, true);
+    texto("Tocá para saltar · dos toques, doble salto", W / 2, 155, 17, true);
+  }
+  if (pausado) texto("En pausa", W / 2, 220, 34, true);
+}
+
+// ---------- Arranque ----------
+let antes = 0;
+function cuadro(ahora) {
+  const dt = Math.min((ahora - antes) / 1000 || 0, 0.04);
+  antes = ahora;
+  if (!pausado) actualizar(dt);
+  dibujar();
+  requestAnimationFrame(cuadro);
+}
+function arrancar(d) {
+  if (d && d.metros) { estrellas = d.estrellas; metros = d.metros; t = d.t; empezo = true; pausar(true); }
+  requestAnimationFrame(cuadro);
+}
+window.claude?.hot?.snapshot(() => ({ estrellas, metros, t }));
+window.claude?.hot?.ready ? window.claude.hot.ready(arrancar) : arrancar(window.claude?.hot?.data);
+</script>
+</body>
+</html>
