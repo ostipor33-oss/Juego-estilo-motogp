@@ -145,7 +145,7 @@ function ficha(a){
 function abrir(rango, ...hijos){
   const d = $('dialogo');
   d.style.setProperty('--r', rango ? `var(--${rango})` : 'var(--borde)');
-  d.replaceChildren(...hijos);
+  d.replaceChildren(...hijos.filter(Boolean));
   if (!d.open) d.showModal();
   d.classList.remove('revelar'); void d.offsetWidth; d.classList.add('revelar');
 }
@@ -180,17 +180,32 @@ function mensaje(titulo, texto, foto){
       el('div', {className:'botones'}, boton('Entendido', () => $('dialogo').close(), true))));
 }
 
-async function achicar(archivo, lado, calidad){
-  const url = URL.createObjectURL(archivo);
-  try {
-    const img = new Image(); img.src = url; await img.decode();
-    const k = Math.min(1, lado / Math.max(img.width, img.height));
-    const c = el('canvas', {width:Math.round(img.width * k), height:Math.round(img.height * k)});
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('canvas')), 'image/jpeg', calidad));
-  } finally { URL.revokeObjectURL(url); }
+const aDataUrl = blob => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => mal(r.error); r.readAsDataURL(blob); });
+
+// Algunos celulares fallan con un método de lectura y no con otro: se prueban los dos.
+async function cargarImagen(archivo){
+  try { return await createImageBitmap(archivo, {imageOrientation:'from-image'}); } catch {}
+  const src = await aDataUrl(archivo);
+  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('decodificar')); i.src = src; });
 }
-const aDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+async function achicar(archivo, lado, calidad){
+  const img = await cargarImagen(archivo);
+  const k = Math.min(1, lado / Math.max(img.width, img.height));
+  const c = el('canvas', {width:Math.round(img.width * k), height:Math.round(img.height * k)});
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('canvas')), 'image/jpeg', calidad));
+}
+// Mira los primeros bytes, porque el tipo que informa el celular puede venir vacío o mal.
+async function formatoDe(archivo){
+  const b = new Uint8Array(await archivo.slice(0, 12).arrayBuffer());
+  const t = String.fromCharCode(...b);
+  if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+  if (t.startsWith('\x89PNG')) return 'image/png';
+  if (t.startsWith('GIF8')) return 'image/gif';
+  if (t.startsWith('RIFF') && t.slice(8) === 'WEBP') return 'image/webp';
+  if (t.slice(4, 8) === 'ftyp' && /hei|hev|mif1|msf1/.test(t.slice(8))) return 'image/heic';
+  return '';
+}
 
 async function cazar(archivo){
   $('capturar').classList.add('ocupado');
@@ -198,10 +213,20 @@ async function cazar(archivo){
   let previa = '';
   try {
     let foto;
-    try { foto = await achicar(archivo, 1280, .82); }
-    catch { mensaje('No pude abrir la foto', 'Probá con una foto JPG o PNG.'); return; }
-    previa = await aDataUrl(await achicar(foto, 640, .7));
-    abrir(null, el('div', {className:'escaneo'}, el('img', {className:'foto', src:previa, alt:'Tu foto'})),
+    try {
+      foto = await achicar(archivo, 1280, .82);
+      previa = await aDataUrl(await achicar(foto, 640, .7));
+    } catch (error) {
+      let formato = '', lectura = error?.name || 'error';
+      try { formato = await formatoDe(archivo); } catch (e) { lectura = 'no se puede leer, ' + e.name; }
+      const detalle = `Detalle: ${archivo.type || 'sin tipo'}, ${formato || 'formato desconocido'}, ${Math.round(archivo.size / 1024)} KB, ${lectura}.`;
+      if (formato === 'image/heic') return mensaje('La foto está en formato HEIC', 'En la app Cámara entrá a Ajustes y apagá las imágenes de alta eficiencia (HEIF). Después sacá la foto de nuevo. ' + detalle);
+      // Si el formato sirve, se manda el original sin achicar.
+      if (!formato || !archivo.size) return mensaje('No pude abrir la foto', 'Mandame una captura de este mensaje. ' + detalle);
+      foto = archivo.slice(0, archivo.size, formato);
+      previa = '';
+    }
+    abrir(null, el('div', {className:'escaneo'}, el('img', {className:'foto', src:previa || SILUETA, alt:'Tu foto'})),
       el('div', {className:'cuerpo'}, el('h2', {textContent:'Identificando…'}), el('p', {textContent:'Puede tardar unos segundos.'}),
         el('div', {className:'botones'}, boton('Cancelar', () => $('dialogo').close()))));
     $('dialogo').onclose = () => control.abort();
