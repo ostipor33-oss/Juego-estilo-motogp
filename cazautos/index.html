@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cazautos</title>
+<meta name="claude:search" content="Juego de coleccionar autos reales. Le sacás una foto a un auto, Claude reconoce marca y modelo, le pone un rango de rareza y lo suma a tu garage. Un juego de cazar y coleccionar autos en la calle.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@600;800&display=swap">
+<style>
+/* Garage de noche: asfalto, línea amarilla de ruta, fichas con patente de rango */
+:root{
+  color-scheme:dark;
+  --asfalto:#15181d; --chapa:#20252d; --borde:#343b46; --texto:#eef1f4; --suave:#9aa5b3; --linea:#ffcc1d;
+  --D:#8c97a6; --C:#4fbf7a; --B:#3ea6ff; --A:#c178ff; --S:#ffb020;
+  --titulo:'Barlow Condensed','Arial Narrow',sans-serif; --cuerpo:'Barlow',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--asfalto);color:var(--texto);font:16px/1.45 var(--cuerpo);padding-bottom:110px}
+.hoja{max-width:720px;margin:0 auto;padding:16px}
+h1,h2,h3{font-family:var(--titulo);margin:0;line-height:1.05;text-wrap:balance}
+h1{font-size:38px;font-weight:800;text-transform:uppercase}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.nivel{text-align:right;font-family:var(--titulo);font-size:20px;font-variant-numeric:tabular-nums}
+.nivel small{display:block;font-family:var(--cuerpo);font-size:13px;color:var(--suave)}
+.barra{height:6px;background:var(--chapa);margin:10px 0 0;border-radius:3px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:var(--linea)}
+.ruta{height:4px;margin:16px 0;background:repeating-linear-gradient(90deg,var(--linea) 0 28px,transparent 28px 46px)}
+.aviso{background:var(--chapa);border-left:4px solid var(--linea);padding:10px 12px;margin:0 0 14px;border-radius:4px}
+.filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--chapa);border:1px solid var(--borde);border-radius:8px;padding:8px 14px}
+button:focus-visible,label:focus-within{outline:3px solid var(--linea);outline-offset:2px}
+.filtros button[aria-pressed=true]{background:var(--linea);border-color:var(--linea);color:#15181d;font-weight:700}
+.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ficha{padding:0;overflow:hidden;text-align:left;border:2px solid var(--r);display:flex;flex-direction:column;position:relative;min-width:0}
+.foto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#0d0f12}
+.datos{padding:8px 10px 10px}
+.datos b{display:block;font-family:var(--titulo);font-size:20px;line-height:1.05;overflow-wrap:anywhere}
+.datos span{font-size:13px;color:var(--suave)}
+.patente{position:absolute;top:6px;left:6px;background:var(--r);color:#101216;font:800 22px/1 var(--titulo);padding:5px 9px 4px;border-radius:5px;border:2px solid #101216}
+.vacio{color:var(--suave);margin:14px 0 0}
+.capturar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;background:linear-gradient(transparent,var(--asfalto) 35%);display:flex;justify-content:center;gap:8px}
+.capturar label{cursor:pointer;background:var(--linea);color:#15181d;border-radius:12px;font:800 22px var(--titulo);text-transform:uppercase;padding:15px 24px;text-align:center}
+.capturar label.otra{background:var(--chapa);color:var(--texto);border:1px solid var(--borde);font-size:17px;display:flex;align-items:center;padding:8px 14px}
+.capturar input{position:absolute;opacity:0;width:1px;height:1px}
+.capturar.ocupado{opacity:.45;pointer-events:none}
+dialog{width:min(440px,calc(100% - 24px));background:var(--chapa);color:var(--texto);border:2px solid var(--r,var(--borde));border-radius:14px;padding:0;max-height:92%}
+dialog::backdrop{background:#000c}
+dialog .cuerpo{padding:14px 16px 18px}
+dialog h2{font-size:30px;font-weight:800;overflow-wrap:anywhere}
+.rango{color:var(--r);font:800 24px var(--titulo);text-transform:uppercase}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+dt{font-size:12px;color:var(--suave)} dd{margin:0;font:600 21px var(--titulo);overflow-wrap:anywhere}
+.botones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.botones .principal{background:var(--linea);color:#15181d;border-color:var(--linea);font-weight:700}
+.escaneo{position:relative;overflow:hidden}
+.escaneo::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--linea);box-shadow:0 0 18px 6px #ffcc1d88;animation:barrer 1.4s ease-in-out infinite alternate}
+@keyframes barrer{from{top:0}to{top:calc(100% - 3px)}}
+@keyframes entrar{from{transform:scale(.85);opacity:.3}}
+dialog.revelar{animation:entrar .35s ease-out}
+@media (prefers-reduced-motion:reduce){.escaneo::after,dialog.revelar{animation:none}}
+</style>
+</head>
+<body>
+<main class="hoja">
+  <header>
+    <h1>Cazautos</h1>
+    <div class="nivel"><span id="nivel">Nivel 1</span><small id="puntos">0 puntos</small></div>
+  </header>
+  <div class="barra"><i id="progreso"></i></div>
+  <div class="ruta"></div>
+  <p class="aviso" id="aviso" hidden></p>
+  <div class="filtros" id="filtros"></div>
+  <div class="grilla" id="grilla"></div>
+  <p class="vacio" id="vacio" hidden></p>
+</main>
+<div class="capturar ocupado" id="capturar">
+  <label>Cazar un auto<input id="camara" type="file" accept="image/*" capture="environment"></label>
+  <label class="otra">Galería<input id="galeria" type="file" accept="image/*"></label>
+</div>
+<dialog id="dialogo"></dialog>
+
+<script>
+const RANGOS = {
+  D:{nombre:'Común', puntos:10}, C:{nombre:'Poco común', puntos:25}, B:{nombre:'Raro', puntos:60},
+  A:{nombre:'Épico', puntos:150}, S:{nombre:'Legendario', puntos:400}
+};
+const PEDIDO = `Sos el identificador de un juego de coleccionar autos. Mirá la foto y respondé SOLO un objeto JSON, sin texto extra:
+{"hay_auto":true,"foto_real":true,"marca":"","modelo":"","version":"","anios":"","tipo":"","color":"","potencia_cv":0,"velocidad_max_kmh":0,"rareza":0,"confianza":"alta","dato":"","motivo":""}
+Reglas:
+- hay_auto: false si no se ve claramente un auto o camioneta. En ese caso explicá qué se ve en "motivo".
+- foto_real: false si es una foto de una pantalla, una revista, un póster, un dibujo, un videojuego o un auto de juguete. Explicá en "motivo".
+- anios: generación o rango de años estimado, por ejemplo "2018-2022". version: solo si se distingue, si no "".
+- potencia_cv y velocidad_max_kmh: valores típicos aproximados del modelo (enteros).
+- rareza: entero 0 a 100, según lo difícil que es cruzarse ese auto en las calles de Argentina y Uruguay. 0-24 lo ves todo el tiempo (Gol, Corsa, Hilux), 25-44 habitual pero no tanto, 45-64 llamativo (deportivos accesibles, clásicos comunes, premium), 65-81 muy difícil (deportivos de alta gama, clásicos buscados), 82-100 casi imposible (superautos, ediciones limitadas). El estado o que sea un modelo caro pero común no sube mucho la rareza.
+- confianza: "alta", "media" o "baja" sobre marca y modelo.
+- dato: una curiosidad corta y cierta sobre el modelo, en español rioplatense. Si no estás seguro de ninguna, "".
+- No leas ni menciones patentes ni personas.`;
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter(Boolean)); return n; };
+const rangoDe = r => r >= 82 ? 'S' : r >= 65 ? 'A' : r >= 45 ? 'B' : r >= 25 ? 'C' : 'D';
+const clave = a => (a.marca + ' ' + a.modelo).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const LOCAL = 'cazautos.autos';
+
+let autos = [], filtro = 'Todos', sample = null, guardado = null, listo = false;
+
+const SILUETA = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="#0d0f12"/><path fill="#343b46" d="M14 58l6-13 16-3 13-13h27l15 13 14 4 3 12h-9a10 10 0 00-20 0H45a10 10 0 00-20 0z"/><circle cx="35" cy="60" r="7" fill="#9aa5b3"/><circle cx="89" cy="60" r="7" fill="#9aa5b3"/></svg>');
+const fotoDe = a => a.miniatura || (a.fotoId ? '/_blob/' + a.fotoId : SILUETA);
+const imagen = a => { const i = el('img', {className:'foto', alt:a.marca + ' ' + a.modelo, src:fotoDe(a)}); i.onerror = () => { i.onerror = null; i.src = SILUETA; }; return i; };
+
+function avisar(texto){ $('aviso').textContent = texto; $('aviso').hidden = !texto; }
+
+function dibujar(){
+  const total = autos.reduce((s, a) => s + RANGOS[a.rango].puntos, 0);
+  const nivel = Math.floor(Math.sqrt(total / 50)) + 1;
+  const desde = 50 * (nivel - 1) ** 2, hasta = 50 * nivel ** 2;
+  $('nivel').textContent = 'Nivel ' + nivel;
+  $('puntos').textContent = total + ' puntos · ' + autos.length + (autos.length === 1 ? ' auto' : ' autos');
+  $('progreso').style.width = (total - desde) / (hasta - desde) * 100 + '%';
+
+  $('filtros').replaceChildren(...['Todos', 'S', 'A', 'B', 'C', 'D'].map(f => {
+    const cuantos = f === 'Todos' ? autos.length : autos.filter(a => a.rango === f).length;
+    const b = el('button', {textContent: f + ' ' + cuantos, onclick: () => { filtro = f; dibujar(); }});
+    b.setAttribute('aria-pressed', f === filtro);
+    return b;
+  }));
+
+  const lista = autos.filter(a => filtro === 'Todos' || a.rango === filtro).sort((a, b) => b.cuando - a.cuando);
+  const ejemplo = listo && !autos.length;
+  $('grilla').replaceChildren(...(ejemplo ? [ficha({marca:'Torino', modelo:'380 W', anios:'Ejemplo, no suma', rango:'A', ejemplo:true})] : lista.map(ficha)));
+  $('vacio').hidden = listo && lista.length > 0;
+  $('vacio').textContent = !listo ? 'Abriendo tu garage…'
+    : ejemplo ? 'Tu garage está vacío. Salí a la calle y tocá "Cazar un auto".'
+    : 'Todavía no cazaste ningún auto de rango ' + filtro + '.';
+}
+
+function ficha(a){
+  const b = el('button', {className:'ficha', onclick: () => { if (!a.ejemplo) abrirFicha(a); }},
+    imagen(a), el('span', {className:'patente', textContent:a.rango}),
+    el('span', {className:'datos'}, el('b', {textContent:a.marca + ' ' + a.modelo}), el('span', {textContent:a.anios || a.color || ''})));
+  b.style.setProperty('--r', `var(--${a.rango})`);
+  return b;
+}
+
+function abrir(rango, ...hijos){
+  const d = $('dialogo');
+  d.style.setProperty('--r', rango ? `var(--${rango})` : 'var(--borde)');
+  d.replaceChildren(...hijos);
+  if (!d.open) d.showModal();
+  d.classList.remove('revelar'); void d.offsetWidth; d.classList.add('revelar');
+}
+const boton = (texto, onclick, principal) => el('button', {textContent:texto, onclick, className: principal ? 'principal' : ''});
+
+function abrirFicha(a, titular){
+  const stat = (t, v) => v ? el('div', {}, el('dt', {textContent:t}), el('dd', {textContent:v})) : null;
+  let seguro = false;
+  const soltar = boton('Soltar', async () => {
+    if (!seguro){ seguro = true; soltar.textContent = 'Tocá de nuevo para borrarlo'; return; }
+    soltar.disabled = true;
+    try { await guardado.borrar(a); $('dialogo').close(); }
+    catch { soltar.disabled = false; soltar.textContent = 'No se pudo borrar. Probá de nuevo'; }
+  });
+  abrir(a.rango, imagen(a), el('div', {className:'cuerpo'},
+    titular && el('p', {textContent:titular}),
+    el('div', {className:'rango', textContent:`Rango ${a.rango} · ${RANGOS[a.rango].nombre} · +${RANGOS[a.rango].puntos}`}),
+    el('h2', {textContent:a.marca + ' ' + a.modelo}),
+    el('dl', {},
+      stat('Años', a.anios), stat('Versión', a.version), stat('Tipo', a.tipo), stat('Color', a.color),
+      stat('Potencia aprox.', a.potencia_cv ? a.potencia_cv + ' CV' : ''),
+      stat('Velocidad máx. aprox.', a.velocidad_max_kmh ? a.velocidad_max_kmh + ' km/h' : ''),
+      stat('Rareza', a.rareza + ' / 100'), stat('Cazado', new Date(a.cuando).toLocaleDateString('es-AR'))),
+    a.dato && el('p', {textContent:a.dato}),
+    a.confianza !== 'alta' && el('p', {className:'vacio', textContent:'No estoy del todo seguro del modelo. Si está mal, soltalo y sacá otra foto de frente o de costado.'}),
+    el('div', {className:'botones'}, boton('Listo', () => $('dialogo').close(), true), soltar)));
+}
+
+function mensaje(titulo, texto, foto){
+  abrir(null, foto && el('img', {className:'foto', src:foto, alt:'Tu foto'}),
+    el('div', {className:'cuerpo'}, el('h2', {textContent:titulo}), el('p', {textContent:texto}),
+      el('div', {className:'botones'}, boton('Entendido', () => $('dialogo').close(), true))));
+}
+
+async function achicar(archivo, lado, calidad){
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, lado / Math.max(img.width, img.height));
+    const c = el('canvas', {width:Math.round(img.width * k), height:Math.round(img.height * k)});
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('canvas')), 'image/jpeg', calidad));
+  } finally { URL.revokeObjectURL(url); }
+}
+const aDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+
+async function cazar(archivo){
+  $('capturar').classList.add('ocupado');
+  const control = new AbortController();
+  let previa = '';
+  try {
+    let foto;
+    try { foto = await achicar(archivo, 1280, .82); }
+    catch { mensaje('No pude abrir la foto', 'Probá con una foto JPG o PNG.'); return; }
+    previa = await aDataUrl(await achicar(foto, 640, .7));
+    abrir(null, el('div', {className:'escaneo'}, el('img', {className:'foto', src:previa, alt:'Tu foto'})),
+      el('div', {className:'cuerpo'}, el('h2', {textContent:'Identificando…'}), el('p', {textContent:'Puede tardar unos segundos.'}),
+        el('div', {className:'botones'}, boton('Cancelar', () => $('dialogo').close()))));
+    $('dialogo').onclose = () => control.abort();
+
+    const r = await sample.json(PEDIDO, {images:foto, signal:control.signal, cache:false});
+    $('dialogo').onclose = null;
+    if (!r || !r.hay_auto) return mensaje('No encontré un auto', r?.motivo || 'Acercate un poco y que se vea entero.', previa);
+    if (!r.foto_real) return mensaje('Ese no vale', r.motivo || 'Solo cuentan autos de verdad.', previa);
+    if (!r.marca || !r.modelo) return mensaje('No pude reconocerlo', 'Sacalo de frente o de costado, con más luz.', previa);
+
+    const marca = String(r.marca), modelo = String(r.modelo), color = String(r.color || '');
+    const repetido = autos.find(a => clave(a) === clave({marca, modelo}) && a.color.toLowerCase() === color.toLowerCase());
+    if (repetido) return abrirFicha(repetido, 'Ya lo tenías en tu garage, así que no suma de nuevo.');
+
+    const rareza = Math.max(0, Math.min(100, Math.round(Number(r.rareza) || 0)));
+    const auto = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), cuando: Date.now(),
+      marca, modelo, color, rareza, rango: rangoDe(rareza),
+      version: String(r.version || ''), anios: String(r.anios || ''), tipo: String(r.tipo || ''),
+      potencia_cv: Number(r.potencia_cv) || 0, velocidad_max_kmh: Number(r.velocidad_max_kmh) || 0,
+      confianza: String(r.confianza || ''), dato: String(r.dato || '')
+    };
+    let guardada;
+    try { guardada = await guardado.agregar(auto, foto, previa); }
+    catch { return mensaje('No se pudo guardar', `Era un ${marca} ${modelo}, pero no quedó en tu garage. Revisá la conexión y volvé a sacar la foto.`, previa); }
+    abrirFicha(guardada, '¡Atrapado! Ya está en tu garage.');
+  } catch (e) {
+    $('dialogo').onclose = null;
+    if (e.code === 'cancelled') return;
+    const textos = {
+      rate_limited: 'Llegaste al límite de uso por ahora. Probá más tarde.',
+      not_granted: 'Para reconocer autos tenés que permitir que la app use Claude. Recargá la página y aceptá.',
+      session_expired: 'Se venció tu sesión. Volvé a entrar a Claude.',
+      image_rejected: 'Esa imagen no se puede usar. Probá con otra.',
+      refused: 'No se puede analizar esa foto. Probá con otra.'
+    };
+    mensaje('No pude identificarlo', textos[e.code] || 'Falló la conexión o la respuesta. Probá de nuevo.', previa);
+  } finally {
+    $('capturar').classList.remove('ocupado');
+  }
+}
+
+for (const id of ['camara', 'galeria']) $(id).onchange = e => {
+  const archivo = e.target.files[0]; e.target.value = '';
+  if (archivo) cazar(archivo);
+};
+
+function enNavegador(){
+  try { autos = JSON.parse(localStorage.getItem(LOCAL)) || []; } catch {}
+  const escribir = lista => { localStorage.setItem(LOCAL, JSON.stringify(lista)); autos = lista; dibujar(); };
+  listo = true;
+  return {
+    async agregar(a, foto, previa){ const n = {...a, miniatura:previa}; escribir([...autos, n]); return n; },
+    async borrar(a){ escribir(autos.filter(x => x.id !== a.id)); }
+  };
+}
+
+async function enLaNube(db, user, assets){
+  const uid = await user.id();
+  const col = db.collection('data/users/' + uid);
+  col.onSnapshot(s => { autos = s.docs.map(d => d.data()).filter(a => RANGOS[a.rango]); listo = true; dibujar(); },
+    () => avisar('No pude cargar tu garage. Recargá la página.'));
+  return {
+    async agregar(a, foto){
+      const n = {...a};
+      if (assets) { try { n.fotoId = (await assets.upload(foto)).id; } catch { avisar('El auto se guardó, pero la foto no se pudo subir.'); } }
+      await db.doc(`data/users/${uid}/${n.id}`).set(n);
+      return n;
+    },
+    async borrar(a){
+      await db.doc(`data/users/${uid}/${a.id}`).delete();
+      if (a.fotoId && assets) assets.delete(a.fotoId).catch(() => {});
+    }
+  };
+}
+
+(async function iniciar(){
+  dibujar();
+  const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  const [db, user, assets, s] = await Promise.all([usar('db'), usar('user'), usar('assets'), usar('sample')]);
+  try { guardado = db && user ? await enLaNube(db, user, assets) : null; } catch { guardado = null; }
+  if (!guardado){ guardado = enNavegador(); }
+  dibujar();
+  sample = s;
+  const limites = sample ? await sample.limits().catch(() => null) : null;
+  if (limites?.images) $('capturar').classList.remove('ocupado');
+  else avisar('Desde acá no se pueden reconocer fotos. Abrí el juego en claude.ai con tu cuenta.');
+})();
+</script>
+</body>
+</html>
