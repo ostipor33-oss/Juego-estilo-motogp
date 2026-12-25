@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
         if (estado != null) fotoNueva = estado.getParcelable("foto");
         web = new WebView(this);
         setContentView(web);
-        web.setBackgroundColor(0xFF15181D);
+        web.setBackgroundColor(0xFFF4EDE0);
         WebSettings ajustes = web.getSettings();
         ajustes.setJavaScriptEnabled(true);
         ajustes.setDomStorageEnabled(true);

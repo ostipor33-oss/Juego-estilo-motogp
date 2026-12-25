@@ -5,57 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cazautos</title>
 <meta name="claude:search" content="Juego de coleccionar autos reales. Le sacás una foto a un auto, Claude reconoce marca y modelo, le pone un rango de rareza y lo suma a tu garage. Un juego de cazar y coleccionar autos en la calle.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Jost:wght@300;400;500&display=swap">
 <style>
-/* Garage de noche: asfalto, línea amarilla de ruta, fichas con patente de rango */
+/* Salón privado: beige marfil, verde salvia y oro viejo; fichas enmarcadas como piezas de colección */
 :root{
-  color-scheme:dark;
-  --asfalto:#15181d; --chapa:#20252d; --borde:#343b46; --texto:#eef1f4; --suave:#9aa5b3; --linea:#ffcc1d;
-  --D:#8c97a6; --C:#4fbf7a; --B:#3ea6ff; --A:#c178ff; --S:#ffb020;
-  --titulo:'Barlow Condensed','Arial Narrow',sans-serif; --cuerpo:'Barlow',system-ui,sans-serif;
+  color-scheme:light;
+  --marfil:#f4ede0; --crema:#fbf7ee; --verde:#2f4a3c; --salvia:#b9cbb3; --salvia-suave:#dfe8d8;
+  --oro:#c2a366; --oro-claro:#e8d7a8; --oro-texto:#80652a; --texto:#2b332c; --suave:#6b7065;
+  --D:#d8cfbd; --C:#cddcc3; --B:#a9cdbb; --A:#7fae97; --S:#e3c878;
+  --titulo:'Cormorant Garamond',Georgia,serif; --cuerpo:'Jost',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--asfalto);color:var(--texto);font:16px/1.45 var(--cuerpo);padding-bottom:110px}
-.hoja{max-width:720px;margin:0 auto;padding:16px}
-h1,h2,h3{font-family:var(--titulo);margin:0;line-height:1.05;text-wrap:balance}
-h1{font-size:38px;font-weight:800;text-transform:uppercase}
-header{display:flex;justify-content:space-between;align-items:end;gap:12px}
-.nivel{text-align:right;font-family:var(--titulo);font-size:20px;font-variant-numeric:tabular-nums}
-.nivel small{display:block;font-family:var(--cuerpo);font-size:13px;color:var(--suave)}
-.barra{height:6px;background:var(--chapa);margin:10px 0 0;border-radius:3px;overflow:hidden}
-.barra i{display:block;height:100%;width:0;background:var(--linea)}
-.ruta{height:4px;margin:16px 0;background:repeating-linear-gradient(90deg,var(--linea) 0 28px,transparent 28px 46px)}
-.aviso{background:var(--chapa);border-left:4px solid var(--linea);padding:10px 12px;margin:0 0 14px;border-radius:4px}
-.filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--chapa);border:1px solid var(--borde);border-radius:8px;padding:8px 14px}
-button:focus-visible,label:focus-within{outline:3px solid var(--linea);outline-offset:2px}
-.filtros button[aria-pressed=true]{background:var(--linea);border-color:var(--linea);color:#15181d;font-weight:700}
-.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.ficha{padding:0;overflow:hidden;text-align:left;border:2px solid var(--r);display:flex;flex-direction:column;position:relative;min-width:0}
-.foto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#0d0f12}
-.datos{padding:8px 10px 10px}
-.datos b{display:block;font-family:var(--titulo);font-size:20px;line-height:1.05;overflow-wrap:anywhere}
-.datos span{font-size:13px;color:var(--suave)}
-.patente{position:absolute;top:6px;left:6px;background:var(--r);color:#101216;font:800 22px/1 var(--titulo);padding:5px 9px 4px;border-radius:5px;border:2px solid #101216}
-.vacio{color:var(--suave);margin:14px 0 0}
-.capturar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;background:linear-gradient(transparent,var(--asfalto) 35%);display:flex;justify-content:center;gap:8px}
-.capturar label{flex:1;max-width:240px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--linea);color:#15181d;border-radius:12px;font:800 22px var(--titulo);text-transform:uppercase;padding:15px 24px;text-align:center}
-.capturar label.otra{background:var(--chapa);color:var(--texto);border:2px solid var(--linea)}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,var(--crema),var(--marfil));color:var(--texto);font:400 16px/1.5 var(--cuerpo);padding-bottom:120px}
+.hoja{max-width:720px;margin:0 auto;padding:22px 18px}
+h1,h2{font-family:var(--titulo);font-weight:600;margin:0;line-height:1.1;text-wrap:balance;color:var(--verde)}
+header{text-align:center}
+h1{font-size:44px;letter-spacing:.14em;text-transform:uppercase;text-indent:.14em}
+.nivel{margin-top:6px;font-family:var(--titulo);font-size:21px;font-style:italic;color:var(--oro-texto);font-variant-numeric:tabular-nums}
+.nivel small{display:block;font:300 13px var(--cuerpo);letter-spacing:.06em;color:var(--suave)}
+.barra{height:4px;max-width:240px;margin:12px auto 0;background:var(--salvia-suave);border-radius:4px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--oro),var(--oro-claro),var(--oro))}
+.filete{display:flex;align-items:center;gap:10px;margin:18px 0}
+.filete::before,.filete::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--oro),transparent)}
+.filete i{width:8px;height:8px;border:1px solid var(--oro);transform:rotate(45deg)}
+.aviso{background:var(--crema);border:1px solid var(--oro);padding:10px 14px;margin:0 0 14px;border-radius:12px}
+.filtros{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:18px}
+.filtros button{padding:6px 11px;font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--crema);border:1px solid var(--oro-claro);border-radius:999px;padding:7px 15px}
+button:focus-visible,label:focus-within{outline:3px solid var(--verde);outline-offset:2px}
+.filtros button[aria-pressed=true]{background:var(--verde);border-color:var(--verde);color:var(--crema)}
+.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.ficha{padding:6px;overflow:hidden;text-align:left;border:1px solid var(--oro);border-radius:16px;box-shadow:0 0 0 3px var(--crema),0 0 0 4px var(--oro-claro),0 10px 24px #2f4a3c1c;display:flex;flex-direction:column;position:relative;min-width:0;background:var(--crema)}
+.foto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--salvia-suave)}
+.ficha .foto{border-radius:11px}
+.datos{padding:9px 6px 5px;text-align:center}
+.datos b{display:block;font:600 21px/1.1 var(--titulo);color:var(--verde);overflow-wrap:anywhere}
+.datos span{font-size:12px;letter-spacing:.06em;color:var(--suave)}
+.patente{position:absolute;top:12px;left:12px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--r);color:var(--verde);font:700 21px var(--titulo);border:1px solid var(--oro);box-shadow:0 0 0 2px var(--crema)}
+.vacio{color:var(--suave);text-align:center;margin:14px 0 0}
+.grilla:empty+.vacio{margin:0;padding:38px 24px;border:1px solid var(--oro-claro);border-radius:20px;background:var(--crema);font:italic 500 22px/1.35 var(--titulo);color:var(--verde)}
+.capturar{position:fixed;left:0;right:0;bottom:0;padding:18px 16px 18px;background:linear-gradient(transparent,var(--marfil) 40%);display:flex;justify-content:center;gap:12px}
+.capturar label{flex:1;max-width:240px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--verde);color:var(--oro-claro);border:1px solid var(--oro);box-shadow:inset 0 0 0 3px var(--verde),inset 0 0 0 4px #c2a36688,0 8px 20px #2f4a3c33;border-radius:999px;font:600 20px/1.15 var(--titulo);letter-spacing:.04em;padding:15px 18px;text-align:center}
+.capturar label.otra{background:var(--crema);color:var(--verde);box-shadow:inset 0 0 0 3px var(--crema),inset 0 0 0 4px #c2a36666,0 8px 20px #2f4a3c1f}
 .capturar input{position:absolute;opacity:0;width:1px;height:1px}
 .capturar.ocupado{opacity:.45;pointer-events:none}
-dialog{width:min(440px,calc(100% - 24px));background:var(--chapa);color:var(--texto);border:2px solid var(--r,var(--borde));border-radius:14px;padding:0;max-height:92%}
-dialog::backdrop{background:#000c}
-dialog .cuerpo{padding:14px 16px 18px}
-dialog h2{font-size:30px;font-weight:800;overflow-wrap:anywhere}
-.rango{color:var(--r);font:800 24px var(--titulo);text-transform:uppercase}
-dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-dt{font-size:12px;color:var(--suave)} dd{margin:0;font:600 21px var(--titulo);overflow-wrap:anywhere}
-.botones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.botones .principal{background:var(--linea);color:#15181d;border-color:var(--linea);font-weight:700}
+dialog{width:min(440px,calc(100% - 24px));background:var(--crema);color:var(--texto);border:1px solid var(--oro);border-radius:22px;padding:0;max-height:92%;box-shadow:0 24px 60px #1d2f2666}
+dialog::backdrop{background:#24372dcc}
+dialog .cuerpo{padding:16px 20px 22px;text-align:center}
+dialog h2{font-size:34px;overflow-wrap:anywhere}
+.rango{display:inline-block;margin-bottom:8px;padding:3px 14px;border-radius:999px;background:var(--r);border:1px solid var(--oro);color:var(--verde);font:600 17px var(--titulo)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;padding:14px 0;border-block:1px solid var(--oro-claro)}
+dt{font-size:12px;letter-spacing:.06em;color:var(--suave)} dd{margin:0;font:600 22px var(--titulo);color:var(--verde);overflow-wrap:anywhere}
+.botones{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.botones .principal{background:var(--verde);color:var(--oro-claro);border-color:var(--oro)}
+input{font:inherit;color:var(--texto);background:#fff;border:1px solid var(--oro);border-radius:12px}
 .escaneo{position:relative;overflow:hidden}
-.escaneo::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--linea);box-shadow:0 0 18px 6px #ffcc1d88;animation:barrer 1.4s ease-in-out infinite alternate}
-@keyframes barrer{from{top:0}to{top:calc(100% - 3px)}}
-@keyframes entrar{from{transform:scale(.85);opacity:.3}}
+.escaneo::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--oro);box-shadow:0 0 18px 6px #e8d7a8aa;animation:barrer 1.4s ease-in-out infinite alternate}
+@keyframes barrer{from{top:0}to{top:calc(100% - 2px)}}
+@keyframes entrar{from{transform:scale(.92);opacity:.3}}
 dialog.revelar{animation:entrar .35s ease-out}
 @media (prefers-reduced-motion:reduce){.escaneo::after,dialog.revelar{animation:none}}
 </style>
@@ -67,7 +74,7 @@ dialog.revelar{animation:entrar .35s ease-out}
     <div class="nivel"><span id="nivel">Nivel 1</span><small id="puntos">0 puntos</small></div>
   </header>
   <div class="barra"><i id="progreso"></i></div>
-  <div class="ruta"></div>
+  <div class="filete" aria-hidden="true"><i></i></div>
   <p class="aviso" id="aviso" hidden></p>
   <div class="filtros" id="filtros"></div>
   <div class="grilla" id="grilla"></div>
@@ -103,7 +110,7 @@ const clave = a => (a.marca + ' ' + a.modelo).toLowerCase().replace(/[^\p{L}\p{N
 
 let autos = [], filtro = 'Todos', sample = null, guardado = null, listo = false;
 
-const SILUETA = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="#0d0f12"/><path fill="#343b46" d="M14 58l6-13 16-3 13-13h27l15 13 14 4 3 12h-9a10 10 0 00-20 0H45a10 10 0 00-20 0z"/><circle cx="35" cy="60" r="7" fill="#9aa5b3"/><circle cx="89" cy="60" r="7" fill="#9aa5b3"/></svg>');
+const SILUETA = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="#dfe8d8"/><path fill="#2f4a3c" d="M14 58l6-13 16-3 13-13h27l15 13 14 4 3 12h-9a10 10 0 00-20 0H45a10 10 0 00-20 0z"/><circle cx="35" cy="60" r="7" fill="#c2a366"/><circle cx="89" cy="60" r="7" fill="#c2a366"/></svg>');
 const fotoDe = a => a.miniatura || (a.fotoId ? '/_blob/' + a.fotoId : SILUETA);
 const imagen = a => { const i = el('img', {className:'foto', alt:a.marca + ' ' + a.modelo, src:fotoDe(a)}); i.onerror = () => { i.onerror = null; i.src = SILUETA; }; return i; };
 
@@ -125,16 +132,15 @@ function dibujar(){
   }));
 
   const lista = autos.filter(a => filtro === 'Todos' || a.rango === filtro).sort((a, b) => b.cuando - a.cuando);
-  const ejemplo = listo && !autos.length;
-  $('grilla').replaceChildren(...(ejemplo ? [ficha({marca:'Torino', modelo:'380 W', anios:'Ejemplo, no suma', rango:'A', ejemplo:true})] : lista.map(ficha)));
+  $('grilla').replaceChildren(...lista.map(ficha));
   $('vacio').hidden = listo && lista.length > 0;
   $('vacio').textContent = !listo ? 'Abriendo tu garage…'
-    : ejemplo ? 'Tu garage está vacío. Salí a la calle y tocá "Cazar un auto".'
+    : !autos.length ? 'Tu garage está vacío. Salí a la calle y tocá "Cazar un auto".'
     : 'Todavía no cazaste ningún auto de rango ' + filtro + '.';
 }
 
 function ficha(a){
-  const b = el('button', {className:'ficha', onclick: () => { if (!a.ejemplo) abrirFicha(a); }},
+  const b = el('button', {className:'ficha', onclick: () => abrirFicha(a)},
     imagen(a), el('span', {className:'patente', textContent:a.rango}),
     el('span', {className:'datos'}, el('b', {textContent:a.marca + ' ' + a.modelo}), el('span', {textContent:a.anios || a.color || ''})));
   b.style.setProperty('--r', `var(--${a.rango})`);
@@ -143,7 +149,7 @@ function ficha(a){
 
 function abrir(rango, ...hijos){
   const d = $('dialogo');
-  d.style.setProperty('--r', rango ? `var(--${rango})` : 'var(--borde)');
+  d.style.setProperty('--r', rango ? `var(--${rango})` : 'var(--oro)');
   d.replaceChildren(...hijos.filter(Boolean));
   if (!d.open) d.showModal();
   d.classList.remove('revelar'); void d.offsetWidth; d.classList.add('revelar');

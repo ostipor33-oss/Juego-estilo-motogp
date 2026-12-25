@@ -82,7 +82,7 @@
         + '<p>Para reconocer autos, la app necesita tu propia clave. Se guarda solo en este celular.</p>'
         + '<p><b>Google Gemini:</b> entrá a aistudio.google.com/apikey y creá una. Tiene un plan gratis con límites.</p>'
         + '<p><b>Claude:</b> se crea en platform.claude.com y se paga por uso.</p>'
-        + '<input id="clave" type="password" autocomplete="off" aria-label="Tu clave" placeholder="Pegá tu clave acá" style="width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--borde);background:var(--asfalto);color:var(--texto)">'
+        + '<input id="clave" type="password" autocomplete="off" aria-label="Tu clave" placeholder="Pegá tu clave acá" style="width:100%;padding:11px 14px">'
         + '<div class="botones"><button class="principal" value="ok">Guardar</button><button value="no">Cerrar</button></div></form>';
       ventana.onclose = () => { if (ventana.returnValue === 'ok') localStorage.setItem(CLAVE, ventana.querySelector('#clave').value.trim()); };
       document.body.append(ventana);
@@ -94,8 +94,8 @@
 
   addEventListener('DOMContentLoaded', () => {
     const boton = document.createElement('button');
-    boton.textContent = 'Clave de IA'; boton.onclick = pedirClave; boton.style.marginBottom = '14px';
-    document.querySelector('.ruta').after(boton);
+    boton.textContent = 'Clave de IA'; boton.onclick = pedirClave; boton.style.cssText = 'display:block;margin:0 auto 16px';
+    document.querySelector('.filete').after(boton);
     if (!leerClave()) pedirClave();
   });
 })();
