@@ -100,7 +100,6 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter(Boolean)); return n; };
 const rangoDe = r => r >= 82 ? 'S' : r >= 65 ? 'A' : r >= 45 ? 'B' : r >= 25 ? 'C' : 'D';
 const clave = a => (a.marca + ' ' + a.modelo).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const LOCAL = 'cazautos.autos';
 
 let autos = [], filtro = 'Todos', sample = null, guardado = null, listo = false;
 
@@ -263,7 +262,7 @@ async function cazar(archivo){
       image_rejected: 'Esa imagen no se puede usar. Probá con otra.',
       refused: 'No se puede analizar esa foto. Probá con otra.'
     };
-    mensaje('No pude identificarlo', textos[e.code] || 'Falló la conexión o la respuesta. Probá de nuevo.', previa);
+    mensaje('No pude identificarlo', e.texto || textos[e.code] || 'Falló la conexión o la respuesta. Probá de nuevo.', previa);
   } finally {
     $('capturar').classList.remove('ocupado');
   }
@@ -279,13 +278,17 @@ for (const id of ['camara', 'galeria']) $(id).onchange = async e => {
   }
 };
 
-function enNavegador(){
-  try { autos = JSON.parse(localStorage.getItem(LOCAL)) || []; } catch {}
-  const escribir = lista => { localStorage.setItem(LOCAL, JSON.stringify(lista)); autos = lista; dibujar(); };
-  listo = true;
+// Sin base de datos (APK o navegador suelto) el garage se guarda en IndexedDB, que tiene mucho más lugar que localStorage.
+async function enNavegador(){
+  const esperar = p => new Promise((ok, mal) => { p.onsuccess = () => ok(p.result); p.onerror = () => mal(p.error); });
+  const pedido = indexedDB.open('cazautos', 1);
+  pedido.onupgradeneeded = () => pedido.result.createObjectStore('autos', {keyPath:'id'});
+  const base = await esperar(pedido);
+  const tabla = modo => base.transaction('autos', modo).objectStore('autos');
+  autos = await esperar(tabla('readonly').getAll()); listo = true;
   return {
-    async agregar(a, foto, previa){ const n = {...a, miniatura:previa}; escribir([...autos, n]); return n; },
-    async borrar(a){ escribir(autos.filter(x => x.id !== a.id)); }
+    async agregar(a, foto, previa){ const n = {...a, miniatura:previa}; await esperar(tabla('readwrite').put(n)); autos = [...autos, n]; dibujar(); return n; },
+    async borrar(a){ await esperar(tabla('readwrite').delete(a.id)); autos = autos.filter(x => x.id !== a.id); dibujar(); }
   };
 }
 
@@ -313,7 +316,7 @@ async function enLaNube(db, user, assets){
   const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   const [db, user, assets, s] = await Promise.all([usar('db'), usar('user'), usar('assets'), usar('sample')]);
   try { guardado = db && user ? await enLaNube(db, user, assets) : null; } catch { guardado = null; }
-  if (!guardado){ guardado = enNavegador(); }
+  if (!guardado){ try { guardado = await enNavegador(); } catch { avisar('No pude abrir tu garage en este navegador.'); return; } }
   dibujar();
   sample = s;
   const limites = sample ? await sample.limits().catch(() => null) : null;
