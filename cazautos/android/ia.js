@@ -12,7 +12,7 @@
     if (res.ok) return res.json();
     const cuerpo = await res.json().catch(() => null);
     const motivo = cuerpo?.error?.message || '';
-    if (res.status === 401 || res.status === 403 || /api.?key/i.test(motivo)) throw fallo('clave', 'La clave no funciona. Revisala en el botón "Clave de IA".');
+    if (res.status === 401 || res.status === 403 || /api.?key/i.test(motivo)) throw fallo('clave', 'La clave no funciona. Revisala en el botón "Activar IA".');
     if (res.status === 429) throw fallo('rate_limited', 'Tu clave llegó al límite de uso. Probá más tarde.');
     throw fallo('upstream_error', 'El servicio de IA devolvió un error ' + res.status + '. ' + motivo.slice(0, 160));
   }
@@ -61,6 +61,7 @@
 
   const sample = () => {};
   sample.limits = async () => ({images:{}});
+  sample.listo = () => !!leerClave();
   sample.json = async (pedido, {images, signal} = {}) => {
     const clave = leerClave();
     if (!clave) { pedirClave(); throw fallo('clave', 'Primero cargá tu clave de IA y volvé a sacar la foto.'); }
@@ -79,7 +80,7 @@
     if (!ventana) {
       ventana = document.createElement('dialog');
       ventana.innerHTML = '<form method="dialog" class="cuerpo"><h2>Clave de IA</h2>'
-        + '<p>Para reconocer autos, la app necesita tu propia clave. Se guarda solo en este celular.</p>'
+        + '<p>Es opcional. Con una clave tuya y con internet, la IA reconoce el auto de la foto. Se guarda solo en este celular.</p>'
         + '<p><b>Google Gemini:</b> entrá a aistudio.google.com/apikey y creá una. Tiene un plan gratis con límites.</p>'
         + '<p><b>Claude:</b> se crea en platform.claude.com y se paga por uso.</p>'
         + '<input id="clave" type="password" autocomplete="off" aria-label="Tu clave" placeholder="Pegá tu clave acá" style="width:100%;padding:11px 14px">'
@@ -94,8 +95,7 @@
 
   addEventListener('DOMContentLoaded', () => {
     const boton = document.createElement('button');
-    boton.textContent = 'Clave de IA'; boton.onclick = pedirClave; boton.style.cssText = 'display:block;margin:0 auto 16px';
+    boton.textContent = 'Activar IA (opcional)'; boton.onclick = pedirClave; boton.style.cssText = 'display:block;margin:0 auto 16px';
     document.querySelector('.filete').after(boton);
-    if (!leerClave()) pedirClave();
   });
 })();

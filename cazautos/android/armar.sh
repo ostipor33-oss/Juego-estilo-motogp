@@ -10,6 +10,8 @@ mkdir -p "$T/assets" "$T/clases" "$T/dex"
 cp ia.js "$T/assets/"
 sed '0,/^<script>$/s//<script src="ia.js"><\/script>\n<script>/' ../index.html > "$T/assets/index.html"
 grep -q 'src="ia.js"' "$T/assets/index.html"
+# Las tipografías van adentro del APK para que se vea igual sin internet.
+sed -i -e '/fonts.googleapis.com/{r fuentes.css' -e 'd}' "$T/assets/index.html"
 "$SDK_BUILD_TOOLS/aapt2" compile --dir res -o "$T/res.zip"
 "$SDK_BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A "$T/assets" "$T/res.zip" -o "$T/base.apk"
 javac --release 11 -classpath "$ANDROID_JAR" -d "$T/clases" java/app/cazautos/*.java
