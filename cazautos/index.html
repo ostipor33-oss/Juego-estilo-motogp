@@ -160,6 +160,7 @@ IKA:Torino 68/70,Bergantin 80/40,Estanciera 72/35`.split('\n').flatMap(linea => 
   const [marca, lista] = linea.split(':');
   return lista.split(',').map(x => { const [, modelo, rareza, calidad] = x.match(/^(.*) (\d+)\/(\d+)$/); return {marca, modelo, rareza:+rareza, calidad:+calidad}; });
 });
+const EDICIONES = ['Normal', 'Especial', 'Modificado', 'Único'];
 const normal = t => String(t).normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
 const ALIAS = {vw:'volkswagen', chevy:'chevrolet', mercedes:'mercedesbenz', mercedezbenz:'mercedesbenz', citroën:'citroen'};
 // Primero busca "modelo + versión" (Gol GTI) y después el modelo solo.
@@ -212,7 +213,7 @@ function dibujar(){
 function ficha(a){
   const b = el('button', {className:'ficha', onclick: () => abrirFicha(a)},
     imagen(a), el('span', {className:'patente', textContent:a.rango}),
-    el('span', {className:'datos'}, el('b', {textContent:a.marca + ' ' + a.modelo}), el('span', {textContent:a.anios || a.color || ''})));
+    el('span', {className:'datos'}, el('b', {textContent:a.marca + ' ' + a.modelo}), el('span', {textContent:[a.edicion !== 'Normal' && a.edicion, a.anios || a.color].filter(Boolean).join(' · ')})));
   b.style.setProperty('--r', `var(--${a.rango})`);
   return b;
 }
@@ -248,16 +249,19 @@ function escribirAuto({auto, foto, previa, nota}){
   const guardar = el('button', {type:'submit', className:'principal', textContent:'Guardar'});
   const form = el('form', {className:'cuerpo'}, el('h2', {textContent:auto ? 'Corregir auto' : '¿Qué auto es?'}),
     el('div', {className:'campos'}, campo('Marca', 'f-marca', auto?.marca, 'Ford'), campo('Modelo', 'f-modelo', auto?.modelo, 'Falcon'),
-      campo('Versión (opcional)', 'f-version', auto?.version, 'Sprint'), campo('Color (opcional)', 'f-color', auto?.color, 'Verde')),
+      campo('Versión (opcional)', 'f-version', auto?.version, 'Sprint'),
+      el('label', {textContent:'¿Cómo es esa versión?'}, el('select', {id:'f-edicion'},
+        ...EDICIONES.map(t => el('option', {value:t, textContent:t, selected:t === (auto?.edicion || 'Normal')})))), campo('Color (opcional)', 'f-color', auto?.color, 'Verde')),
     extra, estado, el('div', {className:'botones'}, guardar, el('button', {type:'button', textContent:'Cancelar', onclick:() => $('dialogo').close()})));
   form.onsubmit = async e => {
     e.preventDefault();
     const [marca, modelo, version, color] = ['marca', 'modelo', 'version', 'color'].map(c => $('f-' + c).value.trim());
+    const edicion = $('f-edicion').value;
     if (!marca || !modelo){ estado.textContent = 'Completá la marca y el modelo.'; return; }
     const conocido = buscarEnCatalogo(marca, modelo, version);
     const mismo = auto && normal(auto.marca + auto.modelo + auto.version) === normal(marca + modelo + version);
     let datos;
-    if (mismo) datos = {color};
+    if (mismo) datos = {color, edicion};
     else {
       if (!conocido && (!$('f-rareza').value || !$('f-calidad').value)){
         extra.hidden = false; estado.textContent = 'Ese no está en el catálogo. Elegí las dos opciones y tocá Guardar.'; return;
@@ -266,10 +270,10 @@ function escribirAuto({auto, foto, previa, nota}){
       // Si el catálogo tiene la versión como modelo aparte (Gol GTI), no se repite en el nombre.
       const conVersion = conocido && version && normal(conocido.modelo) === normal(modelo + version);
       datos = {...datosDe({marca:base.marca, modelo:conVersion ? base.modelo : (conocido ? conocido.modelo : modelo), rareza:base.rareza, calidad:base.calidad}),
-        version:conVersion ? '' : version, color, confianza:'alta'};
+        version:conVersion ? '' : version, color, edicion, confianza:'alta'};
     }
     if (!auto){
-      const repetido = autos.find(a => normal(a.marca + a.modelo + a.version + a.color) === normal(datos.marca + datos.modelo + datos.version + color));
+      const repetido = autos.find(a => normal(a.marca + a.modelo + a.version + a.color) === normal(datos.marca + datos.modelo + datos.version + color) && (a.edicion || 'Normal') === edicion);
       if (repetido) return abrirFicha(repetido, 'Ya lo tenías en tu garage, así que no suma de nuevo.');
     }
     guardar.disabled = true;
@@ -309,7 +313,7 @@ function abrirFicha(a, titular){
     el('div', {className:'rango', textContent:`Rango ${a.rango} · ${RANGOS[a.rango].nombre} · +${RANGOS[a.rango].puntos}`}),
     el('h2', {textContent:a.marca + ' ' + a.modelo}),
     el('dl', {},
-      stat('Años', a.anios), stat('Versión', a.version), stat('Tipo', a.tipo), stat('Color', a.color),
+      stat('Años', a.anios), stat('Versión', a.version), stat('Edición', a.edicion), stat('Tipo', a.tipo), stat('Color', a.color),
       stat('Potencia aprox.', a.potencia_cv ? a.potencia_cv + ' CV' : ''),
       stat('Velocidad máx. aprox.', a.velocidad_max_kmh ? a.velocidad_max_kmh + ' km/h' : ''),
       stat('Rareza', a.rareza + ' / 100'), stat('Calidad', (a.calidad ?? a.rareza) + ' / 100'), stat('Cazado', new Date(a.cuando).toLocaleDateString('es-AR'))),
