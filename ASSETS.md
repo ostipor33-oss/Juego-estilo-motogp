@@ -5,7 +5,7 @@ proyecto se anota acá **antes** de commitearlo.
 
 | Asset | Tipo | Autor / Sitio | URL | Licencia | Dónde se usa |
 |---|---|---|---|---|---|
-| _(todavía ninguno)_ | | | | | |
+| Mapa de Miami (costa, calles, aeropuerto, edificios) | datos geográficos | © colaboradores de OpenStreetMap | https://www.openstreetmap.org/copyright | ODbL 1.0 (pide atribución; no es CC0) | `SimuladorVueloMiami/mapa/` |
 
 ## Fuentes aprobadas
 - Poly Haven — https://polyhaven.com — HDRIs, texturas, modelos (CC0)

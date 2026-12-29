@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vuelo Miami</title>
-<meta name="claude:search" content="Simulador de vuelo 3D sobre una Miami estilizada: aeropuerto, Downtown, el puerto, South Beach y Key Biscayne. Se despega, se vuela libre o por un tour de aros, y se aterriza. Funciona con teclado, joystick o pantalla táctil.">
+<meta name="claude:search" content="Simulador de vuelo 3D sobre Miami, con la costa, las calles y los edificios altos de OpenStreetMap: aeropuerto, Downtown, el puerto, South Beach y Key Biscayne. Se despega, se vuela libre o por un tour de aros, y se aterriza. Funciona con teclado, joystick o pantalla táctil.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1b2b;color:#fff;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -14,6 +14,7 @@
   #datos{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:1px 14px;font-variant-numeric:tabular-nums}
   #datos b{text-align:right;font-size:17px}
   #mapa{position:absolute;right:10px;top:10px;width:180px;height:180px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
+  #credito{position:absolute;right:12px;top:176px;font-size:9px;text-shadow:0 0 3px #000}
   #horizonte{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
   #mision{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;max-width:min(360px,calc(100vw - 420px));min-width:150px}
   #aviso{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:26px;font-weight:700;text-shadow:0 2px 8px #000;padding:0 16px}
@@ -37,7 +38,7 @@
   #seguir{width:100%;margin-top:8px;display:none}
   p.ayuda{opacity:.8;line-height:1.5;font-size:13px}
   @media (max-width:620px),(max-height:520px){
-    #mapa{width:110px;height:110px}#botones{top:128px}#botones button{padding:5px 8px;font-size:12px}
+    #mapa{width:110px;height:110px}#credito{top:108px}#botones{top:128px}#botones button{padding:5px 8px;font-size:12px}
     #datos{font-size:12px}#datos b{font-size:13px}#horizonte{width:74px;height:74px}
     #mision{max-width:calc(100vw - 320px);font-size:11px;padding:4px 6px}#aviso{top:36%;font-size:19px}#palanca{transform:scale(.8);transform-origin:left bottom}
     #gas{height:140px}
@@ -56,6 +57,7 @@
     <span>Potencia</span><b id="dGas">0%</b>
   </div>
   <canvas id="mapa" width="360" height="360"></canvas>
+  <div id="credito">© OpenStreetMap</div>
   <div id="mision" class="caja"></div>
   <div id="aviso"></div>
   <canvas id="horizonte" width="220" height="220"></canvas>
@@ -88,7 +90,8 @@
       <b>Teclado:</b> flechas o WASD = palanca · Shift / Ctrl (o E / Q) = más / menos potencia · Z / X = timón · Espacio = freno · C = cámara · R = reiniciar.<br>
       <b>Joystick:</b> stick izquierdo = palanca · gatillos = potencia · LB / RB = timón.<br>
       <b>Para despegar:</b> potencia al máximo y, pasando los 120 km/h, tirá de la palanca suave.<br>
-      <b>Para aterrizar:</b> bajá a unos 130 km/h, con poca potencia, alas derechas y tocá la pista despacio.
+      <b>Para aterrizar:</b> bajá a unos 130 km/h, con poca potencia, alas derechas y tocá la pista despacio.<br>
+      Mapa: datos © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:#9fe8dc">OpenStreetMap</a> (ODbL).
     </p>
   </div>
 </div>
@@ -132,47 +135,42 @@ const cielo = new THREE.Mesh(new THREE.SphereGeometry(30000, 24, 16), new THREE.
 }));
 scene.add(cielo);
 
-/* ---------- Geografía (x = este, z = sur, metros) ---------- */
-const TIERRAS = [
-  // continente
-  [[-14000,-10000],[300,-10000],[220,-5000],[80,-2500],[0,-900],[120,-200],[220,900],[-100,1800],[-500,3000],[-900,4500],[-1300,10000],[-14000,10000]],
-  // Miami Beach
-  [[2700,-10000],[3500,-10000],[3620,-3000],[3480,0],[3150,1700],[2800,1760],[2450,900],[2500,-500],[2800,-2500],[2600,-5000]],
-  // Puerto (Dodge Island)
-  [[450,-230],[1750,-120],[1950,120],[1700,230],[500,110]],
-  // Watson Island
-  [[650,-800],[950,-760],[980,-500],[680,-470]],
-  // Virginia Key
-  [[1100,2450],[1650,2500],[1950,3050],[1600,3350],[1150,3000]],
-  // Key Biscayne
-  [[1700,3650],[2350,3550],[2520,4400],[2450,5300],[2100,6200],[1900,6100],[1850,4900]]
-];
-function enPoligono(x,z,p){
-  let dentro=false;
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [xi,zi]=p[i], [xj,zj]=p[j];
-    if((zi>z)!==(zj>z) && x < (xj-xi)*(z-zi)/(zj-zi)+xi) dentro=!dentro;
+/* ---------- Mapa real (OpenStreetMap). x = este, z = sur, en metros ---------- */
+const LAT0=25.7743, LON0=-80.1870, KX=111320*Math.cos(25.77*Math.PI/180), KY=110574;
+const ll=(lat,lon)=>[(lon-LON0)*KX, -(lat-LAT0)*KY];
+const imagen=src=>new Promise((ok,mal)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>mal(new Error(src)); i.src=src; });
+let MAPA, imgAlturas, imgSuelo;
+try{
+  MAPA=await (await fetch('mapa/mapa.json')).json();
+  [imgAlturas, ...imgSuelo]=await Promise.all(['mapa/alturas.png', ...MAPA.baldosas.map(b=>`mapa/suelo_${b.i}_${b.j}.jpg`)].map(imagen));
+}catch(e){ $('volar').textContent='No se pudo cargar el mapa. Recargá la página.'; throw e; }
+const [MX0,MZ0,MX1,MZ1]=MAPA.marco;
+// máscara de 10 m: 0 agua, 80 tierra, 160 puente, 240 pavimento
+const AN=imgAlturas.width, AL=imgAlturas.height, mascara=new Uint8Array(AN*AL);
+{
+  const c=document.createElement('canvas'); c.width=AN; c.height=512;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  for(let y=0;y<AL;y+=512){
+    g.clearRect(0,0,AN,512); g.drawImage(imgAlturas,0,-y);
+    const d=g.getImageData(0,0,AN,Math.min(512,AL-y)).data;
+    for(let i=0;i<d.length/4;i++) mascara[y*AN+i]=d[i*4];
   }
-  return dentro;
 }
-const PUENTES = [
-  {p:[[60,-620],[800,-610],[2580,140]], a:34},   // MacArthur
-  {p:[[60,-1750],[2720,-1750]], a:16},           // Venetian
-  {p:[[120,-3650],[2760,-3650]], a:30},          // Julia Tuttle
-  {p:[[-200,1900],[700,2250],[1250,2600],[1700,3200],[1950,3800]], a:28} // Rickenbacker
-];
+const pares=a=>{ const r=[]; for(let i=0;i<a.length;i+=2) r.push([a[i],a[i+1]]); return r; };
+const PISTAS=MAPA.pistas.map(([ref,c])=>({ref,p:pares(c)}));
 function distSegmento(x,z,a,b){
   const dx=b[0]-a[0], dz=b[1]-a[1];
-  const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);
+  const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);
   return Math.hypot(x-a[0]-dx*t, z-a[1]-dz*t);
 }
+const enPista=(x,z)=>PISTAS.some(u=>u.p.some((b,i)=>i&&distSegmento(x,z,u.p[i-1],b)<30));
 const ALTO_TIERRA = 2;
-const PISTAS = [{x1:-5700,x2:-3300,z:-900,a:70},{x1:-5500,x2:-3500,z:-250,a:55}];
-const enPista = (x,z) => PISTAS.some(p=>x>p.x1&&x<p.x2&&Math.abs(z-p.z)<p.a/2);
 function alturaSuelo(x,z){
-  if(TIERRAS.some(p=>enPoligono(x,z,p))) return ALTO_TIERRA;
-  for(const u of PUENTES) for(let i=1;i<u.p.length;i++) if(distSegmento(x,z,u.p[i-1],u.p[i])<u.a/2) return 5;
-  return null; // agua
+  if(x<MX0) return ALTO_TIERRA;          // Everglades
+  if(x>=MX1) return null;                // Atlántico
+  const u=Math.min(AN-1,Math.floor((x-MX0)/10)), v=clamp(Math.floor((z-MZ0)/10),0,AL-1);
+  const m=mascara[v*AN+u];
+  return m<40 ? null : (m>130&&m<200) ? 5 : ALTO_TIERRA;
 }
 
 const mat = (color, extra={}) => new THREE.MeshLambertMaterial({color, ...extra});
@@ -186,13 +184,6 @@ function caja(x,y,z,w,h,d,material,rot=0){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
   m.position.set(x,y+h/2,z); m.rotation.y=rot; mundo.add(m); return m;
 }
-function cinta(puntos, ancho, y, material){
-  for(let i=1;i<puntos.length;i++){
-    const a=puntos[i-1], b=puntos[i], dx=b[0]-a[0], dz=b[1]-a[1];
-    caja((a[0]+b[0])/2, y-1, (a[1]+b[1])/2, Math.hypot(dx,dz)+ancho*.5, 1, ancho, material, -Math.atan2(dz,dx));
-  }
-}
-
 /* Agua */
 function lienzo(w,h,dibujar){
   const c=document.createElement('canvas'); c.width=w; c.height=h; dibujar(c.getContext('2d'));
@@ -207,43 +198,57 @@ texAgua.repeat.set(500,500);
 const agua = new THREE.Mesh(new THREE.PlaneGeometry(80000,80000), mat(0x1f93a8,{map:texAgua}));
 agua.rotation.x=-Math.PI/2; mundo.add(agua);
 
-/* Tierra, playas, puentes */
-const texSuelo = lienzo(128,128,g=>{
-  g.fillStyle='#fff'; g.fillRect(0,0,128,128);
-  for(let i=0;i<500;i++){ const v=Math.floor(entre(190,255)); g.fillStyle=`rgb(${v},${v},${v})`; g.fillRect(entre(0,124),entre(0,124),entre(2,7),entre(2,7)); }
+/* Tierra con la textura de calles, parques y playas */
+const maxAni=renderer.capabilities.getMaxAnisotropy();
+MAPA.baldosas.forEach((b,k)=>{
+  const [x0,z0,x1,z1]=b.r;
+  const tex=new THREE.Texture(imgSuelo[k]); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=Math.min(8,maxAni); tex.needsUpdate=true;
+  const material=mat(0xffffff,{map:tex});
+  for(const anillos of b.tierra){
+    const forma=a=>pares(a).map(([x,z])=>new THREE.Vector2(x,-z));
+    const s=new THREE.Shape(forma(anillos[0]));
+    anillos.slice(1).forEach(h=>s.holes.push(new THREE.Path(forma(h))));
+    const g=new THREE.ShapeGeometry(s), pos=g.attributes.position, uv=g.attributes.uv;
+    for(let i=0;i<pos.count;i++) uv.setXY(i,(pos.getX(i)-x0)/(x1-x0),1-(-pos.getY(i)-z0)/(z1-z0));
+    g.rotateX(-Math.PI/2);
+    const m=new THREE.Mesh(g,material); m.position.y=ALTO_TIERRA; mundo.add(m);
+  }
 });
-texSuelo.repeat.set(1/180,1/180);
-const matPasto = mat(0x77935a,{map:texSuelo});
-TIERRAS.forEach(p=>plano(p, ALTO_TIERRA, matPasto));
-// bordes de tierra
-const matBorde = mat(0xcdbb8c);
-TIERRAS.forEach(p=>cinta([...p,p[0]], 14, ALTO_TIERRA-.3, matBorde));
-// Everglades
-plano([[-14000,-10000],[-7600,-10000],[-7000,10000],[-14000,10000]], ALTO_TIERRA+.15, mat(0x4c6b3a,{map:texSuelo}));
-// arena del Atlántico
-const matArena = mat(0xf1dfae);
-plano([[3400,-10000],[3500,-10000],[3620,-3000],[3480,0],[3150,1700],[3040,1500],[3340,0],[3480,-3000]], ALTO_TIERRA+.25, matArena);
-plano([[2260,3650],[2350,3550],[2520,4400],[2450,5300],[2100,6200],[2090,5900],[2360,5200],[2420,4400]], ALTO_TIERRA+.25, matArena);
-const matCalle = mat(0x55585e);
-PUENTES.forEach(u=>cinta(u.p, u.a, 5, matCalle));
-PUENTES.forEach(u=>{ for(let i=1;i<u.p.length;i++){ const a=u.p[i-1],b=u.p[i], n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/120);
-  for(let k=0;k<n;k++){ const x=a[0]+(b[0]-a[0])*k/n, z=a[1]+(b[1]-a[1])*k/n; caja(x,0,z,6,4,6,matBorde); } } });
-// Río Miami
-cinta([[90,230],[-400,300],[-900,150],[-1800,-100],[-3000,-150]], 70, ALTO_TIERRA+.35, mat(0x1f93a8));
-// calles
-for(let z=-7000;z<=5000;z+=500) if(z<-1500||z>100) cinta([[-6900,z],[-850,z]], 12, ALTO_TIERRA+.5, matCalle);
-for(let x=-6500;x<=-900;x+=800){ cinta([[x,-7000],[x,-1500]],12,ALTO_TIERRA+.55,matCalle); cinta([[x,500],[x,4200]],12,ALTO_TIERRA+.55,matCalle); }
-cinta([[2990,-7000],[3000,1400]], 18, ALTO_TIERRA+.6, matCalle); // Collins Ave
+const matLejos=mat(0x8d8f7c), matEver=mat(0x5d6b45);
+MAPA.relleno.forEach(([x0,z0,x1,z1],i)=>plano([[x0,z0],[x1,z0],[x1,z1],[x0,z1]], ALTO_TIERRA-.3, i===MAPA.relleno.length-1?matEver:matLejos));
+const matCalle = mat(0x6a6b70), matBorde=mat(0xbdb8aa);
+// cintas planas (calles, pistas), todas en una sola geometría
+function cintas(lineas, ancho, y, material){
+  const v=[];
+  for(const p of lineas) for(let i=1;i<p.length;i++){
+    const [ax,az]=p[i-1],[bx,bz]=p[i], l=Math.hypot(bx-ax,bz-az); if(l<.5) continue;
+    const ux=(bx-ax)/l, uz=(bz-az)/l, nx=-uz*ancho/2, nz=ux*ancho/2, e=ancho*.25;
+    const c=[[ax-ux*e+nx,az-uz*e+nz],[bx+ux*e+nx,bz+uz*e+nz],[bx+ux*e-nx,bz+uz*e-nz],[ax-ux*e-nx,az-uz*e-nz]];
+    for(const k of [0,2,1,0,3,2]) v.push(c[k][0],y,c[k][1]);
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,material); mundo.add(m); return m;
+}
+// puentes
+for(const a of [...new Set(MAPA.puentes.map(u=>u[0]))]) cintas(MAPA.puentes.filter(u=>u[0]===a).map(u=>pares(u[1])), Math.max(a,11), 5, matCalle);
+MAPA.puentes.forEach(([a,c])=>{ const p=pares(c); for(let i=1;i<p.length;i++){
+  const n=Math.ceil(Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])/110);
+  for(let k=0;k<n;k++){ const x=p[i-1][0]+(p[i][0]-p[i-1][0])*k/n, z=p[i-1][1]+(p[i][1]-p[i-1][1])*k/n; if(alturaSuelo(x,z)!==ALTO_TIERRA) caja(x,0,z,4,4.6,4,matBorde); }
+}});
 
 /* ---------- Edificios (instanciados, con choque) ---------- */
 const obstaculos = new Map(); // grilla 200 m
-function registrar(x,z,w,d,h){
-  const o={x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,h:h+ALTO_TIERRA};
+function registrar(x,z,w,d,h,ang=0){
+  const rad=Math.hypot(w,d)/2, o={x,z,w:w/2,d:d/2,c:Math.cos(ang),s:Math.sin(ang),h:h+ALTO_TIERRA,x1:x-rad,x2:x+rad,z1:z-rad,z2:z+rad};
   for(let i=Math.floor(o.x1/200);i<=Math.floor(o.x2/200);i++) for(let j=Math.floor(o.z1/200);j<=Math.floor(o.z2/200);j++){
     const k=i+','+j; if(!obstaculos.has(k)) obstaculos.set(k,[]); obstaculos.get(k).push(o);
   }
 }
-const chocaEdificio = p => (obstaculos.get(Math.floor(p.x/200)+','+Math.floor(p.z/200))||[]).some(o=>p.x>o.x1-3&&p.x<o.x2+3&&p.z>o.z1-3&&p.z<o.z2+3&&p.y<o.h+1);
+const chocaEdificio = p => (obstaculos.get(Math.floor(p.x/200)+','+Math.floor(p.z/200))||[]).some(o=>{
+  if(p.y>=o.h+1) return false;
+  const dx=p.x-o.x, dz=p.z-o.z;
+  return Math.abs(dx*o.c-dz*o.s)<o.w+2 && Math.abs(dx*o.s+dz*o.c)<o.d+2;
+});
 
 function texVentanas(fondo, vidrio, luces){
   return lienzo(64,64,g=>{
@@ -264,100 +269,97 @@ matEdificio.onBeforeCompile = s => {
     vec2 nuv = abs(normal.y)>.5 ? vec2(.01) : uv*rep;
     vMapUv = nuv; vEmissiveMapUv = nuv;`);
 };
-const listaEd = [];
-function edificio(x,z,w,d,h,color){ listaEd.push({x,z,w,d,h,color}); registrar(x,z,w,d,h); }
-const elegir = a => a[Math.floor(azar()*a.length)];
-const VIDRIOS = [0xbfd9e8,0xd7e6ee,0x9fc3d8,0xf2f2ee,0xe8d9c4,0xa9d6cf];
-function barrio(x1,x2,z1,z2,paso,hMin,hMax,prob,colores,ancho){
-  for(let x=x1;x<x2;x+=paso) for(let z=z1;z<z2;z+=paso){
-    if(azar()>prob) continue;
-    const px=x+entre(-paso,paso)*.15, pz=z+entre(-paso,paso)*.15, w=paso*ancho*entre(.7,1), d=paso*ancho*entre(.7,1);
-    if(![[px-w/2,pz-d/2],[px+w/2,pz+d/2],[px-w/2,pz+d/2],[px+w/2,pz-d/2]].every(([a,b])=>alturaSuelo(a,b)===ALTO_TIERRA)) continue;
-    const h=hMin+Math.pow(azar(),2.2)*(hMax-hMin);
-    edificio(px,pz,w,d,h,elegir(colores));
-  }
-}
-barrio(-750,200,-800,150,95,30,240,.82,VIDRIOS,.55);        // Downtown
-barrio(-750,200,450,1700,100,40,230,.8,VIDRIOS,.5);         // Brickell
-barrio(-600,120,-3200,-900,130,25,170,.6,VIDRIOS,.45);      // Edgewater
-barrio(2850,3420,-7000,-900,110,20,110,.5,[0xffffff,0xf6e3d0,0xd9eef0,0xf7d6dc],.45);
+const VIDRIOS=[0xbfd9e8,0xd7e6ee,0x9fc3d8,0xf2f2ee,0xe8d9c4,0xa9d6cf], CASAS=[0xf5ead8,0xe9d0b8,0xffffff,0xd8e6ea,0xf1c9b0,0xd98e6f], GALPONES=[0xf2f2f0,0xd5d8da,0xc9c3b6];
 const PASTEL=[0xffb3c7,0x9fe8dc,0xfff1a8,0xc9b8ff,0xffc49b,0xaee0ff,0xffffff];
-barrio(3040,3330,-850,1400,70,8,26,.85,PASTEL,.6);          // South Beach art deco
-barrio(2540,2950,-2400,1500,80,6,14,.65,PASTEL,.55);
-barrio(1800,2450,3700,5600,120,6,40,.4,[0xffffff,0xf6e3d0],.4);
-// casas y suburbios
-const CASAS=[0xf5ead8,0xe9d0b8,0xffffff,0xd8e6ea,0xf1c9b0];
-barrio(-6900,-850,-7000,-1550,100,5,13,.45,CASAS,.35);
-barrio(-6900,-850,150,4200,100,5,13,.45,CASAS,.35);
-barrio(-2900,-850,-1500,150,100,5,16,.45,CASAS,.4);
-barrio(-7000,-850,-9000,-7000,180,5,10,.3,CASAS,.3);
+const elegir = a => a[Math.floor(azar()*a.length)];
+const geoCubo=new THREE.BoxGeometry(1,1,1), aux = new THREE.Object3D(), col = new THREE.Color();
+function instancias(lista){
+  const im=new THREE.InstancedMesh(geoCubo, matEdificio, lista.length);
+  lista.forEach(([x,z,w,d,ang,h,color],i)=>{
+    const rad=ang*Math.PI/180;
+    aux.position.set(x,ALTO_TIERRA+h/2,z); aux.rotation.set(0,rad,0); aux.scale.set(w,h,d); aux.updateMatrix();
+    im.setMatrixAt(i,aux.matrix); im.setColorAt(i,col.setHex(color));
+    registrar(x,z,w,d,h,rad);
+  });
+  aux.rotation.set(0,0,0);
+  im.computeBoundingSphere(); mundo.add(im); return im;
+}
+const [sbx,sbz]=ll(25.779,-80.134);
+instancias(MAPA.altos.map(e=>[...e, elegir(Math.hypot(e[0]-sbx,e[1]-sbz)<1600&&e[5]<30?PASTEL:VIDRIOS)]));
+// casas en cuadros de 3 km: sólo se dibujan las cercanas
+const cuadros=new Map();
+for(const [x,z,w,d,ang,h,ind] of MAPA.casas){
+  const k=Math.floor(x/3000)+','+Math.floor(z/3000);
+  if(!cuadros.has(k)) cuadros.set(k,[]);
+  cuadros.get(k).push([x,z,w,d,ang,h, elegir(ind?GALPONES:Math.hypot(x-sbx,z-sbz)<1600?PASTEL:CASAS)]);
+}
+const barriosCasas=[...cuadros.values()].map(instancias);
 
-const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1), matEdificio, listaEd.length);
-const aux = new THREE.Object3D(), col = new THREE.Color();
-listaEd.forEach((e,i)=>{
-  aux.position.set(e.x, ALTO_TIERRA+e.h/2, e.z); aux.scale.set(e.w,e.h,e.d); aux.updateMatrix();
-  im.setMatrixAt(i, aux.matrix); im.setColorAt(i, col.setHex(e.color));
-});
-mundo.add(im);
-
-/* Monumentos */
+/* Monumentos, puerto y aeropuerto, en sus lugares reales */
 const matCrema=mat(0xf0d9a8), matTeja=mat(0xc4663f), matBlanco=mat(0xf4f4f0), matRojo=mat(0xd2483c);
+function cilindro(lat,lon,r1,r2,h,material,lados=28){
+  const [x,z]=ll(lat,lon), m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,lados),material);
+  m.position.set(x,ALTO_TIERRA+h/2,z); mundo.add(m); registrar(x,z,r2*1.7,r2*1.7,h); return m;
+}
 // Torre de la Libertad
-caja(-60,ALTO_TIERRA,-600,44,45,34,matCrema); caja(-60,47,-600,18,32,18,matCrema);
-const cup=new THREE.Mesh(new THREE.ConeGeometry(11,18,8),matTeja); cup.position.set(-60,88,-600); mundo.add(cup); registrar(-60,-600,44,34,95);
-// Arena sobre la bahía
-const arena=new THREE.Mesh(new THREE.CylinderGeometry(70,62,32,32),matBlanco); arena.position.set(-40,18,-340); mundo.add(arena); registrar(-40,-340,125,125,32);
-// Estadio
-const estadio=new THREE.Mesh(new THREE.TorusGeometry(120,30,10,40),matBlanco); estadio.rotation.x=Math.PI/2; estadio.position.set(-2400,32,350); estadio.scale.z=1.6; mundo.add(estadio);
-registrar(-2400,350,300,300,70);
+{ const [x,z]=ll(25.7800,-80.1896); caja(x,ALTO_TIERRA,z,44,45,34,matCrema); caja(x,47,z,18,32,18,matCrema);
+  const cup=new THREE.Mesh(new THREE.ConeGeometry(11,18,8),matTeja); cup.position.set(x,88,z); mundo.add(cup); registrar(x,z,44,34,95); }
+cilindro(25.7814,-80.1870,70,62,32,matBlanco);      // arena del Downtown
+cilindro(25.7781,-80.2197,105,110,48,matBlanco);    // estadio de béisbol
 // Faro de Cabo Florida
-for(let i=0;i<5;i++) caja(2030,ALTO_TIERRA+i*9,5950,11-i,9,11-i,i%2?matRojo:matBlanco);
-caja(2030,47,5950,9,5,9,mat(0x222222,{emissive:0xffe9a0})); registrar(2030,5950,14,14,54);
-// Cruceros y grúas del puerto
-function crucero(x,z,rot){
+{ const [x,z]=ll(25.6664,-80.1563); for(let i=0;i<5;i++) caja(x,ALTO_TIERRA+i*9,z,11-i,9,11-i,i%2?matRojo:matBlanco);
+  caja(x,47,z,9,5,9,mat(0x222222,{emissive:0xffe9a0})); registrar(x,z,14,14,54); }
+// cruceros y grúas del puerto
+function crucero(lat,lon){
+  let [x,z]=ll(lat,lon);
+  for(let i=0;i<40&&alturaSuelo(x,z)!==null;i++) z-=15;
+  z-=25;
   const g=new THREE.Group();
   const casco=new THREE.Mesh(new THREE.BoxGeometry(260,18,38),matBlanco); casco.position.y=9;
   const proa=new THREE.Mesh(new THREE.CylinderGeometry(19,19,18,3),matBlanco); proa.position.set(139,9,0); proa.rotation.y=Math.PI/2;
   const sup=new THREE.Mesh(new THREE.BoxGeometry(200,20,32),mat(0xdfeaf2)); sup.position.set(-10,28,0);
   const chim=new THREE.Mesh(new THREE.BoxGeometry(22,16,14),matRojo); chim.position.set(-60,46,0);
-  g.add(casco,proa,sup,chim); g.position.set(x,0,z); g.rotation.y=rot; mundo.add(g);
+  g.add(casco,proa,sup,chim); g.position.set(x,0,z); g.rotation.y=-.3; mundo.add(g); registrar(x,z,270,40,52,-.3);
 }
-crucero(1050,-310,-.08); crucero(1450,-290,-.08); crucero(3900,2600,1.2);
-registrar(1250,-300,700,60,40);
-for(let x=700;x<1700;x+=200){ caja(x-20,ALTO_TIERRA,80,6,60,6,matRojo); caja(x+20,ALTO_TIERRA,80,6,60,6,matRojo); caja(x,62,100,50,6,110,matRojo); registrar(x,100,50,110,66); }
-for(let i=0;i<160;i++) caja(entre(650,1600),ALTO_TIERRA+.5,entre(-60,30),18,entre(5,14),7,mat(elegir([0x2f6fb0,0xc9533f,0x3f9a6d,0xd6a43a])));
-
-/* Aeropuerto */
-plano([[-5950,-1250],[-3150,-1250],[-3150,100],[-5950,100]], ALTO_TIERRA+.65, mat(0x8f9a78));
-const matPistaA=mat(0x33363c);
-const matMarca=mat(0xffffff,{emissive:0x333333});
-const matBaliza=new THREE.MeshBasicMaterial({color:0xffd36b});
-PISTAS.forEach(p=>{
-  const l=p.x2-p.x1, cx=(p.x1+p.x2)/2;
-  caja(cx,ALTO_TIERRA-.2,p.z,l,1,p.a,matPistaA);
-  for(let x=p.x1+120;x<p.x2-100;x+=90) caja(x,ALTO_TIERRA+.8,p.z,40,.1,1.6,matMarca);
-  for(const x of [p.x1+40,p.x2-40]) for(let k=-3;k<=3;k++) if(k) caja(x,ALTO_TIERRA+.8,p.z+k*p.a/8,36,.1,3,matMarca);
-  for(let x=p.x1;x<=p.x2;x+=100) for(const s of [-1,1]) caja(x,ALTO_TIERRA+.8,p.z+s*(p.a/2+2),1.5,1.5,1.5,matBaliza);
-});
-for(let i=0;i<5;i++){ const x=-5000+i*230; caja(x,ALTO_TIERRA,-1150,180,18,60,matBlanco); registrar(x,-1150,180,60,20); }
-caja(-3600,ALTO_TIERRA,-1100,14,60,14,matBlanco); caja(-3600,62,-1100,28,12,28,mat(0x2a4c66)); registrar(-3600,-1100,28,28,74);
+crucero(25.7795,-80.1760); crucero(25.7775,-80.1690);
+for(let i=0;i<6;i++){ const [x,z]=ll(25.7730-i*.0008,-80.1700+i*.0022); if(alturaSuelo(x,z)===null) continue;
+  caja(x-20,ALTO_TIERRA,z-20,6,60,6,matRojo); caja(x+20,ALTO_TIERRA,z-20,6,60,6,matRojo); caja(x,62,z,50,6,70,matRojo); registrar(x,z,50,70,66); }
+// aeropuertos
+cintas(MAPA.rodajes.map(pares), 23, ALTO_TIERRA+.45, mat(0x9a9a96));
+cintas(PISTAS.map(u=>u.p), 46, ALTO_TIERRA+.7, mat(0x33363c));
+const matMarca=mat(0xffffff,{emissive:0x333333}), matBaliza=new THREE.MeshBasicMaterial({color:0xffd36b});
+const rayas=[], balizas=[];
+for(const u of PISTAS) for(let i=1;i<u.p.length;i++){
+  const [ax,az]=u.p[i-1],[bx,bz]=u.p[i], l=Math.hypot(bx-ax,bz-az), ux=(bx-ax)/l, uz=(bz-az)/l;
+  for(let t=60;t<l-40;t+=90) rayas.push([[ax+ux*t,az+uz*t],[ax+ux*(t+40),az+uz*(t+40)]]);
+  for(let t=0;t<l;t+=100) for(const s of [-1,1]) balizas.push([ax+ux*t-uz*s*26, az+uz*t+ux*s*26]);
+}
+cintas(rayas, 1.8, ALTO_TIERRA+.8, matMarca);
+const imB=new THREE.InstancedMesh(geoCubo,matBaliza,balizas.length);
+balizas.forEach(([x,z],i)=>{ aux.position.set(x,ALTO_TIERRA+1,z); aux.scale.set(1.5,1.5,1.5); aux.updateMatrix(); imB.setMatrixAt(i,aux.matrix); });
+imB.computeBoundingSphere(); mundo.add(imB);
+for(const [c,h] of MAPA.terminales){
+  const p=pares(c), g=new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:h,bevelEnabled:false});
+  g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,matBlanco); m.position.y=ALTO_TIERRA; mundo.add(m);
+  // choque: tramos a lo largo del contorno
+  for(let i=1;i<p.length;i++){ const [ax,az]=p[i-1],[bx,bz]=p[i]; registrar((ax+bx)/2,(az+bz)/2,Math.hypot(bx-ax,bz-az),10,h,-Math.atan2(bz-az,bx-ax)); }
+}
+{ const [x,z]=ll(25.7966,-80.2830); caja(x,ALTO_TIERRA,z,14,60,14,matBlanco); caja(x,62,z,28,12,28,mat(0x2a4c66)); registrar(x,z,28,28,74); }
 
 /* Palmeras */
-const puntosPalma=[];
-function palmas(n,x1,x2,z1,z2){ for(let i=0;i<n;i++){ const x=entre(x1,x2),z=entre(z1,z2); if(alturaSuelo(x,z)===ALTO_TIERRA && !enPista(x,z)) puntosPalma.push([x,z,entre(.8,1.3)]); } }
-palmas(500,3340,3440,-7000,1300); palmas(250,2960,3040,-3000,1400); palmas(150,0,220,-2500,900); palmas(250,1700,2500,3600,6100); palmas(1400,-6900,-850,-7000,4200);
-const tronco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.8,11,5),mat(0x8a6a45),puntosPalma.length);
-const copa=new THREE.InstancedMesh(new THREE.ConeGeometry(5.5,3,6),mat(0x2f8a45),puntosPalma.length);
-puntosPalma.forEach(([x,z,s],i)=>{
-  aux.scale.setScalar(s); aux.position.set(x,ALTO_TIERRA+5.5*s,z); aux.updateMatrix(); tronco.setMatrixAt(i,aux.matrix);
-  aux.position.y=ALTO_TIERRA+11.5*s; aux.updateMatrix(); copa.setMatrixAt(i,aux.matrix);
+const tronco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.8,11,5),mat(0x8a6a45),MAPA.palmas.length);
+const copa=new THREE.InstancedMesh(new THREE.ConeGeometry(5.5,3,6),mat(0x2f8a45),MAPA.palmas.length);
+MAPA.palmas.forEach(([x,z],i)=>{
+  const e=entre(.8,1.3);
+  aux.scale.setScalar(e); aux.position.set(x,ALTO_TIERRA+5.5*e,z); aux.updateMatrix(); tronco.setMatrixAt(i,aux.matrix);
+  aux.position.y=ALTO_TIERRA+11.5*e; aux.updateMatrix(); copa.setMatrixAt(i,aux.matrix);
 });
-mundo.add(tronco,copa);
+tronco.computeBoundingSphere(); copa.computeBoundingSphere(); mundo.add(tronco,copa);
 
 /* Barcos y nubes */
 const barcos=[];
 for(let i=0;i<60;i++){
-  let x,z; do{ x=entre(300,5500); z=entre(-7000,6000); }while(alturaSuelo(x,z)!==null || alturaSuelo(x+80,z)!==null || alturaSuelo(x-80,z)!==null);
+  let x,z; do{ x=entre(-1000,10000); z=entre(-14000,18000); }while(alturaSuelo(x,z)!==null || alturaSuelo(x+80,z)!==null || alturaSuelo(x-80,z)!==null);
   const g=new THREE.Group();
   const casco=new THREE.Mesh(new THREE.BoxGeometry(14,3,5),matBlanco); casco.position.y=1.5;
   const estela=new THREE.Mesh(new THREE.PlaneGeometry(40,3),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45}));
@@ -367,8 +369,8 @@ for(let i=0;i<60;i++){
 }
 const matNube=mat(0xffffff,{transparent:true,opacity:.75,emissive:0x555560});
 const geoNube=new THREE.IcosahedronGeometry(1,1);
-for(let i=0;i<45;i++){
-  const cx=entre(-9000,9000), cz=entre(-9000,9000), cy=entre(650,1100);
+for(let i=0;i<110;i++){
+  const cx=entre(-20000,18000), cz=entre(-22000,26000), cy=entre(650,1100);
   for(let k=0;k<5;k++){ const m=new THREE.Mesh(geoNube,matNube); m.position.set(cx+entre(-130,130),cy+entre(-15,25),cz+entre(-90,90)); m.scale.set(entre(60,130),entre(25,50),entre(50,100)); mundo.add(m); }
 }
 
@@ -400,16 +402,19 @@ const heliceC=pieza(new THREE.CircleGeometry(1.15,24),new THREE.MeshBasicMateria
 
 /* ---------- Aros del tour ---------- */
 const AROS=[
-  [-2700,140,-900,'Saliendo del aeropuerto'],[-1200,260,-700,'Rumbo al Downtown'],[-60,190,-600,'Torre de la Libertad'],
-  [1150,150,-300,'Puerto de Miami'],[2850,170,300,'South Beach'],[3600,200,-2200,'Playas del norte'],
-  [1900,260,-2600,'La bahía de Biscayne'],[200,300,1100,'Brickell'],[1500,190,2900,'Virginia Key'],
-  [2030,150,5850,'Faro de Cabo Florida'],[-900,260,2600,'Coconut Grove'],[-2400,240,500,'El estadio'],[-6800,230,100,'Virá hacia la pista'],[-6200,120,-900,'Aproximación: bajá y frená']
-].map(([x,y,z,n])=>({p:new THREE.Vector3(x,y,z),n}));
-const geoAro=new THREE.TorusGeometry(42,3.5,8,40);
+  [25.7895,-80.2560,160,'Saliendo del aeropuerto'],[25.7815,-80.2190,230,'El estadio'],[25.7802,-80.1896,240,'Torre de la Libertad'],
+  [25.7760,-80.1650,170,'Puerto de Miami'],[25.7780,-80.1315,180,'South Beach'],[25.8130,-80.1220,190,'Playas del norte'],
+  [25.8100,-80.1650,220,'La bahía de Biscayne'],[25.7630,-80.1910,300,'Brickell'],[25.7440,-80.1580,190,'Virginia Key'],
+  [25.6664,-80.1563,160,'Faro de Cabo Florida'],[25.7270,-80.2420,260,'Coconut Grove'],[25.7620,-80.3500,260,'Virá hacia la pista'],[25.7855,-80.3380,130,'Aproximación: bajá y frená']
+].map(([lat,lon,y,n])=>{ const [x,z]=ll(lat,lon); return {p:new THREE.Vector3(x,y,z),n}; });
+// cabecera de la pista 09 de Miami International
+const INICIO=ll(25.78612,-80.3140), FIN=ll(25.78770,-80.2755);
+const RUMBO=Math.atan2(FIN[0]-INICIO[0], -(FIN[1]-INICIO[1]));
+const geoAro=new THREE.TorusGeometry(70,5,8,40);
 const matAro=new THREE.MeshBasicMaterial({color:0xff4f8b}), matAroSig=new THREE.MeshBasicMaterial({color:0x4fe8e0,transparent:true,opacity:.5});
 AROS.forEach((a,i)=>{
-  const ant = i ? AROS[i-1].p : new THREE.Vector3(-5500,a.p.y,-900);
-  const sig = AROS[i+1]?.p ?? new THREE.Vector3(-3300,a.p.y,-900);
+  const ant = i ? AROS[i-1].p : new THREE.Vector3(INICIO[0],a.p.y,INICIO[1]);
+  const sig = AROS[i+1]?.p ?? new THREE.Vector3(FIN[0],a.p.y,FIN[1]);
   a.m=new THREE.Mesh(geoAro,matAro); a.m.position.copy(a.p); scene.add(a.m);
   const dir=a.p.clone().sub(ant).normalize().add(sig.clone().sub(a.p).normalize()); dir.y=0;
   if(dir.lengthSq()<.01) dir.copy(a.p).sub(ant).setY(0);
@@ -427,14 +432,14 @@ const HORAS={
 function aplicarHora(){
   const h=HORAS[op.hora];
   cielo.material.uniforms.arriba.value.setHex(h.arriba); cielo.material.uniforms.horizonte.value.setHex(h.hor);
-  scene.fog=new THREE.Fog(h.hor, 2500, 17000);
+  scene.fog=new THREE.Fog(h.hor, 4000, 24000);
   sol.color.setHex(h.sol); sol.intensity=h.isol; sol.position.set(...h.pos); luzCielo.intensity=h.amb;
   matEdificio.emissiveIntensity=h.luces; matNube.opacity=op.hora==='noche'?.25:.75;
   matNube.emissive.setHex(op.hora==='noche'?0x0a0a18:op.hora==='tarde'?0x5a3040:0x666670);
 }
 
 /* ---------- Física ---------- */
-const MASA=1100, ALA=16, EMPUJE=4600, G=9.81, TREN=1.55;
+const MASA=1100, ALA=16, EMPUJE=6800, G=9.81, TREN=1.55;
 const est={v:new THREE.Vector3(), gas:0, suelo:true, roto:false, paso:0, tiempo:0, fin:false, perdida:false, volo:false};
 const V3=()=>new THREE.Vector3();
 const vb=V3(), adel=V3(), der=V3(), arr=V3(), fuerza=V3(), dirV=V3(), sust=V3(), previo=V3();
@@ -445,13 +450,14 @@ function aviso(t,seg=3){ $('aviso').textContent=t; avisoT=seg; }
 function reiniciar(){
   est.roto=false; est.paso=0; est.tiempo=0; est.fin=false; est.perdida=false;
   if(op.salida==='pista'){
-    avion.position.set(-5620,ALTO_TIERRA+.8+TREN,-900); avion.quaternion.setFromEuler(euler.set(0,-Math.PI/2,0));
+    avion.position.set(INICIO[0],ALTO_TIERRA+.8+TREN,INICIO[1]); avion.quaternion.setFromEuler(euler.set(0,-RUMBO,0));
     est.v.set(0,0,0); est.gas=0; est.suelo=true; est.volo=false; aviso('Potencia al máximo (Shift / E / GAS)',5);
   }else{
-    const aro=AROS[0];
-    if(op.modo==='tour') avion.position.set(-3600,aro.p.y,-900); else avion.position.set(-1900,330,250);
-    avion.quaternion.setFromEuler(euler.set(0,-Math.PI/2,0));
-    est.v.set(58,0,0); est.gas=.65; est.suelo=false; est.volo=true; aviso('Tenés el control',3);
+    // en el aire: sobre la bahía, mirando al Downtown (o antes del primer aro, en el tour)
+    let [x,z]=ll(25.7700,-80.1500), rumbo=-1.29;
+    if(op.modo==='tour'){ [x,z]=ll(25.7885,-80.2690); rumbo=RUMBO; }
+    avion.position.set(x, op.modo==='tour'?AROS[0].p.y:330, z); avion.quaternion.setFromEuler(euler.set(0,-rumbo,0));
+    est.v.set(Math.sin(rumbo)*65,0,-Math.cos(rumbo)*65); est.gas=.6; est.suelo=false; est.volo=true; aviso('Tenés el control',3);
   }
   camPos.copy(avion.position).add(V3().set(-22,8,0));
   AROS.forEach(a=>a.m.visible=op.modo==='tour');
@@ -549,7 +555,7 @@ function fisica(dt, c){
     if(p.y>piso+.15){ est.suelo=false; est.volo=true; }
     else if(est.v.y<=0 && p.y-piso<3) p.y=piso;
   }
-  p.x=clamp(p.x,-13000,13000); p.z=clamp(p.z,-9800,9800);
+  p.x=clamp(p.x,MX0-9000,MX1+9000); p.z=clamp(p.z,MZ0-7000,MZ1+7000);
 
   // tour
   if(op.modo==='tour' && !est.fin){
@@ -558,7 +564,7 @@ function fisica(dt, c){
     if(a){
       const d0=V3().copy(previo).sub(a.p).dot(a.normal), d1=V3().copy(p).sub(a.p).dot(a.normal);
       // cuenta si cruzás el aro en cualquier sentido
-      if(d0*d1<=0 && p.distanceTo(a.p)<55){
+      if(d0*d1<=0 && p.distanceTo(a.p)<90){
         est.paso++; pitido();
         aviso(est.paso<AROS.length?'¡'+a.n+'!':'¡Todos los aros! Aterrizá en la pista, rumbo este',3.5);
       }
@@ -567,9 +573,9 @@ function fisica(dt, c){
 }
 function terminarTour(){
   est.fin=true;
-  let mejor=null; try{ mejor=+localStorage.getItem('vueloMiami.mejor')||null; }catch{}
+  let mejor=null; try{ mejor=+localStorage.getItem('vueloMiami.mejor2')||null; }catch{}
   const nuevo=!mejor||est.tiempo<mejor;
-  if(nuevo) try{ localStorage.setItem('vueloMiami.mejor', est.tiempo); }catch{}
+  if(nuevo) try{ localStorage.setItem('vueloMiami.mejor2', est.tiempo); }catch{}
   aviso('¡Tour completo en '+reloj(est.tiempo)+'!'+(nuevo?' Récord nuevo':''),8);
 }
 const reloj=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -681,14 +687,17 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden&&volando) 
 
 /* ---------- Instrumentos ---------- */
 const gm=$('mapa').getContext('2d'), gh=$('horizonte').getContext('2d');
-const fondoMapa=document.createElement('canvas'); fondoMapa.width=fondoMapa.height=1024;
-const ESC=1024/20000, mx=x=>(x+10000)*ESC, mz=z=>(z+10000)*ESC;
+const fondoMapa=document.createElement('canvas');
+const ESC=1/50, mx=x=>(x-MX0)*ESC, mz=z=>(z-MZ0)*ESC;
+fondoMapa.width=Math.ceil(mx(MX1)); fondoMapa.height=Math.ceil(mz(MZ1));
 {
-  const g=fondoMapa.getContext('2d'); g.fillStyle='#146b80'; g.fillRect(0,0,1024,1024);
-  g.fillStyle='#6f8a57'; TIERRAS.forEach(p=>{ g.beginPath(); p.forEach(([x,z])=>g.lineTo(mx(x),mz(z))); g.fill(); });
-  g.strokeStyle='#ccc'; g.lineWidth=2; PUENTES.forEach(u=>{ g.beginPath(); u.p.forEach(([x,z])=>g.lineTo(mx(x),mz(z))); g.stroke(); });
-  g.strokeStyle='#111'; g.lineWidth=5; PISTAS.forEach(p=>{ g.beginPath(); g.moveTo(mx(p.x1),mz(p.z)); g.lineTo(mx(p.x2),mz(p.z)); g.stroke(); });
-  g.fillStyle='#d9e2ea'; listaEd.filter(e=>e.h>35).forEach(e=>g.fillRect(mx(e.x)-1.5,mz(e.z)-1.5,3,3));
+  const g=fondoMapa.getContext('2d'); g.fillStyle='#146b80'; g.fillRect(0,0,fondoMapa.width,fondoMapa.height);
+  MAPA.baldosas.forEach((b,k)=>{
+    const [x0,z0,x1,z1]=b.r; g.save(); g.beginPath();
+    for(const anillos of b.tierra) for(const a of anillos){ pares(a).forEach(([x,z],i)=>i?g.lineTo(mx(x),mz(z)):g.moveTo(mx(x),mz(z))); g.closePath(); }
+    g.clip('evenodd'); g.drawImage(imgSuelo[k],mx(x0),mz(z0),mx(x1)-mx(x0),mz(z1)-mz(z0)); g.restore();
+  });
+  g.strokeStyle='#111'; g.lineWidth=2; PISTAS.forEach(u=>{ g.beginPath(); u.p.forEach(([x,z])=>g.lineTo(mx(x),mz(z))); g.stroke(); });
 }
 function instrumentos(rumbo){
   const p=avion.position, z=2.6; // zoom del minimapa
@@ -726,7 +735,7 @@ function hud(){
       let giro=Math.atan2(d.x,-d.z)-rumbo; giro=Math.atan2(Math.sin(giro),Math.cos(giro));
       const flecha=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(giro/(Math.PI/4))+8)%8];
       extra=`Aro ${est.paso+1}/${AROS.length} · ${flecha} ${Math.round(Math.hypot(d.x,d.z))} m · ${d.y>25?'subí':d.y<-25?'bajá':'altura justa'}<br>${a.n}`;
-    }else extra=est.fin?'Tour completo':'Aterrizá en la pista larga, rumbo 90°';
+    }else extra=est.fin?'Tour completo':'Aterrizá en la pista 09 del aeropuerto, rumbo 87°';
     m.innerHTML=`<b>${reloj(est.tiempo)}</b><br>${extra}`;
     m.style.display='block';
   }else m.style.display='none';
@@ -765,7 +774,7 @@ function cuadro(ahora){
     for(let i=0;i<4;i++) fisica(dt/4,c);
     for(const b of barcos){
       const x=b.g.position.x+Math.cos(b.g.rotation.y)*b.v*dt, z=b.g.position.z-Math.sin(b.g.rotation.y)*b.v*dt;
-      if(alturaSuelo(x+Math.cos(b.g.rotation.y)*25,z-Math.sin(b.g.rotation.y)*25)===null && Math.abs(x)<9000 && Math.abs(z)<9000) b.g.position.set(x,0,z);
+      if(alturaSuelo(x+Math.cos(b.g.rotation.y)*25,z-Math.sin(b.g.rotation.y)*25)===null && x<14000 && Math.abs(z)<22000) b.g.position.set(x,0,z);
       else b.g.rotation.y+=Math.PI*.6;
     }
     if(avisoT>0 && (avisoT-=dt)<=0) $('aviso').textContent='';
@@ -780,6 +789,7 @@ function cuadro(ahora){
   }
   if(empezado) avion.visible=true;
   helice.rotation.z+=dt*(volando?12+est.gas*50:0);
+  for(const b of barriosCasas){ const c=b.boundingSphere.center; b.visible=Math.hypot(c.x-camara.position.x,c.z-camara.position.z)<7500; }
   texAgua.offset.x=(ahora*.000004)%1;
   AROS.forEach((a,i)=>{ a.m.visible=op.modo==='tour'&&i>=est.paso&&i<est.paso+3; a.m.material=i===est.paso?matAro:matAroSig; });
   sonido(dt,volando);
