@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 export const CALIDADES = {
-  alta:  {pr:1.5, msaa:4, nubes:.5,  pasos:48, luz:5, sombra:2048, blur:10, detalle:2, casas:7500, palmas:3500},
-  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:4500, palmas:1800},
-  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:2800, palmas:900}
+  alta:  {pr:1.5, msaa:4, nubes:.5,  pasos:48, luz:5, sombra:2048, blur:10, detalle:2, casas:5200, arboles:2000, calles:9000, palmas:3500},
+  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, arboles:1000, calles:5500, palmas:1800},
+  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, arboles:500, calles:3000, palmas:900}
 };
 const LEJOS = 60000;
 const E_SOL = 20;
@@ -221,7 +221,7 @@ export function crearGraficos(renderer, escena, camara, datos){
     uT:{value:0}, uCob:{value:1}, uRuido:{value:ruido3D()}, uDet:{value:texturaDetalle()},
     uCosta:{value:texturaCosta(datos.mascara,datos.AN,datos.AL)}, uMarco:{value:new THREE.Vector4(...datos.marco)}, uOlas:{value:OLAS},
     tProf:{value:null}, uLog:{value:Math.log2(LEJOS+1)}, uCam:{value:new THREE.Vector3()}, uFw:{value:new THREE.Vector3()}, uInvPV:{value:new THREE.Matrix4()},
-    uExp:{value:1}, uNoche:{value:0}, uCiudadLuz:{value:0} };
+    uExp:{value:1}, uUrb:{value:datos.densidad}, uLejos:{value:3000}, uNoche:{value:0}, uCiudadLuz:{value:0} };
 
   // pantalla completa
   const cuadro=new THREE.Mesh(new THREE.PlaneGeometry(2,2)); cuadro.frustumCulled=false;
@@ -276,10 +276,10 @@ export function crearGraficos(renderer, escena, camara, datos){
       if(dist>ent){ vec4 n=texture2D(tN,vUv); c=c*n.a+n.rgb; }
       gl_FragColor=vec4(min(c,vec3(2000.)),1.);
     }`,{tE:{value:null},tN:{value:null}});
-  let mBlur; const uBlur={tC:{value:null},uPrev:{value:new THREE.Matrix4()},uDelta:{value:new THREE.Vector3()},uAvion:{value:new THREE.Vector3()},uObt:{value:.5}};
-  const fragBlur=n=>`varying vec2 vUv; uniform sampler2D tC; uniform mat4 uPrev; uniform vec3 uDelta,uAvion; uniform float uObt;
+  let mBlur; const uBlur={tC:{value:null},uPrev:{value:new THREE.Matrix4()},uDelta:{value:new THREE.Vector3()},uAvion:{value:new THREE.Vector3()},uObt:{value:.5},uRad:{value:8}};
+  const fragBlur=n=>`varying vec2 vUv; uniform sampler2D tC; uniform mat4 uPrev; uniform vec3 uDelta,uAvion; uniform float uObt,uRad;
     ${GLSL_PROF}
-    float avion(vec2 uv){ float z=zDe(uv); vec3 d=rayo(uv); return 1.-smoothstep(8.,11.,length(d*(z/max(dot(d,uFw),.05))-uAvion)); }
+    float avion(vec2 uv){ float z=zDe(uv); vec3 d=rayo(uv); return 1.-smoothstep(uRad,uRad*1.35,length(d*(z/max(dot(d,uFw),.05))-uAvion)); }
     void main(){
       vec3 c=texture2D(tC,vUv).rgb; float m=avion(vUv); vec3 d=rayo(vUv); float z=min(zDe(vUv),50000.);
       vec4 a=uPrev*vec4(d*(z/max(dot(d,uFw),.05))+uDelta,1.); vec2 v=a.w>.1?(vUv-(a.xy/a.w*.5+.5))*uObt*(1.-m):vec2(0.);
@@ -321,7 +321,7 @@ export function crearGraficos(renderer, escena, camara, datos){
     const antes=sol.castShadow; sol.castShadow=q.sombra>0; renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     if(q.sombra){ sol.shadow.mapSize.set(q.sombra,q.sombra); sol.shadow.map?.dispose(); sol.shadow.map=null; }
     if(antes!==sol.castShadow) escena.traverse(o=>{ if(o.material) [].concat(o.material).forEach(m=>m.needsUpdate=true); });
-    tamano(); return q;
+    U.uLejos.value=q.casas; tamano(); return q;
   }
   function hora(h){
     const el=h.elev*Math.PI/180, az=h.azim*Math.PI/180; // azimut: 0 = norte, 90 = este
@@ -369,5 +369,5 @@ export function crearGraficos(renderer, escena, camara, datos){
     if(dtReal<.5){ nF++; tF+=dtReal; }
     if(tF>=1){ fps=nF/tF; nF=tF=0; if(fps<40){ rapido=0; if(++lento>=2&&escala>.5){ escala=Math.max(.5,escala*.85); lento=0; crearDestinos(); } } else { lento=0; if(fps>57&&escala<1){ if(++rapido>=12){ escala=Math.min(1,escala*1.1); rapido=0; crearDestinos(); } } } }
   }
-  return {U, sol, escPart, calidad, hora, render, tamano, blur:v=>conBlur=v, get fps(){return Math.round(fps);}, get escala(){return escala;}};
+  return {U, sol, escPart, calidad, hora, render, tamano, blur:v=>conBlur=v, radio:v=>uBlur.uRad.value=v, get fps(){return Math.round(fps);}, get escala(){return escala;}};
 }

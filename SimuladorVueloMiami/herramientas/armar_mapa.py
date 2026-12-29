@@ -1,8 +1,8 @@
 """Convierte los datos de OpenStreetMap (bajar_osm.py) en el mapa del simulador.
 Uso: python3 armar_mapa.py <carpeta_con_json> <carpeta_salida>   (requiere shapely y Pillow)"""
-import json, math, random, re, sys
+import base64, json, math, random, re, struct, sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union, polygonize
 from shapely.strtree import STRtree
@@ -75,41 +75,25 @@ pistas, rodajes = lineas('runway'), lineas('taxiway') + lineas('taxilane')
 ANCHO = {'motorway': 30, 'trunk': 26, 'primary': 22, 'secondary': 18, 'tertiary': 13,
          'motorway_link': 10, 'trunk_link': 10, 'residential': 7, 'unclassified': 8}
 
-# ---- textura del suelo (10 m por píxel, en 2 x 3 baldosas) ----
+# ---- color del suelo por tipo de terreno (el detalle fino lo pone el shader) ----
 M = 10
 AN, AL = int((X1 - X0) / M), int((Y1 - Y0) / M)
 px = lambda pts: [((x - X0) / M, (Y1 - y) / M) for x, y in pts]
-img = Image.new('RGB', (AN, AL), (150, 150, 134))
-d = ImageDraw.Draw(img)
-for _ in range(AN * AL // 14):   # grano de barrio: techos y árboles
-    x, y = random.randrange(AN), random.randrange(AL)
-    d.rectangle([x, y, x + random.randrange(1, 3), y + random.randrange(1, 3)], fill=random.choice(
-        [(197, 195, 188), (178, 172, 160), (96, 116, 78), (116, 134, 90), (174, 130, 108), (216, 214, 208), (128, 130, 126)]))
-def pintar(geoms, color, grano=()):
-    for g in geoms:
-        for p in partes(g):
-            d.polygon(px(p.exterior.coords), fill=color)
-            if grano:
-                a, b, c, e = p.bounds
-                for _ in range(min(int(p.area / 700), 4000)):
-                    qx, qy = random.uniform(a, c), random.uniform(b, e)
-                    if p.contains(Point(qx, qy)):
-                        u, v = px([(qx, qy)])[0]; d.rectangle([u, v, u + 1, v + 1], fill=random.choice(grano))
-pintar(industria, (176, 174, 170), [(226, 226, 224), (150, 150, 152), (205, 200, 190)])
-pintar(campo, (128, 134, 84), [(150, 126, 90), (108, 128, 70)])
-pintar(parques, (86, 112, 66), [(70, 96, 54), (108, 130, 80)])
-pintar(golf, (104, 146, 76), [(130, 170, 92), (88, 124, 66)])
-pintar(humedal, (70, 92, 60), [(58, 80, 52), (100, 104, 70)])
-pintar(aeropuertos, (150, 154, 118), [(138, 144, 104), (164, 160, 128)])
-pintar(plataformas, (188, 187, 182))
-pintar(arena, (232, 214, 168))
-for t, c in rodajes: d.line(px(c), fill=(172, 171, 168), width=2)
-for t, c in pistas: d.line(px(c), fill=(82, 84, 88), width=6)
-for tipo in sorted(ANCHO, key=ANCHO.get):
-    color = (206, 202, 192) if tipo in ('residential', 'unclassified') else (186, 182, 172) if tipo == 'tertiary' else (108, 108, 112)
-    for e in calles:
-        if e['tags']['highway'] == tipo:
-            d.line(px(xy(e['geometry'])), fill=color, width=max(1, round(ANCHO[tipo] / M)))
+def num(s):
+    r = re.match(r'[\d.]+', s or ''); return float(r.group()) if r else 0
+torres = []
+for e in leer('altos'):
+    h = num(e['tags'].get('height')) or num(e['tags'].get('building:levels')) * 3.3
+    for p in areas(e): torres += [(q, h) for q in partes(p) if 16 <= h <= 320 and q.area > 60]
+puerto = [p for p in polis if p.contains(Point((-80.165 - LON0) * KX, (25.7722 - LAT0) * KY))]
+CEMENTO = industria + [t.buffer(45) for t, _ in torres] + puerto
+# (geometrías, color, código para la máscara)
+CAPAS = [(campo, (134, 138, 84), 90), (CEMENTO, (150, 148, 141), 100), (parques, (92, 118, 62), 90), (golf, (108, 148, 72), 90), (humedal, (66, 88, 50), 120),
+         (aeropuertos, (128, 136, 84), 90), (plataformas, (158, 157, 151), 240), (arena, (232, 214, 168), 110)]
+img = Image.new('RGB', (AN, AL), (106, 122, 74)); d = ImageDraw.Draw(img)
+for gs, color, _ in CAPAS:
+    for g in gs:
+        for p in partes(g): d.polygon(px(p.exterior.coords), fill=color)
 for e in canales: d.line(px(xy(e['geometry'])), fill=(52, 98, 104), width=3 if e['tags'].get('waterway') == 'river' else 2)
 NX, NY = 2, 3
 for i in range(NX):
@@ -133,6 +117,13 @@ for p in polis:
 for p in sorted(polis, key=lambda p: -p.area):
     if any(Polygon(h).contains(p.representative_point()) for q in polis if q is not p and q.area > p.area for h in q.interiors):
         m.polygon(px(p.exterior.coords), fill=80)
+# tipo de terreno, sólo donde ya hay tierra
+tipo = Image.new('L', (AN, AL), 80); dt = ImageDraw.Draw(tipo)
+for gs, _, k in CAPAS:
+    if k != 240:
+        for g in gs:
+            for p in partes(g): dt.polygon(px(p.exterior.coords), fill=k)
+mk.paste(tipo, mask=mk.point(lambda v: 255 if v else 0)); m = ImageDraw.Draw(mk)
 for a, c in puentes: m.line(px(c), fill=160, width=max(2, round(a / M)))
 for g in plataformas:
     for p in partes(g): m.polygon(px(p.exterior.coords), fill=240)
@@ -147,38 +138,49 @@ def caja(p, h):
     bx, by = r[2][0] - r[1][0], r[2][1] - r[1][1]
     c = p.minimum_rotated_rectangle.centroid
     return [round(c.x), round(-c.y), round(math.hypot(ax, ay)), round(math.hypot(bx, by)), round(math.degrees(math.atan2(ay, ax))), round(h)]
-def num(s):
-    r = re.match(r'[\d.]+', s or ''); return float(r.group()) if r else 0
-altos = []
-for e in leer('altos'):
-    for p in areas(e):
-        for q in partes(p):
-            h = num(e['tags'].get('height')) or num(e['tags'].get('building:levels')) * 3.3
-            if 16 <= h <= 320 and q.area > 60: altos.append(caja(q, h))
-ocupado = STRtree([Point(a[0], -a[1]).buffer(max(a[2], a[3]) * .6) for a in altos])
+altos = [caja(q, h) for q, h in torres]
 
-# ---- casas y galpones a lo largo de las calles reales ----
-vacio = prep(unary_union(parques + golf + humedal + arena + aeropuertos + campo).simplify(8))
-pind = prep(unary_union(industria))
-candidatos = []
+# ---- resto de los edificios: huellas reales, 8 bytes cada uno ----
+tt = STRtree(terminales); filas, vistos = [], set()
+for f in sorted((ENT / 'edif').glob('*.json')):
+    for i, x, z, w, dd, ang, h, clase, lleno in json.load(open(f)):
+        if i in vistos or 16 <= h <= 320: continue
+        vistos.add(i); p = Point(x, -z)
+        if not (X0 < x < X1 and -Y1 < z < -Y0) or len(tt.query(p, predicate='within')): continue
+        k = max(.72, lleno) ** .5; w, dd = w * k, dd * k; a = w * dd
+        if not h: h = 4.2 + (i % 5) * .35 if a < 330 else 6.5 + (i % 4) if a < 1100 else 9 + (i % 4)
+        filas.append((round(x), round(z), min(255, max(4, round(w))), min(255, max(4, round(dd))), ang % 180, min(255, max(3, round(h)))))
+filas.sort(key=lambda f: (f[0] // 1000, f[1] // 1000))
+json.dump({'n': len(filas), 'b64': base64.b64encode(b''.join(struct.pack('<hhBBBB', *f) for f in filas)).decode()}, open(SAL / 'edificios.json', 'w'))
+# densidad de techos (40 m por píxel): cómo se ve la ciudad más allá de donde se dibujan los edificios
+dw, dh = AN // 4, AL // 4; den = [0.] * (dw * dh)
+for x, z, w, dd, _, _ in filas:
+    u, v = int((x - X0) / 40), int((z + Y1) / 40)
+    if 0 <= u < dw and 0 <= v < dh: den[v * dw + u] += w * dd / 1600
+di = Image.new('L', (dw, dh)); di.putdata([min(255, int(q * 255)) for q in den]); di.filter(ImageFilter.GaussianBlur(1)).save(SAL / 'densidad.png', optimize=True)
+
+# ---- calles: [tipo, puntos, x, z, dx, dz, ...] en medios metros ----
+TIPOS = ['residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway', 'motorway_link', 'trunk_link']
+vias = []
 for e in calles:
-    if e['tags']['highway'] not in ('residential', 'tertiary', 'secondary', 'unclassified') or e['tags'].get('bridge'): continue
-    l = LineString(xy(e['geometry']))
-    s = random.uniform(10, 60)
-    while s < l.length:
-        a, b = l.interpolate(s - 5), l.interpolate(s + 5)
-        ang = math.atan2(b.y - a.y, b.x - a.x); lado = random.choice((-1, 1)); c = l.interpolate(s)
-        candidatos.append((c.x - math.sin(ang) * 20 * lado, c.y + math.cos(ang) * 20 * lado, ang))
-        s += 75
-random.shuffle(candidatos)
-casas = []
-for x, y, ang in candidatos:
-    if len(casas) >= 60000: break
-    p = Point(x, y)
-    if not ptierra.contains(p) or vacio.contains(p) or len(ocupado.query(p, predicate='within')): continue
-    ind = pind.contains(p)
-    w, dd, h = (random.uniform(30, 70), random.uniform(18, 35), random.uniform(7, 11)) if ind else (random.uniform(12, 22), random.uniform(9, 15), random.uniform(4, 8))
-    casas.append([round(x), round(-y), round(w), round(dd), round(math.degrees(ang)), round(h), 1 if ind else 0])
+    c = LineString(xy(e['geometry'])).simplify(1.2).coords; pts = [(round(x * 2), round(-y * 2)) for x, y in c]
+    vias += [TIPOS.index(e['tags']['highway']), len(pts), *pts[0]]
+    for a, b in zip(pts, pts[1:]): vias += [b[0] - a[0], b[1] - a[1]]
+json.dump(vias, open(SAL / 'calles.json', 'w'), separators=(',', ':'))
+
+# ---- contenedores apilados en el puerto ----
+cont = []
+if puerto:
+    pp = puerto[0].buffer(-28); ej = math.radians(-27); ux, uy = math.cos(ej), math.sin(ej); o = pp.centroid
+    malos = [Point(f[0], -f[1]).buffer(max(f[2], f[3]) * .62 + 4) for f in filas if pp.contains(Point(f[0], -f[1]))]
+    malos += [g for e in calles if (g := LineString(xy(e['geometry'])).buffer(11)).intersects(pp)] + [t.buffer(12) for t, _ in torres if t.intersects(pp)]
+    libre = prep(pp.difference(unary_union(malos)))
+    for i in range(-130, 131):
+        if i % 9 in (0, 1): continue
+        for j in range(-45, -3):
+            if j % 8 in (0, 1): continue
+            x, y = o.x + ux * i * 13 - uy * j * 3.1, o.y + uy * i * 13 + ux * j * 3.1
+            if libre.contains(Point(x, y).buffer(7)): cont.append([round(x, 1), round(-y, 1), random.choice((1, 2, 2, 3, 3, 4))])
 
 # ---- palmeras en playas y parques ----
 palmas = []
@@ -213,7 +215,7 @@ mapa = {
     'rodajes': [inv(LineString(c).simplify(3).coords) for t, c in rodajes],
     'terminales': [[inv(p.simplify(4).exterior.coords), 16] for p in terminales if p.area > 900],
     'puentes': [[a, inv(c)] for a, c in puentes],
-    'altos': altos, 'casas': casas, 'palmas': palmas,
+    'altos': altos, 'palmas': palmas, 'contenedores': cont, 'ejePuerto': 27,
 }
 json.dump(mapa, open(SAL / 'mapa.json', 'w'), separators=(',', ':'))
-print('altos', len(altos), 'casas', len(casas), 'palmas', len(palmas), 'puentes', len(puentes), 'textura', AN, AL)
+print('altos', len(altos), 'edificios', len(filas), 'contenedores', len(cont), 'palmas', len(palmas), 'puentes', len(puentes), 'textura', AN, AL)

@@ -1,7 +1,7 @@
 // Geometría procedural y materiales PBR: torres, casas, palmeras, suelo y avioneta
 import * as THREE from 'three';
 
-function lienzo(w,h,f,srgb=true){ const c=document.createElement('canvas'); c.width=w; c.height=h; f(c.getContext('2d'));
+export function lienzo(w,h,f,srgb=true){ const c=document.createElement('canvas'); c.width=w; c.height=h; f(c.getContext('2d'));
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; if(srgb) t.colorSpace=THREE.SRGBColorSpace; return t; }
 function normalDesde(c,fuerza){ // mapa de normales a partir de un mapa de alturas
   const w=c.width,h=c.height,s=c.getContext('2d').getImageData(0,0,w,h).data,d=new Uint8Array(w*h*4),H=(x,y)=>s[(((y+h)%h)*w+(x+w)%w)*4]/255;
@@ -85,14 +85,14 @@ export function geometriaCasa(plana){
 export function materialCasa(U){
   const m=new THREE.MeshStandardMaterial({roughness:.85});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,{uCiudadLuz:U.uCiudadLuz,uExp:U.uExp,uDet:U.uDet});
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float techo; varying float vTe,vId; varying vec2 vC; varying vec3 vMu;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTe=techo; vC=uv; vId=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.58); vMu=(instanceMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTe,vId; varying vec2 vC; varying vec3 vMu; uniform float uCiudadLuz,uExp; uniform sampler2D uDet;')
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float techo; varying float vTe,vId,vPl; varying vec2 vC,vLa; varying vec3 vMu,vLo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTe=techo; { vec3 e=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vPl=step(.99,position.y)*step(.9,normal.y); vLo=position*e; vLa=vec2(max(2.,floor((abs(normal.x)>.5?e.z:e.x)/3.6)),max(1.,floor(e.y/3.4))); } vC=uv; vId=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.58); vMu=(instanceMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTe,vId,vPl; varying vec2 vC,vLa; varying vec3 vMu,vLo; uniform float uCiudadLuz,uExp; uniform sampler2D uDet;')
      .replace('#include <color_fragment>',`#include <color_fragment>
-       vec2 ce=vec2(vC.x*4.,vC.y), fr=vec2(fract(ce.x),ce.y); float ven=step(.28,fr.x)*step(fr.x,.72)*step(.35,fr.y)*step(fr.y,.8)*(1.-vTe);
+       vec2 ce=vC*vLa, fr=fract(ce); float ven=step(.28,fr.x)*step(fr.x,.72)*step(.35,fr.y)*step(fr.y,.8)*(1.-vTe);
        vec3 teja=vId<.45?vec3(.42,.17,.09):vId<.75?vec3(.34,.33,.32):vec3(.62,.6,.56);
-       float gr=texture2D(uDet,vMu.xz/6.).b; diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.3*gr),teja*(.6+.75*gr),vTe); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.06,.08),ven);`)
+       float gr=texture2D(uDet,vMu.xz/6.).b; if(vPl>.5) teja=mix(vec3(.5,.49,.46),vec3(.27,.265,.26),step(.6,vId))*(.85+.3*texture2D(uDet,vMu.xz/40.).b); diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.3*gr),teja*(.6+.75*gr),vTe); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.06,.08),ven);`)
      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.08,ven);')
-     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vec3(1.,.66,.32)*ven*step(.45,fract(vId*7.+floor(ce.x)*.37))*uCiudadLuz*1.9/uExp;'); };
+     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vec3(1.,.66,.32)*ven*step(.45,fract(vId*7.+floor(ce.x)*.37+floor(ce.y)*.61))*uCiudadLuz*1.9/uExp;'); };
   return m;
 }
 
@@ -113,27 +113,66 @@ export function materialPalmera(U){
   return m;
 }
 
-/* ---------- Suelo: foto de base + detalle PBR según el tipo de terreno ---------- */
+/* ---------- Árbol de copa ancha ---------- */
+export function geometriaArbol(){
+  const p=[],c=[],n=[];
+  const bola=(cx,cy,cz,r,ry,k)=>{ const g=new THREE.IcosahedronGeometry(1,1), q=g.attributes.position;
+    for(let i=0;i<q.count;i++){ const x=q.getX(i),y=q.getY(i),z=q.getZ(i),b=1+.16*Math.sin(x*5+k*3)*Math.cos(z*6+k)+.1*Math.sin(y*9+k); p.push(cx+x*r*b,cy+y*ry*b,cz+z*r*b); n.push(x*.8,y*.8+.35,z*.8); const s=.45+.55*(y*.5+.5); c.push(.085*s*(1+.25*Math.sin(k*2)),.155*s,.035*s); } };
+  bola(0,5.2,0,2.7,2.1,1); bola(1.7,4.4,.9,1.9,1.5,2); bola(-1.4,4.5,-1.3,2,1.6,3);
+  for(let j=0;j<4;j++){ const a=j*1.5708,b=a+1.5708,P=(t,r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r],q=[P(b,.28,0),P(a,.28,0),P(b,.18,4),P(a,.28,0),P(a,.18,4),P(b,.18,4)]; q.forEach(v=>{ p.push(...v); n.push(v[0]*3,0,v[2]*3); c.push(.11,.08,.055); }); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); return g;
+}
+export const materialArbol=()=>{ const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
+  m.onBeforeCompile=s=>{ s.vertexShader=s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfloat ka=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.58); vColor.rgb*=mix(vec3(.75,.85,.8),vec3(1.5,1.25,.95),ka);'); }; return m; };
+
+/* ---------- Suelo: el color dice el tipo de terreno; acá se dibuja pasto, cemento o arena con detalle ---------- */
 export function detalleSuelo(m,U,{pista=false}={}){
-  m.onBeforeCompile=s=>{ Object.assign(s.uniforms,{uDet:U.uDet,uCiudadLuz:U.uCiudadLuz,uExp:U.uExp});
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vMu;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMu=(modelMatrix*vec4(position,1.)).xz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vMu; uniform sampler2D uDet; uniform float uCiudadLuz,uExp;')
+  m.onBeforeCompile=s=>{ for(const k of ['uDet','uCiudadLuz','uExp','uUrb','uLejos','uMarco']) s.uniforms[k]=U[k];
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMu;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMu=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vMu; uniform sampler2D uDet,uUrb; uniform float uCiudadLuz,uExp,uLejos; uniform vec4 uMarco;
+      float azar2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`)
      .replace('#include <color_fragment>',`#include <color_fragment>
-      vec4 da=texture2D(uDet,vMu/3.1), db=texture2D(uDet,vMu.yx/23.), dc=texture2D(uDet,vMu/310.);
-      vec3 cb=diffuseColor.rgb; float br=max(cb.r,max(cb.g,cb.b)), verde=${pista?'0.':'smoothstep(.0,.05,cb.g-max(cb.r,cb.b)*.97)'}, arena=${pista?'0.':'smoothstep(.12,.22,cb.r-cb.b)*smoothstep(.5,.65,cb.r)'};
-      float mic=da.b*.55+db.b*.45; diffuseColor.rgb*=mix(.72+.56*mic,.45+1.1*mic,verde)*(.86+.28*dc.b); ${pista?'':'diffuseColor.rgb=max(mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,1.35),0.)*mix(.66,.9,arena);'}
-      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,1.06,.72),verde*db.b); ${pista?'diffuseColor.rgb*=.8+.4*da.a*da.a;':''}`)
-     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=${pista?'.62+.3*da.b':'mix(.8+.15*da.b,.97,max(verde,arena))'};`)
-     .replace('#include <normal_fragment_maps>','{ vec2 nd=(da.rg-.5)*(.35+.6*max(verde,arena))+(db.rg-.5)*.5; normal=normalize(normal+(viewMatrix*vec4(nd.x,0.,nd.y,0.)).xyz); }')
-     .replace('#include <emissivemap_fragment>',pista?'':`{ // alumbrado público sobre las calles
-        float calle=smoothstep(.10,.02,abs(cb.r-cb.b-.06))*smoothstep(.42,.6,br)*(1.-verde), av=smoothstep(.035,.01,abs(br-.16))*(1.-verde);
-        vec2 g=fract(vMu/38.)-.5; float pt=exp(-dot(g,g)*26.), lj=clamp(length(fwidth(vMu))/45.,0.,1.); pt=mix(pt,.13,lj);
-        totalEmissiveRadiance+=vec3(1.,.55,.2)*pt*(calle*.55+av*1.1)*uCiudadLuz*.9/uExp; }`); };
+      vec2 P=vMu.xz; float dist=length(cameraPosition-vMu); vec3 cb=diffuseColor.rgb;
+      vec4 da=texture2D(uDet,P/1.9), db=texture2D(uDet,P.yx/13.+.3), dc=texture2D(uDet,P/97.), dd=texture2D(uDet,P/740.+.6);
+      float verde=${pista?'0.':'smoothstep(.0,.022,cb.g-max(cb.r,cb.b)*1.02)'}, arena=${pista?'0.':'smoothstep(.12,.22,cb.r-cb.b)*smoothstep(.5,.65,cb.r)'}, roofs=0.;
+      ${pista?'diffuseColor.rgb*=(.75+.35*db.b)*(.86+.28*da.a)*(.9+.2*dc.b);':`
+      // pasto: matas finas, manchones secos y zonas más tupidas
+      float mata=da.b*.5+da.a*.14+db.b*.36, seco=smoothstep(.45,.72,dc.b*.6+dd.b*.4+db.b*.08);
+      vec3 pasto=cb*mix(vec3(.62,.72,.5),vec3(1.05,.92,.68),seco)*(.35+1.15*mata);
+      // cemento y playones: paños con juntas, parches de asfalto y manchas
+      vec2 jp=P/6., jf=abs(fract(jp)-.5); float jl=clamp(fwidth(jp.x)+fwidth(jp.y),0.,1.), junta=smoothstep(.5-.02-jl,.5-.005,max(jf.x,jf.y))*(1.-smoothstep(.1,.5,jl));
+      vec2 lote=floor(P/vec2(54.,36.)); float asf=step(.55,azar2(lote+11.)); vec2 lf=abs(fract(P/vec2(54.,36.))-.5); float raya=step(.4,asf)*step(.12,lf.y)*step(lf.y,.4)*step(lf.x,.44)*smoothstep(.06+fwidth(P.x/2.7),.03,abs(fract(P.x/2.7)-.5))*(1.-smoothstep(.1,.5,fwidth(P.x/2.7))); vec3 cem=mix(vec3(.29,.285,.265)*(.86+.2*azar2(floor(jp))),vec3(.17,.17,.168)*(.8+.4*da.a),asf)*(.72+.5*db.b*.7+.2*da.b); cem*=1.-junta*.4*(1.-asf); cem=mix(cem,vec3(.5),raya*.6);
+      vec3 are=cb*(.72+.3*da.b+.12*db.b);
+      diffuseColor.rgb=mix(mix(cem,are,arena),pasto,verde);
+      // más allá de donde se dibujan los edificios, los techos se ven como un tejido urbano
+      float den=texture2D(uUrb,(P-uMarco.xy)/(uMarco.zw-uMarco.xy)).r; roofs=smoothstep(uLejos*.82,uLejos*1.05,dist)*step(uMarco.x,P.x);
+      vec2 ce=floor(P/19.); float hh=azar2(ce), ll=clamp(length(fwidth(P))/16.,0.,1.); vec3 te=hh<.4?vec3(.42,.4,.37):hh<.7?vec3(.3,.15,.1):vec3(.2,.2,.2);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(te,vec3(.32,.28,.25),ll),roofs*mix(step(1.-den*1.35,azar2(ce+7.)),min(den*1.35,1.),ll));`}`)
+     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=${pista?'.62+.3*da.b':'mix(mix(.7+.25*db.b,.95,arena),.98,verde)'};`)
+     .replace('#include <normal_fragment_maps>','{ vec2 nd=(da.rg-.5)*(.22+1.1*verde+.4*arena)+(db.rg-.5)*(.25+.5*verde); normal=normalize(normal+(viewMatrix*vec4(nd.x,0.,nd.y,0.)).xyz); }')
+     .replace('#include <emissivemap_fragment>',pista?'':'totalEmissiveRadiance+=vec3(1.,.6,.27)*roofs*den*mix(step(.8,azar2(ce+3.))*1.6,.3,ll)*uCiudadLuz*.7/uExp;'); };
+  return m;
+}
+/* Calles: uv.x = a lo ancho (0..1), uv.y = metros a lo largo, tipo = carriles (0 = vereda) */
+export function materialCalle(U){
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85});
+  m.onBeforeCompile=s=>{ for(const k of ['uDet','uCiudadLuz','uExp']) s.uniforms[k]=U[k];
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float tipo; varying float vTi; varying vec2 vCa; varying vec3 vMu;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTi=tipo; vCa=uv; vMu=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTi; varying vec2 vCa; varying vec3 vMu; uniform sampler2D uDet; uniform float uCiudadLuz,uExp;')
+     .replace('#include <color_fragment>',`vec4 da=texture2D(uDet,vMu.xz/2.3), db=texture2D(uDet,vMu.zx/31.); float an=fwidth(vCa.x), vereda=1.-step(.5,vTi);
+       vec3 asf=mix(vec3(.10,.10,.102),vec3(.15,.147,.14),db.b)*(.75+.5*da.a); float car=max(vTi,1.), carril=vCa.x*car;
+       float cen=abs(vCa.x-.5), w=.0045*4./car+an, nit=1.-smoothstep(.02,.12,an);
+       asf*=1.-.2*smoothstep(.25,.0,abs(fract(carril)-.5)); 
+       if(vTi>1.5){ float dob=smoothstep(w,.0,abs(cen-.008)); asf=mix(asf,vec3(.55,.36,.05),dob*nit);
+         float bl=smoothstep(w*car,.0,abs(fract(carril+.5)-.5))*step(.06,cen)*step(cen,.46)*step(fract(vCa.y/12.),.3); float bo=smoothstep(w,.0,abs(cen-.475)); asf=mix(asf,vec3(.62),max(bl,bo)*nit*step(2.5,vTi)); }
+       diffuseColor.rgb=mix(asf,vec3(.36,.35,.325)*(.75+.35*db.b+.12*da.a),vereda);`)
+     .replace('#include <emissivemap_fragment>',`{ float y=fract(vCa.y/42.)-.5, lj=clamp(fwidth(vCa.y)/30.,0.,1.); float pt=mix(exp(-y*y*38.),.3,lj); totalEmissiveRadiance+=vec3(1.,.58,.24)*pt*(vTi>2.5?1.25:.6)*uCiudadLuz*.55/uExp; }`); };
   return m;
 }
 
 /* ---------- Avioneta ---------- */
-function loft(secs,seg,exp=2.4){ // secciones: [z, medio ancho, medio alto, y]
+export function loft(secs,seg,exp=2.4){ // secciones: [z, medio ancho, medio alto, y]
   const p=[],u=[],ix=[],L=secs.length,z0=secs[0][0],z1=secs[L-1][0];
   secs.forEach(([z,w,h,y])=>{ for(let j=0;j<=seg;j++){ const a=j/seg*6.2831853,c=Math.cos(a),s=Math.sin(a),f=q=>Math.sign(q)*Math.abs(q)**(2/exp); p.push(w*f(s),y+h*f(c),z); u.push((z-z0)/(z1-z0),j/seg); } });
   for(let i=0;i<L-1;i++)for(let j=0;j<seg;j++){ const a=i*(seg+1)+j,b=a+1,c=a+seg+1,d=c+1; ix.push(a,c,b,b,c,d); }
@@ -147,8 +186,8 @@ function ala(env,c0,c1,gr,{flecha=0,diedro=0,vertical=false}={}){ // perfil NACA
   for(const i of [0,est.length-1]) for(let j=1;j<M-2;j++) ix.push(i*M,i*M+(i?j:j+1),i*M+(i?j+1:j));
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
-export function crearAvion(mat){
-  const avion=new THREE.Group(), exterior=new THREE.Group(), cabina=new THREE.Group(); avion.add(exterior,cabina);
+export function crearAvioneta(mat,luces){
+  const exterior=new THREE.Group(), cabina=new THREE.Group();
   const W=1024,H=512;
   const base=(g,o)=>{ g.fillStyle=o.b; g.fillRect(0,0,W,H);
     for(const s of [0,1]){ const Y=y=>s?H-y:y; // v=0 arriba, v=.5 panza
@@ -180,7 +219,7 @@ export function crearAvion(mat){
   const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
   pz(B(1.5,.3,.3),osc,0,.22,-1.35,cabina); pz(loft([[-2.75,.2,.05,.02],[-2.3,.5,.12,.05],[-1.5,.62,.16,.1]],18),blanco,0,0,0,cabina);
   for(const s of [-1,1]) pz(B(.06,1.1,.06),osc,s*.8,.85,-1.5,cabina).rotation.z=s*.12; pz(B(1.8,.08,.1),osc,0,1.38,-1.5,cabina);
-  const luz=()=>new THREE.MeshBasicMaterial(), lR=luz(),lV=luz(),lE=luz(),lF=luz(),es=new THREE.SphereGeometry(.09,10,8);
+  const {lR,lV,lE,lF}=luces, es=new THREE.SphereGeometry(.09,10,8);
   pz(es,lR,-5.52,1.42,-.45); pz(es,lV,5.52,1.42,-.45); pz(es,lE,0,2.12,5.05); pz(es,lF,-3,1.28,-.88); pz(es,lF,3,1.28,-.88);
-  return {avion,exterior,cabina,helice,discos:[disco,disco2],luces:{lR,lV,lE,lF}};
+  return {exterior,cabina,helice,discos:[disco,disco2],tren:null,fuego:[],giros:[]};
 }
