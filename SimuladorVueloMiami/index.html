@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vuelo Miami</title>
+<meta name="claude:search" content="Simulador de vuelo 3D sobre una Miami estilizada: aeropuerto, Downtown, el puerto, South Beach y Key Biscayne. Se despega, se vuela libre o por un tour de aros, y se aterriza. Funciona con teclado, joystick o pantalla táctil.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1b2b;color:#fff;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  canvas{display:block;touch-action:none}
+  #c{position:fixed;inset:0}
+  .caja{background:rgba(6,18,32,.62);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 12px}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  #datos{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:1px 14px;font-variant-numeric:tabular-nums}
+  #datos b{text-align:right;font-size:17px}
+  #mapa{position:absolute;right:10px;top:10px;width:180px;height:180px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
+  #horizonte{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+  #mision{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;max-width:min(360px,calc(100vw - 420px));min-width:150px}
+  #aviso{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:26px;font-weight:700;text-shadow:0 2px 8px #000;padding:0 16px}
+  #botones{position:absolute;right:10px;top:200px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+  button{font:600 14px system-ui,sans-serif;color:#fff;background:rgba(6,18,32,.7);border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:8px 12px;cursor:pointer;touch-action:none}
+  button.sel{background:#e5487d;border-color:#ff9bbd}
+  #tactil{display:none}
+  #palanca{position:absolute;left:18px;bottom:18px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+  #perilla{position:absolute;left:47px;top:47px;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.55)}
+  #gas{position:absolute;right:18px;bottom:18px;width:58px;height:190px;border-radius:14px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none;overflow:hidden}
+  #gasNivel{position:absolute;left:0;right:0;bottom:0;background:#e5487d;height:0}
+  #gas span{position:absolute;width:100%;top:6px;text-align:center;font-weight:700}
+  .pedal{position:absolute;bottom:18px;width:62px;height:52px;pointer-events:auto}
+  #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:linear-gradient(rgba(5,14,28,.35),rgba(5,14,28,.75))}
+  #panel{width:min(520px,100%);max-height:100%;overflow:auto;padding:20px;box-sizing:border-box}
+  h1{margin:0 0 4px;font-size:30px}
+  h1 i{color:#ff6fa0;font-style:normal}
+  .fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+  .fila label{width:74px;opacity:.75}
+  #volar{width:100%;font-size:19px;padding:13px;background:#e5487d;margin-top:6px}
+  #seguir{width:100%;margin-top:8px;display:none}
+  p.ayuda{opacity:.8;line-height:1.5;font-size:13px}
+  @media (max-width:620px),(max-height:520px){
+    #mapa{width:110px;height:110px}#botones{top:128px}#botones button{padding:5px 8px;font-size:12px}
+    #datos{font-size:12px}#datos b{font-size:13px}#horizonte{width:74px;height:74px}
+    #mision{max-width:calc(100vw - 320px);font-size:11px;padding:4px 6px}#aviso{top:36%;font-size:19px}#palanca{transform:scale(.8);transform-origin:left bottom}
+    #gas{height:140px}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="datos" class="caja">
+    <span>Velocidad</span><b id="dVel">0</b>
+    <span>Altura</span><b id="dAlt">0</b>
+    <span>Variómetro</span><b id="dVs">0</b>
+    <span>Rumbo</span><b id="dRum">90°</b>
+    <span>Potencia</span><b id="dGas">0%</b>
+  </div>
+  <canvas id="mapa" width="360" height="360"></canvas>
+  <div id="mision" class="caja"></div>
+  <div id="aviso"></div>
+  <canvas id="horizonte" width="220" height="220"></canvas>
+  <div id="botones">
+    <button id="bCam">Cámara (C)</button>
+    <button id="bReset">Reiniciar (R)</button>
+    <button id="bMenu">Menú (Esc)</button>
+  </div>
+  <div id="tactil">
+    <div id="palanca"><div id="perilla"></div></div>
+    <div id="gas"><div id="gasNivel"></div><span>GAS</span></div>
+    <button class="pedal" id="pIzq" style="left:185px">◀ pie</button>
+    <button class="pedal" id="pDer" style="left:253px">pie ▶</button>
+    <button class="pedal" id="pFreno" style="right:92px">Freno</button>
+  </div>
+</div>
+
+<div id="menu">
+  <div id="panel" class="caja">
+    <h1>Vuelo <i>Miami</i></h1>
+    <div>Una avioneta, la bahía de Biscayne y toda la ciudad abajo.</div>
+    <div class="fila" data-op="modo"><label>Modo</label><button data-v="tour">Tour de aros</button><button data-v="libre">Vuelo libre</button></div>
+    <div class="fila" data-op="salida"><label>Salida</label><button data-v="pista">Pista del aeropuerto</button><button data-v="aire">Ya en el aire</button></div>
+    <div class="fila" data-op="hora"><label>Hora</label><button data-v="dia">Día</button><button data-v="tarde">Atardecer</button><button data-v="noche">Noche</button></div>
+    <div class="fila" data-op="palancaInv"><label>Palanca</label><button data-v="sim">Abajo = subir (avión)</button><button data-v="juego">Arriba = subir</button></div>
+    <div class="fila" data-op="sonido"><label>Sonido</label><button data-v="si">Sí</button><button data-v="no">No</button></div>
+    <button id="volar">¡Despegar!</button>
+    <button id="seguir">Seguir volando</button>
+    <p class="ayuda">
+      <b>Teclado:</b> flechas o WASD = palanca · Shift / Ctrl (o E / Q) = más / menos potencia · Z / X = timón · Espacio = freno · C = cámara · R = reiniciar.<br>
+      <b>Joystick:</b> stick izquierdo = palanca · gatillos = potencia · LB / RB = timón.<br>
+      <b>Para despegar:</b> potencia al máximo y, pasando los 120 km/h, tirá de la palanca suave.<br>
+      <b>Para aterrizar:</b> bajá a unos 130 km/h, con poca potencia, alas derechas y tocá la pista despacio.
+    </p>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+// Azar con semilla: la ciudad sale siempre igual
+let semilla = 1234;
+const azar = () => (semilla = (semilla*16807) % 2147483647) / 2147483647;
+const entre = (a,b) => a + azar()*(b-a);
+
+/* ---------- Motor gráfico ---------- */
+const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true, logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+const scene = new THREE.Scene();
+const camara = new THREE.PerspectiveCamera(68, 1, 1, 40000);
+function ajustar(){ renderer.setSize(innerWidth, innerHeight); camara.aspect = innerWidth/innerHeight; camara.updateProjectionMatrix(); }
+addEventListener('resize', ajustar); ajustar();
+
+const luzCielo = new THREE.HemisphereLight(0xcfe8ff, 0x6b6248, 1.6);
+const sol = new THREE.DirectionalLight(0xffffff, 1.8);
+scene.add(luzCielo, sol);
+const cielo = new THREE.Mesh(new THREE.SphereGeometry(30000, 24, 16), new THREE.ShaderMaterial({
+  side:THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{arriba:{value:new THREE.Color()}, horizonte:{value:new THREE.Color()}},
+  vertexShader:`#include <common>
+    #include <logdepthbuf_pars_vertex>
+    varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader:`#include <logdepthbuf_pars_fragment>
+    uniform vec3 arriba, horizonte; varying vec3 d; void main(){
+    #include <logdepthbuf_fragment>
+    gl_FragColor=vec4(mix(horizonte,arriba,pow(max(d.y,0.),.55)),1.);
+    #include <colorspace_fragment>
+    }`
+}));
+scene.add(cielo);
+
+/* ---------- Geografía (x = este, z = sur, metros) ---------- */
+const TIERRAS = [
+  // continente
+  [[-14000,-10000],[300,-10000],[220,-5000],[80,-2500],[0,-900],[120,-200],[220,900],[-100,1800],[-500,3000],[-900,4500],[-1300,10000],[-14000,10000]],
+  // Miami Beach
+  [[2700,-10000],[3500,-10000],[3620,-3000],[3480,0],[3150,1700],[2800,1760],[2450,900],[2500,-500],[2800,-2500],[2600,-5000]],
+  // Puerto (Dodge Island)
+  [[450,-230],[1750,-120],[1950,120],[1700,230],[500,110]],
+  // Watson Island
+  [[650,-800],[950,-760],[980,-500],[680,-470]],
+  // Virginia Key
+  [[1100,2450],[1650,2500],[1950,3050],[1600,3350],[1150,3000]],
+  // Key Biscayne
+  [[1700,3650],[2350,3550],[2520,4400],[2450,5300],[2100,6200],[1900,6100],[1850,4900]]
+];
+function enPoligono(x,z,p){
+  let dentro=false;
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    const [xi,zi]=p[i], [xj,zj]=p[j];
+    if((zi>z)!==(zj>z) && x < (xj-xi)*(z-zi)/(zj-zi)+xi) dentro=!dentro;
+  }
+  return dentro;
+}
+const PUENTES = [
+  {p:[[60,-620],[800,-610],[2580,140]], a:34},   // MacArthur
+  {p:[[60,-1750],[2720,-1750]], a:16},           // Venetian
+  {p:[[120,-3650],[2760,-3650]], a:30},          // Julia Tuttle
+  {p:[[-200,1900],[700,2250],[1250,2600],[1700,3200],[1950,3800]], a:28} // Rickenbacker
+];
+function distSegmento(x,z,a,b){
+  const dx=b[0]-a[0], dz=b[1]-a[1];
+  const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);
+  return Math.hypot(x-a[0]-dx*t, z-a[1]-dz*t);
+}
+const ALTO_TIERRA = 2;
+const PISTAS = [{x1:-5700,x2:-3300,z:-900,a:70},{x1:-5500,x2:-3500,z:-250,a:55}];
+const enPista = (x,z) => PISTAS.some(p=>x>p.x1&&x<p.x2&&Math.abs(z-p.z)<p.a/2);
+function alturaSuelo(x,z){
+  if(TIERRAS.some(p=>enPoligono(x,z,p))) return ALTO_TIERRA;
+  for(const u of PUENTES) for(let i=1;i<u.p.length;i++) if(distSegmento(x,z,u.p[i-1],u.p[i])<u.a/2) return 5;
+  return null; // agua
+}
+
+const mat = (color, extra={}) => new THREE.MeshLambertMaterial({color, ...extra});
+const mundo = new THREE.Group(); scene.add(mundo);
+function plano(poly, y, material){
+  const s = new THREE.Shape(poly.map(([x,z])=>new THREE.Vector2(x,-z)));
+  const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI/2);
+  const m = new THREE.Mesh(g, material); m.position.y=y; mundo.add(m); return m;
+}
+function caja(x,y,z,w,h,d,material,rot=0){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  m.position.set(x,y+h/2,z); m.rotation.y=rot; mundo.add(m); return m;
+}
+function cinta(puntos, ancho, y, material){
+  for(let i=1;i<puntos.length;i++){
+    const a=puntos[i-1], b=puntos[i], dx=b[0]-a[0], dz=b[1]-a[1];
+    caja((a[0]+b[0])/2, y-1, (a[1]+b[1])/2, Math.hypot(dx,dz)+ancho*.5, 1, ancho, material, -Math.atan2(dz,dx));
+  }
+}
+
+/* Agua */
+function lienzo(w,h,dibujar){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; dibujar(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=8; return t;
+}
+const texAgua = lienzo(256,256,g=>{
+  g.fillStyle='#d8eef2'; g.fillRect(0,0,256,256);
+  for(let i=0;i<700;i++){ g.fillStyle= i%2?'rgba(255,255,255,.55)':'rgba(70,140,160,.28)'; g.fillRect(entre(0,240),entre(0,252),entre(5,18),entre(1,3)); }
+});
+texAgua.repeat.set(500,500);
+const agua = new THREE.Mesh(new THREE.PlaneGeometry(80000,80000), mat(0x1f93a8,{map:texAgua}));
+agua.rotation.x=-Math.PI/2; mundo.add(agua);
+
+/* Tierra, playas, puentes */
+const texSuelo = lienzo(128,128,g=>{
+  g.fillStyle='#fff'; g.fillRect(0,0,128,128);
+  for(let i=0;i<500;i++){ const v=Math.floor(entre(190,255)); g.fillStyle=`rgb(${v},${v},${v})`; g.fillRect(entre(0,124),entre(0,124),entre(2,7),entre(2,7)); }
+});
+texSuelo.repeat.set(1/180,1/180);
+const matPasto = mat(0x77935a,{map:texSuelo});
+TIERRAS.forEach(p=>plano(p, ALTO_TIERRA, matPasto));
+// bordes de tierra
+const matBorde = mat(0xcdbb8c);
+TIERRAS.forEach(p=>cinta([...p,p[0]], 14, ALTO_TIERRA-.3, matBorde));
+// Everglades
+plano([[-14000,-10000],[-7600,-10000],[-7000,10000],[-14000,10000]], ALTO_TIERRA+.15, mat(0x4c6b3a,{map:texSuelo}));
+// arena del Atlántico
+const matArena = mat(0xf1dfae);
+plano([[3400,-10000],[3500,-10000],[3620,-3000],[3480,0],[3150,1700],[3040,1500],[3340,0],[3480,-3000]], ALTO_TIERRA+.25, matArena);
+plano([[2260,3650],[2350,3550],[2520,4400],[2450,5300],[2100,6200],[2090,5900],[2360,5200],[2420,4400]], ALTO_TIERRA+.25, matArena);
+const matCalle = mat(0x55585e);
+PUENTES.forEach(u=>cinta(u.p, u.a, 5, matCalle));
+PUENTES.forEach(u=>{ for(let i=1;i<u.p.length;i++){ const a=u.p[i-1],b=u.p[i], n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/120);
+  for(let k=0;k<n;k++){ const x=a[0]+(b[0]-a[0])*k/n, z=a[1]+(b[1]-a[1])*k/n; caja(x,0,z,6,4,6,matBorde); } } });
+// Río Miami
+cinta([[90,230],[-400,300],[-900,150],[-1800,-100],[-3000,-150]], 70, ALTO_TIERRA+.35, mat(0x1f93a8));
+// calles
+for(let z=-7000;z<=5000;z+=500) if(z<-1500||z>100) cinta([[-6900,z],[-850,z]], 12, ALTO_TIERRA+.5, matCalle);
+for(let x=-6500;x<=-900;x+=800){ cinta([[x,-7000],[x,-1500]],12,ALTO_TIERRA+.55,matCalle); cinta([[x,500],[x,4200]],12,ALTO_TIERRA+.55,matCalle); }
+cinta([[2990,-7000],[3000,1400]], 18, ALTO_TIERRA+.6, matCalle); // Collins Ave
+
+/* ---------- Edificios (instanciados, con choque) ---------- */
+const obstaculos = new Map(); // grilla 200 m
+function registrar(x,z,w,d,h){
+  const o={x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,h:h+ALTO_TIERRA};
+  for(let i=Math.floor(o.x1/200);i<=Math.floor(o.x2/200);i++) for(let j=Math.floor(o.z1/200);j<=Math.floor(o.z2/200);j++){
+    const k=i+','+j; if(!obstaculos.has(k)) obstaculos.set(k,[]); obstaculos.get(k).push(o);
+  }
+}
+const chocaEdificio = p => (obstaculos.get(Math.floor(p.x/200)+','+Math.floor(p.z/200))||[]).some(o=>p.x>o.x1-3&&p.x<o.x2+3&&p.z>o.z1-3&&p.z<o.z2+3&&p.y<o.h+1);
+
+function texVentanas(fondo, vidrio, luces){
+  return lienzo(64,64,g=>{
+    g.fillStyle=fondo; g.fillRect(0,0,64,64);
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+      g.fillStyle = luces ? (azar()<.42?(azar()<.7?'#ffd98a':'#9fe3ff'):'#000') : vidrio;
+      g.fillRect(i*16+3,j*16+4,11,8);
+    }
+  });
+}
+const texDia = texVentanas('#f4f4f4','#4f7289',false), texLuz = texVentanas('#000','#000',true);
+const matEdificio = mat(0xffffff,{map:texDia, emissive:0xffffff, emissiveMap:texLuz, emissiveIntensity:0});
+// repite las ventanas según el tamaño real de cada edificio
+matEdificio.onBeforeCompile = s => {
+  s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    vec3 esc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+    vec2 rep = vec2(abs(normal.x)>.5 ? esc.z : esc.x, esc.y) / 14.;
+    vec2 nuv = abs(normal.y)>.5 ? vec2(.01) : uv*rep;
+    vMapUv = nuv; vEmissiveMapUv = nuv;`);
+};
+const listaEd = [];
+function edificio(x,z,w,d,h,color){ listaEd.push({x,z,w,d,h,color}); registrar(x,z,w,d,h); }
+const elegir = a => a[Math.floor(azar()*a.length)];
+const VIDRIOS = [0xbfd9e8,0xd7e6ee,0x9fc3d8,0xf2f2ee,0xe8d9c4,0xa9d6cf];
+function barrio(x1,x2,z1,z2,paso,hMin,hMax,prob,colores,ancho){
+  for(let x=x1;x<x2;x+=paso) for(let z=z1;z<z2;z+=paso){
+    if(azar()>prob) continue;
+    const px=x+entre(-paso,paso)*.15, pz=z+entre(-paso,paso)*.15, w=paso*ancho*entre(.7,1), d=paso*ancho*entre(.7,1);
+    if(![[px-w/2,pz-d/2],[px+w/2,pz+d/2],[px-w/2,pz+d/2],[px+w/2,pz-d/2]].every(([a,b])=>alturaSuelo(a,b)===ALTO_TIERRA)) continue;
+    const h=hMin+Math.pow(azar(),2.2)*(hMax-hMin);
+    edificio(px,pz,w,d,h,elegir(colores));
+  }
+}
+barrio(-750,200,-800,150,95,30,240,.82,VIDRIOS,.55);        // Downtown
+barrio(-750,200,450,1700,100,40,230,.8,VIDRIOS,.5);         // Brickell
+barrio(-600,120,-3200,-900,130,25,170,.6,VIDRIOS,.45);      // Edgewater
+barrio(2850,3420,-7000,-900,110,20,110,.5,[0xffffff,0xf6e3d0,0xd9eef0,0xf7d6dc],.45);
+const PASTEL=[0xffb3c7,0x9fe8dc,0xfff1a8,0xc9b8ff,0xffc49b,0xaee0ff,0xffffff];
+barrio(3040,3330,-850,1400,70,8,26,.85,PASTEL,.6);          // South Beach art deco
+barrio(2540,2950,-2400,1500,80,6,14,.65,PASTEL,.55);
+barrio(1800,2450,3700,5600,120,6,40,.4,[0xffffff,0xf6e3d0],.4);
+// casas y suburbios
+const CASAS=[0xf5ead8,0xe9d0b8,0xffffff,0xd8e6ea,0xf1c9b0];
+barrio(-6900,-850,-7000,-1550,100,5,13,.45,CASAS,.35);
+barrio(-6900,-850,150,4200,100,5,13,.45,CASAS,.35);
+barrio(-2900,-850,-1500,150,100,5,16,.45,CASAS,.4);
+barrio(-7000,-850,-9000,-7000,180,5,10,.3,CASAS,.3);
+
+const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1), matEdificio, listaEd.length);
+const aux = new THREE.Object3D(), col = new THREE.Color();
+listaEd.forEach((e,i)=>{
+  aux.position.set(e.x, ALTO_TIERRA+e.h/2, e.z); aux.scale.set(e.w,e.h,e.d); aux.updateMatrix();
+  im.setMatrixAt(i, aux.matrix); im.setColorAt(i, col.setHex(e.color));
+});
+mundo.add(im);
+
+/* Monumentos */
+const matCrema=mat(0xf0d9a8), matTeja=mat(0xc4663f), matBlanco=mat(0xf4f4f0), matRojo=mat(0xd2483c);
+// Torre de la Libertad
+caja(-60,ALTO_TIERRA,-600,44,45,34,matCrema); caja(-60,47,-600,18,32,18,matCrema);
+const cup=new THREE.Mesh(new THREE.ConeGeometry(11,18,8),matTeja); cup.position.set(-60,88,-600); mundo.add(cup); registrar(-60,-600,44,34,95);
+// Arena sobre la bahía
+const arena=new THREE.Mesh(new THREE.CylinderGeometry(70,62,32,32),matBlanco); arena.position.set(-40,18,-340); mundo.add(arena); registrar(-40,-340,125,125,32);
+// Estadio
+const estadio=new THREE.Mesh(new THREE.TorusGeometry(120,30,10,40),matBlanco); estadio.rotation.x=Math.PI/2; estadio.position.set(-2400,32,350); estadio.scale.z=1.6; mundo.add(estadio);
+registrar(-2400,350,300,300,70);
+// Faro de Cabo Florida
+for(let i=0;i<5;i++) caja(2030,ALTO_TIERRA+i*9,5950,11-i,9,11-i,i%2?matRojo:matBlanco);
+caja(2030,47,5950,9,5,9,mat(0x222222,{emissive:0xffe9a0})); registrar(2030,5950,14,14,54);
+// Cruceros y grúas del puerto
+function crucero(x,z,rot){
+  const g=new THREE.Group();
+  const casco=new THREE.Mesh(new THREE.BoxGeometry(260,18,38),matBlanco); casco.position.y=9;
+  const proa=new THREE.Mesh(new THREE.CylinderGeometry(19,19,18,3),matBlanco); proa.position.set(139,9,0); proa.rotation.y=Math.PI/2;
+  const sup=new THREE.Mesh(new THREE.BoxGeometry(200,20,32),mat(0xdfeaf2)); sup.position.set(-10,28,0);
+  const chim=new THREE.Mesh(new THREE.BoxGeometry(22,16,14),matRojo); chim.position.set(-60,46,0);
+  g.add(casco,proa,sup,chim); g.position.set(x,0,z); g.rotation.y=rot; mundo.add(g);
+}
+crucero(1050,-310,-.08); crucero(1450,-290,-.08); crucero(3900,2600,1.2);
+registrar(1250,-300,700,60,40);
+for(let x=700;x<1700;x+=200){ caja(x-20,ALTO_TIERRA,80,6,60,6,matRojo); caja(x+20,ALTO_TIERRA,80,6,60,6,matRojo); caja(x,62,100,50,6,110,matRojo); registrar(x,100,50,110,66); }
+for(let i=0;i<160;i++) caja(entre(650,1600),ALTO_TIERRA+.5,entre(-60,30),18,entre(5,14),7,mat(elegir([0x2f6fb0,0xc9533f,0x3f9a6d,0xd6a43a])));
+
+/* Aeropuerto */
+plano([[-5950,-1250],[-3150,-1250],[-3150,100],[-5950,100]], ALTO_TIERRA+.65, mat(0x8f9a78));
+const matPistaA=mat(0x33363c);
+const matMarca=mat(0xffffff,{emissive:0x333333});
+const matBaliza=new THREE.MeshBasicMaterial({color:0xffd36b});
+PISTAS.forEach(p=>{
+  const l=p.x2-p.x1, cx=(p.x1+p.x2)/2;
+  caja(cx,ALTO_TIERRA-.2,p.z,l,1,p.a,matPistaA);
+  for(let x=p.x1+120;x<p.x2-100;x+=90) caja(x,ALTO_TIERRA+.8,p.z,40,.1,1.6,matMarca);
+  for(const x of [p.x1+40,p.x2-40]) for(let k=-3;k<=3;k++) if(k) caja(x,ALTO_TIERRA+.8,p.z+k*p.a/8,36,.1,3,matMarca);
+  for(let x=p.x1;x<=p.x2;x+=100) for(const s of [-1,1]) caja(x,ALTO_TIERRA+.8,p.z+s*(p.a/2+2),1.5,1.5,1.5,matBaliza);
+});
+for(let i=0;i<5;i++){ const x=-5000+i*230; caja(x,ALTO_TIERRA,-1150,180,18,60,matBlanco); registrar(x,-1150,180,60,20); }
+caja(-3600,ALTO_TIERRA,-1100,14,60,14,matBlanco); caja(-3600,62,-1100,28,12,28,mat(0x2a4c66)); registrar(-3600,-1100,28,28,74);
+
+/* Palmeras */
+const puntosPalma=[];
+function palmas(n,x1,x2,z1,z2){ for(let i=0;i<n;i++){ const x=entre(x1,x2),z=entre(z1,z2); if(alturaSuelo(x,z)===ALTO_TIERRA && !enPista(x,z)) puntosPalma.push([x,z,entre(.8,1.3)]); } }
+palmas(500,3340,3440,-7000,1300); palmas(250,2960,3040,-3000,1400); palmas(150,0,220,-2500,900); palmas(250,1700,2500,3600,6100); palmas(1400,-6900,-850,-7000,4200);
+const tronco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.8,11,5),mat(0x8a6a45),puntosPalma.length);
+const copa=new THREE.InstancedMesh(new THREE.ConeGeometry(5.5,3,6),mat(0x2f8a45),puntosPalma.length);
+puntosPalma.forEach(([x,z,s],i)=>{
+  aux.scale.setScalar(s); aux.position.set(x,ALTO_TIERRA+5.5*s,z); aux.updateMatrix(); tronco.setMatrixAt(i,aux.matrix);
+  aux.position.y=ALTO_TIERRA+11.5*s; aux.updateMatrix(); copa.setMatrixAt(i,aux.matrix);
+});
+mundo.add(tronco,copa);
+
+/* Barcos y nubes */
+const barcos=[];
+for(let i=0;i<60;i++){
+  let x,z; do{ x=entre(300,5500); z=entre(-7000,6000); }while(alturaSuelo(x,z)!==null || alturaSuelo(x+80,z)!==null || alturaSuelo(x-80,z)!==null);
+  const g=new THREE.Group();
+  const casco=new THREE.Mesh(new THREE.BoxGeometry(14,3,5),matBlanco); casco.position.y=1.5;
+  const estela=new THREE.Mesh(new THREE.PlaneGeometry(40,3),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45}));
+  estela.rotation.x=-Math.PI/2; estela.position.set(-27,.6,0);
+  g.add(casco,estela); g.position.set(x,0,z); g.rotation.y=entre(0,6.28); mundo.add(g);
+  barcos.push({g, v:entre(3,12)});
+}
+const matNube=mat(0xffffff,{transparent:true,opacity:.75,emissive:0x555560});
+const geoNube=new THREE.IcosahedronGeometry(1,1);
+for(let i=0;i<45;i++){
+  const cx=entre(-9000,9000), cz=entre(-9000,9000), cy=entre(650,1100);
+  for(let k=0;k<5;k++){ const m=new THREE.Mesh(geoNube,matNube); m.position.set(cx+entre(-130,130),cy+entre(-15,25),cz+entre(-90,90)); m.scale.set(entre(60,130),entre(25,50),entre(50,100)); mundo.add(m); }
+}
+
+/* ---------- Avioneta ---------- */
+const avion=new THREE.Group(); scene.add(avion);
+const exterior=new THREE.Group(); avion.add(exterior);
+const mCuerpo=mat(0xffffff), mFranja=mat(0xe5487d), mTurq=mat(0x17b7b0), mOscuro=mat(0x1d2a35);
+function pieza(geo,m,x,y,z,padre=exterior){ const p=new THREE.Mesh(geo,m); p.position.set(x,y,z); padre.add(p); return p; }
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+pieza(B(1.3,1.3,4.4),mCuerpo,0,0,-.3); const cola=pieza(new THREE.CylinderGeometry(.18,.85,3.2,4),mCuerpo,0,.05,3.4); cola.rotation.set(Math.PI/2,Math.PI/4,0);
+pieza(B(1.34,.2,4.45),mFranja,0,-.15,-.3);
+pieza(B(1.2,.6,1.5),mOscuro,0,.75,-.7);
+pieza(B(11,.16,1.6),mCuerpo,0,1.15,-.4);
+for(const s of [-1,1]){ pieza(B(1.1,.18,1.62),mTurq,s*5,1.15,-.4); pieza(B(.08,1.5,.12),mOscuro,s*2,.45,-.4).rotation.z=-s*.85; }
+pieza(B(3.8,.1,.9),mCuerpo,0,.15,4.6); pieza(B(.12,1.6,1),mTurq,0,.95,4.65);
+for(const [x,z] of [[-1.3,0],[1.3,0],[0,-2.1]]){ pieza(B(.25,.3,.6),mOscuro,x,-1.35,z); pieza(B(.08,.8,.08),mCuerpo,x*.8,-.9,z); }
+pieza(B(.5,.5,.5),mFranja,0,0,-2.7);
+const helice=pieza(B(2.3,.14,.06),mOscuro,0,0,-2.98);
+// luces de navegación
+pieza(B(.15,.15,.15),new THREE.MeshBasicMaterial({color:0xff2222}),-5.55,1.15,-.4);
+pieza(B(.15,.15,.15),new THREE.MeshBasicMaterial({color:0x22ff55}),5.55,1.15,-.4);
+// cabina
+const cabina=new THREE.Group(); avion.add(cabina);
+pieza(B(1.5,.3,.3),mOscuro,0,.22,-1.35,cabina);
+pieza(B(.3,.04,1.2),mCuerpo,0,.2,-2.1,cabina);
+for(const s of [-1,1]) pieza(B(.06,1.1,.06),mOscuro,s*.8,.85,-1.5,cabina).rotation.z=s*.12;
+pieza(B(1.8,.08,.1),mOscuro,0,1.38,-1.5,cabina);
+const heliceC=pieza(new THREE.CircleGeometry(1.15,24),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}),0,0,-2.95,cabina);
+
+/* ---------- Aros del tour ---------- */
+const AROS=[
+  [-2700,140,-900,'Saliendo del aeropuerto'],[-1200,260,-700,'Rumbo al Downtown'],[-60,190,-600,'Torre de la Libertad'],
+  [1150,150,-300,'Puerto de Miami'],[2850,170,300,'South Beach'],[3600,200,-2200,'Playas del norte'],
+  [1900,260,-2600,'La bahía de Biscayne'],[200,300,1100,'Brickell'],[1500,190,2900,'Virginia Key'],
+  [2030,150,5850,'Faro de Cabo Florida'],[-900,260,2600,'Coconut Grove'],[-2400,240,500,'El estadio'],[-6800,230,100,'Virá hacia la pista'],[-6200,120,-900,'Aproximación: bajá y frená']
+].map(([x,y,z,n])=>({p:new THREE.Vector3(x,y,z),n}));
+const geoAro=new THREE.TorusGeometry(42,3.5,8,40);
+const matAro=new THREE.MeshBasicMaterial({color:0xff4f8b}), matAroSig=new THREE.MeshBasicMaterial({color:0x4fe8e0,transparent:true,opacity:.5});
+AROS.forEach((a,i)=>{
+  const ant = i ? AROS[i-1].p : new THREE.Vector3(-5500,a.p.y,-900);
+  const sig = AROS[i+1]?.p ?? new THREE.Vector3(-3300,a.p.y,-900);
+  a.m=new THREE.Mesh(geoAro,matAro); a.m.position.copy(a.p); scene.add(a.m);
+  const dir=a.p.clone().sub(ant).normalize().add(sig.clone().sub(a.p).normalize()); dir.y=0;
+  if(dir.lengthSq()<.01) dir.copy(a.p).sub(ant).setY(0);
+  a.normal=dir.normalize(); a.m.lookAt(a.p.clone().add(a.normal));
+});
+
+/* ---------- Opciones y hora del día ---------- */
+const op={modo:'tour',salida:'pista',hora:'tarde',palancaInv:'sim',sonido:'si'};
+try{ Object.assign(op, JSON.parse(localStorage.getItem('vueloMiami.op'))||{}); }catch{}
+const HORAS={
+  dia:  {arriba:0x2f7fd8, hor:0xbfe6f5, sol:0xffffff, isol:1.9, amb:1.7, pos:[.4,.8,.3], luces:0},
+  tarde:{arriba:0x41418f, hor:0xff9d7a, sol:0xffb070, isol:1.9, amb:1.15,pos:[-.8,.28,.2], luces:.35},
+  noche:{arriba:0x030818, hor:0x1c2b55, sol:0x8aa6ff, isol:.45, amb:.45, pos:[.3,.7,-.4], luces:1.1}
+};
+function aplicarHora(){
+  const h=HORAS[op.hora];
+  cielo.material.uniforms.arriba.value.setHex(h.arriba); cielo.material.uniforms.horizonte.value.setHex(h.hor);
+  scene.fog=new THREE.Fog(h.hor, 2500, 17000);
+  sol.color.setHex(h.sol); sol.intensity=h.isol; sol.position.set(...h.pos); luzCielo.intensity=h.amb;
+  matEdificio.emissiveIntensity=h.luces; matNube.opacity=op.hora==='noche'?.25:.75;
+  matNube.emissive.setHex(op.hora==='noche'?0x0a0a18:op.hora==='tarde'?0x5a3040:0x666670);
+}
+
+/* ---------- Física ---------- */
+const MASA=1100, ALA=16, EMPUJE=4600, G=9.81, TREN=1.55;
+const est={v:new THREE.Vector3(), gas:0, suelo:true, roto:false, paso:0, tiempo:0, fin:false, perdida:false, volo:false};
+const V3=()=>new THREE.Vector3();
+const vb=V3(), adel=V3(), der=V3(), arr=V3(), fuerza=V3(), dirV=V3(), sust=V3(), previo=V3();
+const qInv=new THREE.Quaternion(), dq=new THREE.Quaternion(), euler=new THREE.Euler(0,0,0,'YXZ');
+let avisoT=0;
+function aviso(t,seg=3){ $('aviso').textContent=t; avisoT=seg; }
+
+function reiniciar(){
+  est.roto=false; est.paso=0; est.tiempo=0; est.fin=false; est.perdida=false;
+  if(op.salida==='pista'){
+    avion.position.set(-5620,ALTO_TIERRA+.8+TREN,-900); avion.quaternion.setFromEuler(euler.set(0,-Math.PI/2,0));
+    est.v.set(0,0,0); est.gas=0; est.suelo=true; est.volo=false; aviso('Potencia al máximo (Shift / E / GAS)',5);
+  }else{
+    const aro=AROS[0];
+    if(op.modo==='tour') avion.position.set(-3600,aro.p.y,-900); else avion.position.set(-1900,330,250);
+    avion.quaternion.setFromEuler(euler.set(0,-Math.PI/2,0));
+    est.v.set(58,0,0); est.gas=.65; est.suelo=false; est.volo=true; aviso('Tenés el control',3);
+  }
+  camPos.copy(avion.position).add(V3().set(-22,8,0));
+  AROS.forEach(a=>a.m.visible=op.modo==='tour');
+}
+
+function estrellar(texto){
+  est.roto=true; est.v.set(0,0,0); est.gas=0; aviso(texto+' — tocá Reiniciar (R)',1e9);
+}
+
+function fisica(dt, c){
+  if(est.roto) return;
+  est.gas=clamp(est.gas + c.dGas*dt*.55, 0, 1);
+  if(c.gasAbs!==null) est.gas=c.gasAbs;
+  qInv.copy(avion.quaternion).invert();
+  vb.copy(est.v).applyQuaternion(qInv);
+  const V=est.v.length();
+  const alfa = V>3 ? Math.atan2(-vb.y, -vb.z) : 0;
+  const beta = V>3 ? Math.atan2(vb.x, Math.max(-vb.z,1)) : 0;
+  adel.set(0,0,-1).applyQuaternion(avion.quaternion);
+  der.set(1,0,0).applyQuaternion(avion.quaternion);
+  arr.set(0,1,0).applyQuaternion(avion.quaternion);
+
+  // sustentación con entrada en pérdida
+  let CL=.3+5*alfa;
+  const enPerdida = Math.abs(alfa)>.27;
+  if(enPerdida) CL=Math.sign(alfa)*Math.max(.35, 1.65-(Math.abs(alfa)-.27)*5);
+  CL=clamp(CL,-1,1.65);
+  const q=.5*1.2*V*V*ALA;
+  const CD=.052+.045*CL*CL+(enPerdida?.12:0);
+  fuerza.copy(adel).multiplyScalar(EMPUJE*est.gas*clamp(1.15-V/300,0,1));
+  fuerza.y-=MASA*G;
+  if(V>1){
+    dirV.copy(est.v).divideScalar(V);
+    sust.crossVectors(der,dirV).normalize();
+    fuerza.addScaledVector(sust,q*CL).addScaledVector(dirV,-q*CD).addScaledVector(der,-q*.6*beta);
+  }
+  est.v.addScaledVector(fuerza, dt/MASA);
+
+  euler.setFromQuaternion(avion.quaternion);
+  const efec=clamp(V/45,0,1.15);
+  if(est.suelo){
+    // en tierra: rueda, frena, dobla y rota la nariz
+    let cabeceo=euler.x, rumbo=euler.y;
+    rumbo -= clamp(c.timon+c.alabeo,-1,1)*dt*.7*clamp(V/8,0,1)*clamp(1-V/90,.25,1);
+    cabeceo += (c.cabeceo>0 ? c.cabeceo*efec*.55 : -.35+c.cabeceo*.3) * dt;
+    cabeceo=clamp(cabeceo,0,.24);
+    avion.quaternion.setFromEuler(euler.set(cabeceo,rumbo,0));
+    if(est.v.y<=0){
+      est.v.y=0;
+      // las ruedas impiden el derrape
+      const fx=-Math.sin(rumbo), fz=-Math.cos(rumbo), av=Math.max(0,est.v.x*fx+est.v.z*fz);
+      const roce=(enPista(avion.position.x,avion.position.z)?.25:1.1)+(c.freno?6:0);
+      const nueva=Math.max(0,av-roce*dt);
+      est.v.x=fx*nueva; est.v.z=fz*nueva;
+    }
+  }else{
+    const incl=-euler.z; // inclinación: positiva = ala derecha abajo
+    let rol = c.alabeo*1.3*efec;
+    if(c.alabeo*incl>0) rol *= clamp((1.05-Math.abs(incl))*3,0,1); // tope de 60°: no se da vuelta
+    if(!c.alabeo) rol -= Math.sin(incl)*.9*efec; // sin tocar, tiende a nivelarse
+    // compensación de viraje: sostiene la nariz mientras estás inclinado
+    const phi=clamp(Math.abs(incl),0,1.05);
+    const extra=clamp(MASA*G/Math.max(q,1)*(1/Math.cos(phi)-1)/5,0,.16);
+    const giro=G*Math.sin(phi)*Math.tan(phi)/Math.max(V,35);
+    const cab = c.cabeceo*.58*efec + giro + (extra-alfa)*2.2*efec*(c.cabeceo?.35:1) + (enPerdida?-.5:0);
+    const gui = -c.timon*.5*efec - beta*2.2*efec;
+    dq.setFromEuler(new THREE.Euler(cab*dt, gui*dt, -rol*dt, 'XYZ'));
+    avion.quaternion.multiply(dq).normalize();
+  }
+  // efecto suelo: un colchón de aire que ayuda a aterrizar
+  const agl=avion.position.y-ALTO_TIERRA-TREN;
+  if(!est.suelo && agl<12 && est.v.y<-2.2 && V>26) est.v.y+=(-2.2-est.v.y)*Math.min(1,dt*1.6);
+  previo.copy(avion.position);
+  avion.position.addScaledVector(est.v,dt);
+  est.perdida = !est.suelo && (enPerdida || V<28);
+
+  // contacto con el suelo, el agua y edificios
+  const p=avion.position, suelo=alturaSuelo(p.x,p.z);
+  const piso=(suelo??0)+(enPista(p.x,p.z)?.8:0)+TREN;
+  if(chocaEdificio(p)) return estrellar('¡Choque contra un edificio!');
+  if(p.y<=piso){
+    if(suelo===null) return estrellar('¡Al agua!');
+    if(!est.suelo){
+      euler.setFromQuaternion(avion.quaternion);
+      if(est.v.y<-5.5 || Math.abs(euler.z)>.3 || euler.x<-.12) return estrellar('¡Aterrizaje demasiado brusco!');
+      if(est.volo){
+        const suave=est.v.y>-2;
+        aviso(enPista(p.x,p.z)?(suave?'¡Aterrizaje perfecto!':'Aterrizaje aceptable'):'Tocaste fuera de la pista',4);
+        if(op.modo==='tour' && est.paso>=AROS.length && !est.fin && enPista(p.x,p.z)) terminarTour();
+      }
+      est.suelo=true; avion.quaternion.setFromEuler(euler.set(clamp(euler.x,0,.24),euler.y,0));
+    }
+    p.y=piso; if(est.v.y<0) est.v.y=0;
+  }else if(est.suelo){
+    if(p.y>piso+.15){ est.suelo=false; est.volo=true; }
+    else if(est.v.y<=0 && p.y-piso<3) p.y=piso;
+  }
+  p.x=clamp(p.x,-13000,13000); p.z=clamp(p.z,-9800,9800);
+
+  // tour
+  if(op.modo==='tour' && !est.fin){
+    if(est.volo) est.tiempo+=dt;
+    const a=AROS[est.paso];
+    if(a){
+      const d0=V3().copy(previo).sub(a.p).dot(a.normal), d1=V3().copy(p).sub(a.p).dot(a.normal);
+      // cuenta si cruzás el aro en cualquier sentido
+      if(d0*d1<=0 && p.distanceTo(a.p)<55){
+        est.paso++; pitido();
+        aviso(est.paso<AROS.length?'¡'+a.n+'!':'¡Todos los aros! Aterrizá en la pista, rumbo este',3.5);
+      }
+    }
+  }
+}
+function terminarTour(){
+  est.fin=true;
+  let mejor=null; try{ mejor=+localStorage.getItem('vueloMiami.mejor')||null; }catch{}
+  const nuevo=!mejor||est.tiempo<mejor;
+  if(nuevo) try{ localStorage.setItem('vueloMiami.mejor', est.tiempo); }catch{}
+  aviso('¡Tour completo en '+reloj(est.tiempo)+'!'+(nuevo?' Récord nuevo':''),8);
+}
+const reloj=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------- Sonido ---------- */
+let audio=null;
+function iniciarAudio(){
+  if(audio){ audio.ctx.resume(); return; }
+  try{
+    const ctx=new AudioContext(), vol=ctx.createGain(), filtro=ctx.createBiquadFilter();
+    filtro.type='lowpass'; filtro.frequency.value=380; vol.gain.value=0;
+    const o1=ctx.createOscillator(), o2=ctx.createOscillator(); o1.type='sawtooth'; o2.type='square';
+    o1.connect(filtro); o2.connect(filtro); filtro.connect(vol); vol.connect(ctx.destination); o1.start(); o2.start();
+    audio={ctx,vol,o1,o2,filtro};
+  }catch{}
+}
+function tono(f,dur,v){
+  if(!audio||op.sonido==='no') return;
+  const o=audio.ctx.createOscillator(), g=audio.ctx.createGain(); o.frequency.value=f;
+  g.gain.setValueAtTime(v,audio.ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+dur);
+  o.connect(g); g.connect(audio.ctx.destination); o.start(); o.stop(audio.ctx.currentTime+dur);
+}
+const pitido=()=>{ tono(880,.15,.15); setTimeout(()=>tono(1320,.25,.15),110); };
+let alarmaT=0;
+function sonido(dt,activo){
+  if(!audio) return;
+  const on=activo&&op.sonido==='si'&&!est.roto;
+  const f=38+est.gas*55+est.v.length()*.12;
+  audio.o1.frequency.value=f; audio.o2.frequency.value=f*.5;
+  audio.filtro.frequency.value=260+est.gas*500;
+  audio.vol.gain.value=on?.035+est.gas*.06:0;
+  alarmaT-=dt;
+  if(on&&est.perdida&&alarmaT<=0){ tono(620,.2,.12); alarmaT=.4; }
+}
+
+/* ---------- Controles ---------- */
+const teclas=new Set();
+const tocado={x:0,y:0,izq:false,der:false,freno:false,gas:null};
+let volando=false, camModo=0;
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'){ volando?abrirMenu():seguir(); return; }
+  if(!volando) return;
+  if(/^(Arrow|Space|Control|Shift)/.test(e.code)) e.preventDefault();
+  teclas.add(e.code); tocado.gas=null;
+  if(e.code==='KeyC') camModo=(camModo+1)%3;
+  if(e.code==='KeyR') reiniciar();
+});
+addEventListener('keyup',e=>teclas.delete(e.code));
+addEventListener('blur',()=>teclas.clear());
+const t=(...c)=>c.some(k=>teclas.has(k))?1:0;
+let prevPad=[];
+const suave={x:0,y:0}; // las teclas entran de a poco, como una palanca
+function leerControles(dt){
+  let y = t('ArrowUp','KeyW')-t('ArrowDown','KeyS'); // +1 = empujar hacia arriba
+  let x = t('ArrowRight','KeyD')-t('ArrowLeft','KeyA');
+  let timon = t('KeyX')-t('KeyZ')+(tocado.der?1:0)-(tocado.izq?1:0);
+  let dGas = t('ShiftLeft','ShiftRight','KeyE')-t('ControlLeft','ControlRight','KeyQ');
+  let freno = !!t('Space','KeyB')||tocado.freno;
+  suave.x+=clamp(x-suave.x,-dt*4,dt*4); suave.y+=clamp(y-suave.y,-dt*4,dt*4);
+  x=suave.x+tocado.x; y=suave.y+tocado.y;
+  const pad=[...(navigator.getGamepads?.()||[])].find(Boolean);
+  if(pad){
+    const m=v=>Math.abs(v)>.12?v:0, b=i=>pad.buttons[i]?.value||0;
+    x+=m(pad.axes[0]); y-=m(pad.axes[1]);
+    dGas+=b(7)-b(6); timon+=b(5)-b(4); freno=freno||b(0)>.5;
+    if(b(3)>.5&&!prevPad[3]) camModo=(camModo+1)%3;
+    if(b(9)>.5&&!prevPad[9]) reiniciar();
+    prevPad=pad.buttons.map(q=>q.value>.5);
+    if(dGas) tocado.gas=null;
+  }
+  const cab = op.palancaInv==='sim' ? -y : y; // +1 = subir nariz
+  return {cabeceo:clamp(cab,-1,1), alabeo:clamp(x,-1,1), timon:clamp(timon,-1,1), dGas:clamp(dGas,-1,1), freno, gasAbs:tocado.gas};
+}
+function arrastrar(el, mover, soltar){
+  let id=null;
+  el.addEventListener('pointerdown',e=>{ id=e.pointerId; el.setPointerCapture(id); mover(e); });
+  el.addEventListener('pointermove',e=>{ if(e.pointerId===id) mover(e); });
+  for(const n of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(n,e=>{ if(e.pointerId===id){ id=null; soltar?.(); } });
+}
+arrastrar($('palanca'), e=>{
+  const r=$('palanca').getBoundingClientRect(), rad=r.width/2;
+  let x=(e.clientX-r.left-rad)/(rad*.75), y=(e.clientY-r.top-rad)/(rad*.75);
+  const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;}
+  tocado.x=x; tocado.y=-y; $('perilla').style.transform=`translate(${x*50}px,${y*50}px)`;
+}, ()=>{ tocado.x=tocado.y=0; $('perilla').style.transform=''; });
+arrastrar($('gas'), e=>{ const r=$('gas').getBoundingClientRect(); tocado.gas=clamp((r.bottom-e.clientY)/r.height,0,1); });
+for(const [id,k] of [['pIzq','izq'],['pDer','der'],['pFreno','freno']]) arrastrar($(id), ()=>tocado[k]=true, ()=>tocado[k]=false);
+const esTactil = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if(esTactil) $('tactil').style.display='block';
+
+/* ---------- Menú ---------- */
+function marcar(){
+  document.querySelectorAll('[data-op]').forEach(f=>f.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',op[f.dataset.op]===b.dataset.v)));
+}
+document.querySelectorAll('[data-op]').forEach(f=>f.addEventListener('click',e=>{
+  const v=e.target.dataset.v; if(!v) return;
+  op[f.dataset.op]=v; marcar(); aplicarHora();
+  try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
+}));
+let empezado=false;
+function abrirMenu(){ volando=false; teclas.clear(); $('menu').style.display='flex'; $('seguir').style.display=empezado?'block':'none'; $('volar').textContent=empezado?'Empezar de nuevo':'¡Despegar!'; }
+function seguir(){ if(!empezado) return; volando=true; $('menu').style.display='none'; iniciarAudio(); }
+$('volar').onclick=()=>{ empezado=true; $('hud').style.display='block'; reiniciar(); seguir(); document.activeElement.blur(); };
+$('seguir').onclick=()=>{ seguir(); document.activeElement.blur(); };
+$('bMenu').onclick=abrirMenu;
+$('bCam').onclick=()=>{ camModo=(camModo+1)%3; $('bCam').blur(); };
+$('bReset').onclick=()=>{ reiniciar(); $('bReset').blur(); };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&volando) abrirMenu(); });
+
+/* ---------- Instrumentos ---------- */
+const gm=$('mapa').getContext('2d'), gh=$('horizonte').getContext('2d');
+const fondoMapa=document.createElement('canvas'); fondoMapa.width=fondoMapa.height=1024;
+const ESC=1024/20000, mx=x=>(x+10000)*ESC, mz=z=>(z+10000)*ESC;
+{
+  const g=fondoMapa.getContext('2d'); g.fillStyle='#146b80'; g.fillRect(0,0,1024,1024);
+  g.fillStyle='#6f8a57'; TIERRAS.forEach(p=>{ g.beginPath(); p.forEach(([x,z])=>g.lineTo(mx(x),mz(z))); g.fill(); });
+  g.strokeStyle='#ccc'; g.lineWidth=2; PUENTES.forEach(u=>{ g.beginPath(); u.p.forEach(([x,z])=>g.lineTo(mx(x),mz(z))); g.stroke(); });
+  g.strokeStyle='#111'; g.lineWidth=5; PISTAS.forEach(p=>{ g.beginPath(); g.moveTo(mx(p.x1),mz(p.z)); g.lineTo(mx(p.x2),mz(p.z)); g.stroke(); });
+  g.fillStyle='#d9e2ea'; listaEd.filter(e=>e.h>35).forEach(e=>g.fillRect(mx(e.x)-1.5,mz(e.z)-1.5,3,3));
+}
+function instrumentos(rumbo){
+  const p=avion.position, z=2.6; // zoom del minimapa
+  gm.save(); gm.fillStyle='#146b80'; gm.fillRect(0,0,360,360);
+  gm.translate(180,180); gm.scale(z,z); gm.translate(-mx(p.x),-mz(p.z)); gm.drawImage(fondoMapa,0,0);
+  if(op.modo==='tour') AROS.forEach((a,i)=>{ if(i>=est.paso){ gm.fillStyle=i===est.paso?'#ff4f8b':'#4fe8e0'; gm.beginPath(); gm.arc(mx(a.p.x),mz(a.p.z),i===est.paso?3.5:2,0,7); gm.fill(); } });
+  gm.restore();
+  gm.save(); gm.translate(180,180); gm.rotate(rumbo); gm.fillStyle='#fff'; gm.strokeStyle='#000'; gm.lineWidth=3;
+  gm.beginPath(); gm.moveTo(0,-16); gm.lineTo(11,12); gm.lineTo(0,6); gm.lineTo(-11,12); gm.closePath(); gm.stroke(); gm.fill(); gm.restore();
+  gm.fillStyle='#fff'; gm.font='bold 26px system-ui'; gm.fillText('N',170,28);
+  // horizonte artificial
+  euler.setFromQuaternion(avion.quaternion);
+  gh.save(); gh.clearRect(0,0,220,220); gh.beginPath(); gh.arc(110,110,108,0,7); gh.clip();
+  gh.translate(110,110); gh.rotate(euler.z); gh.translate(0,euler.x*180);
+  gh.fillStyle='#3d8fd6'; gh.fillRect(-400,-600,800,600); gh.fillStyle='#8a5a32'; gh.fillRect(-400,0,800,600);
+  gh.fillStyle='#fff'; gh.fillRect(-400,-2,800,4);
+  for(const g of [-20,-10,10,20]) gh.fillRect(-25,-g*Math.PI/180*180,50,2);
+  gh.restore(); gh.strokeStyle='#ffd23f'; gh.lineWidth=6; gh.beginPath(); gh.moveTo(55,110); gh.lineTo(90,110); gh.lineTo(110,124); gh.lineTo(130,110); gh.lineTo(165,110); gh.stroke();
+}
+function hud(){
+  adel.set(0,0,-1).applyQuaternion(avion.quaternion);
+  const rumbo=Math.atan2(adel.x,-adel.z);
+  $('dVel').textContent=Math.round(est.v.length()*3.6)+' km/h';
+  $('dAlt').textContent=Math.max(0,Math.round(avion.position.y-TREN-ALTO_TIERRA))+' m';
+  $('dVs').textContent=(est.v.y>0?'+':'')+est.v.y.toFixed(1)+' m/s';
+  $('dRum').textContent=Math.round((rumbo*180/Math.PI+360)%360)+'°';
+  $('dGas').textContent=Math.round(est.gas*100)+'%';
+  $('gasNivel').style.height=est.gas*100+'%';
+  const m=$('mision');
+  if(op.modo==='tour'){
+    const a=AROS[est.paso];
+    let extra='';
+    if(a){
+      const d=a.p.clone().sub(avion.position);
+      let giro=Math.atan2(d.x,-d.z)-rumbo; giro=Math.atan2(Math.sin(giro),Math.cos(giro));
+      const flecha=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(giro/(Math.PI/4))+8)%8];
+      extra=`Aro ${est.paso+1}/${AROS.length} · ${flecha} ${Math.round(Math.hypot(d.x,d.z))} m · ${d.y>25?'subí':d.y<-25?'bajá':'altura justa'}<br>${a.n}`;
+    }else extra=est.fin?'Tour completo':'Aterrizá en la pista larga, rumbo 90°';
+    m.innerHTML=`<b>${reloj(est.tiempo)}</b><br>${extra}`;
+    m.style.display='block';
+  }else m.style.display='none';
+  instrumentos(rumbo);
+}
+
+/* ---------- Cámara y bucle ---------- */
+const camPos=V3(), mira=V3();
+function moverCamara(dt){
+  exterior.visible = camModo!==1; cabina.visible = camModo===1;
+  adel.set(0,0,-1).applyQuaternion(avion.quaternion);
+  arr.set(0,1,0).applyQuaternion(avion.quaternion);
+  if(camModo===1){
+    camara.position.set(0,.65,-.3).applyQuaternion(avion.quaternion).add(avion.position);
+    camara.quaternion.copy(avion.quaternion);
+  }else{
+    const dist=camModo===0?17:60, alto=camModo===0?4.5:22;
+    const plano_=V3().set(adel.x,adel.y*.6,adel.z).normalize();
+    mira.copy(avion.position).addScaledVector(plano_,-dist); mira.y+=alto;
+    camPos.lerp(mira, 1-Math.exp(-dt*7));
+    // no atrasarse de más a alta velocidad
+    if(camPos.distanceTo(mira)>dist*.35) camPos.sub(mira).setLength(dist*.35).add(mira);
+    camPos.y=Math.max(camPos.y,3.5);
+    camara.position.copy(camPos);
+    camara.up.set(0,1,0).lerp(arr,.25).normalize();
+    camara.lookAt(mira.copy(avion.position).addScaledVector(adel,12));
+  }
+  cielo.position.copy(camara.position);
+}
+
+let ultimo=performance.now(), tHud=0;
+function cuadro(ahora){
+  const dt=Math.min((ahora-ultimo)/1000,.05); ultimo=ahora;
+  if(volando){
+    const c=leerControles(dt);
+    for(let i=0;i<4;i++) fisica(dt/4,c);
+    for(const b of barcos){
+      const x=b.g.position.x+Math.cos(b.g.rotation.y)*b.v*dt, z=b.g.position.z-Math.sin(b.g.rotation.y)*b.v*dt;
+      if(alturaSuelo(x+Math.cos(b.g.rotation.y)*25,z-Math.sin(b.g.rotation.y)*25)===null && Math.abs(x)<9000 && Math.abs(z)<9000) b.g.position.set(x,0,z);
+      else b.g.rotation.y+=Math.PI*.6;
+    }
+    if(avisoT>0 && (avisoT-=dt)<=0) $('aviso').textContent='';
+    if(est.perdida && avisoT<=0 && !est.roto) aviso('¡PÉRDIDA! Bajá la nariz y dale potencia',.2);
+    moverCamara(dt);
+    if((tHud-=dt)<=0){ hud(); tHud=.05; }
+  }else if(!empezado){
+    // paseo de cámara detrás del menú
+    const a=ahora*.00005;
+    camara.position.set(900+Math.cos(a)*1900, 330, 200+Math.sin(a)*1900); camara.up.set(0,1,0); camara.lookAt(100,60,100);
+    cielo.position.copy(camara.position); avion.visible=false;
+  }
+  if(empezado) avion.visible=true;
+  helice.rotation.z+=dt*(volando?12+est.gas*50:0);
+  texAgua.offset.x=(ahora*.000004)%1;
+  AROS.forEach((a,i)=>{ a.m.visible=op.modo==='tour'&&i>=est.paso&&i<est.paso+3; a.m.material=i===est.paso?matAro:matAroSig; });
+  sonido(dt,volando);
+  renderer.render(scene,camara);
+  requestAnimationFrame(cuadro);
+}
+
+marcar(); aplicarHora(); reiniciar(); $('aviso').textContent=''; avisoT=0;
+window.__sim={avion,est,op,AROS};
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
