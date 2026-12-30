@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Frost Stick</title>
+<meta name="claude:search" content="Frost Stick is a physics-based ice hockey game for phones. You skate with your left thumb and swing the stick with your right thumb, playing 1v1, 2v2 or 3v3 against bots with goalies. It draws a 3D-style rink with a follow camera or a high view.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eef4ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .screen{position:fixed;inset:0;display:flex;align-items:safe center;justify-content:center;background:rgba(6,11,22,.82);overflow:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:pan-y;z-index:2}
+  .screen[hidden]{display:none}
+  .card{width:min(460px,92vw);padding:14px 0;text-align:center}
+  h1{margin:0 0 4px;font-size:34px;letter-spacing:1px}
+  p{margin:4px 0;color:#a9bbd8;font-size:14px;line-height:1.4}
+  .row{display:flex;gap:6px;justify-content:center;margin:8px 0;align-items:center}
+  .row span{width:76px;text-align:right;font-size:13px;color:#a9bbd8}
+  button{font:600 15px system-ui,sans-serif;color:#eef4ff;background:#1b2a47;border:1px solid #34508a;border-radius:10px;padding:10px 14px;cursor:pointer}
+  button[aria-pressed="true"]{background:#2f7df6;border-color:#8fbcff}
+  .big{display:block;width:100%;margin-top:10px;padding:14px;font-size:18px;background:#2f7df6}
+  @media (max-height:520px){
+    .card{width:min(600px,94vw);padding:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:center}
+    .card h1,.card p,.card .big{grid-column:1/-1}
+    h1{font-size:24px;margin:0}
+    p{font-size:12px}
+    .row{margin:3px 0}
+    .row span{width:56px}
+    button{padding:8px 10px;font-size:14px}
+    .big{margin-top:5px;padding:9px;font-size:16px}
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Hockey rink"></canvas>
+
+<div class="screen" id="menu"><div class="card">
+  <h1>FROST STICK</h1>
+  <p><b>Left thumb:</b> skate. <b>Right thumb:</b> move your stick. Flick it fast to shoot; flick harder to lift the puck.<br>
+  Desktop: WASD to skate, mouse to move the stick, Shift to sprint, Space to brake.</p>
+  <div class="row" data-opt="size"><span>Teams</span><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button></div>
+  <div class="row" data-opt="level"><span>Bots</span><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div>
+  <div class="row" data-opt="len"><span>Minutes</span><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div>
+  <div class="row" data-opt="cam"><span>Camera</span><button data-v="0">Behind</button><button data-v="1">High</button></div>
+  <button class="big" id="play">Play</button>
+</div></div>
+
+<div class="screen" id="pause" hidden><div class="card">
+  <h1 id="ptitle">Paused</h1>
+  <p id="pscore"></p>
+  <button class="big" id="resume">Resume</button>
+  <button class="big" id="quit">Main menu</button>
+</div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("c"), g = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- constants (metres, seconds). x = length (you attack +x), y = right, z = up ---------- */
+const HL = 30, HW = 14, CR = 7;              // rink half length, half width, corner radius
+const GX = 26, GW = 2, GH = 1.25, GD = 1.3; // goal line, half mouth, height, depth
+const PR = 0.55, PUCK_R = 0.16, BLADE = 0.55;
+const TEAM = [{ main: "#2f7df6", dark: "#173f80" }, { main: "#e8473f", dark: "#7c1f1b" }];
+const LEVELS = [
+  { speed: .72, react: .30, shot: 17, aim: 1.1, goalie: 2.6 },
+  { speed: .86, react: .18, shot: 21, aim: .6,  goalie: 3.6 },
+  { speed: .98, react: .09, shot: 25, aim: .25, goalie: 4.6 },
+];
+
+const opts = { size: 2, level: 1, len: 3, cam: 0 };
+try { Object.assign(opts, JSON.parse(localStorage.getItem("froststick") || "{}")); } catch (e) {}
+
+let players = [], me = null, puck = null, state = "menu";
+let score = [0, 0], clock = 180, overtime = false, faceoff = 0, banner = "", bannerT = 0, goalT = 0;
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const hyp = Math.hypot;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- audio (synthesised) ---------- */
+let ac = null;
+function audioStart() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
+}
+function tone(freq, dur, type, vol, slide) {
+  if (!ac) return;
+  const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(a).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+let lastClack = 0;
+function clack(power) {
+  if (!ac || power < 2 || ac.currentTime - lastClack < .06) return;
+  lastClack = ac.currentTime;
+  tone(rnd(700, 900), .05, "square", clamp(power / 140, .02, .16), 200);
+}
+
+/* ---------- setup ---------- */
+function makePlayer(team, role, slot) {
+  return { team, role, slot, x: 0, y: 0, vx: 0, vy: 0, a: team ? Math.PI : 0,
+           bx: 0, by: 0, bvx: 0, bvy: 0, stamina: 1, think: 0, hold: 0, wind: 0, tx: 0, ty: 0 };
+}
+function newMatch() {
+  players = [];
+  for (let t = 0; t < 2; t++) {
+    for (let i = 0; i < opts.size; i++) players.push(makePlayer(t, "skater", i));
+    players.push(makePlayer(t, "goalie", 0));
+  }
+  me = players[0];
+  score = [0, 0]; clock = opts.len * 60; overtime = false;
+  resetPositions();
+}
+function resetPositions() {
+  const spots = [[1.5, -1.1], [6, -6], [9, 6]];
+  for (const p of players) {
+    const dir = p.team ? -1 : 1;
+    if (p.role === "goalie") { p.x = -dir * (GX - 1); p.y = 0; }
+    else { p.x = -dir * spots[p.slot][0]; p.y = spots[p.slot][1] * dir; }
+    p.vx = p.vy = p.bvx = p.bvy = 0; p.stamina = 1; p.hold = 0; p.wind = 0;
+    p.a = p.team ? Math.PI : 0;
+    p.bx = p.x + Math.cos(p.a) * 1.3; p.by = p.y + Math.sin(p.a) * 1.3;
+  }
+  puck = { x: 0, y: 0, z: 1.4, vx: 0, vy: 0, vz: 0, trail: [] };
+  faceoff = 1.4; goalT = 0;
+  say("Face-off", 1.2);
+}
+function say(text, t) { banner = text; bannerT = t; }
+
+/* ---------- input ---------- */
+const stickL = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const stickR = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const buttons = { sprint: { id: null }, brake: { id: null } };
+const keys = {};
+let mouse = null;
+function layout() {
+  const r = clamp(Math.min(W, H) * .085, 28, 44);
+  buttons.sprint.r = buttons.brake.r = r;
+  const safe = 14;
+  if (W > H) {
+    buttons.sprint.cx = safe + r + W * .02; buttons.sprint.cy = H * .34;
+    buttons.brake.cx = W - safe - r - W * .02; buttons.brake.cy = H * .34;
+  } else {
+    buttons.sprint.cx = safe + r; buttons.sprint.cy = H * .62;
+    buttons.brake.cx = W - safe - r; buttons.brake.cy = H * .62;
+  }
+}
+const pauseBox = () => ({ x: W - 62, y: 8, w: 50, h: 44 });
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault(); audioStart();
+  if (state !== "play") return;
+  const x = e.clientX, y = e.clientY, pb = pauseBox();
+  if (x >= pb.x && y <= pb.y + pb.h) return openPause();
+  if (e.pointerType === "mouse") { mouse = { x, y }; return; }
+  mouse = null;
+  cv.setPointerCapture(e.pointerId);
+  layout();
+  for (const b of Object.values(buttons))
+    if (hyp(x - b.cx, y - b.cy) < b.r * 1.25) { b.id = e.pointerId; return; }
+  const s = x < W / 2 ? stickL : stickR;
+  if (s.id === null) { s.id = e.pointerId; s.ox = x; s.oy = y; s.x = s.y = 0; }
+});
+cv.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse") { mouse = { x: e.clientX, y: e.clientY }; return; }
+  for (const s of [stickL, stickR]) {
+    if (s.id !== e.pointerId) continue;
+    const R = clamp(Math.min(W, H) * .14, 44, 80);
+    let dx = (e.clientX - s.ox) / R, dy = (e.clientY - s.oy) / R;
+    const m = hyp(dx, dy);
+    if (m > 1) { // the base follows the thumb, so reversing responds at once
+      s.ox += (dx - dx / m) * R; s.oy += (dy - dy / m) * R;
+      dx /= m; dy /= m;
+    }
+    s.x = dx; s.y = dy;
+  }
+});
+function release(e) {
+  for (const s of [stickL, stickR]) if (s.id === e.pointerId) { s.id = null; s.x = s.y = 0; }
+  for (const b of Object.values(buttons)) if (b.id === e.pointerId) b.id = null;
+}
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("lostpointercapture", release);
+function releaseAll() {
+  for (const s of [stickL, stickR]) { s.id = null; s.x = s.y = 0; }
+  for (const b of Object.values(buttons)) b.id = null;
+  for (const k in keys) keys[k] = false;
+}
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "Escape" && state === "play") openPause();
+  if (e.code === "Space" && state === "play") e.preventDefault();
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", releaseAll);
+document.addEventListener("visibilitychange", () => { if (document.hidden && state === "play") openPause(); });
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+/* ---------- controllers: each returns {mx,my,sprint,brake,sx,sy,stickSpeed} ---------- */
+// sx,sy is where the blade wants to be, relative to the body.
+function humanControl(p) {
+  let mx = -stickL.y, my = stickL.x;
+  if (keys.KeyW) mx += 1; if (keys.KeyS) mx -= 1;
+  if (keys.KeyD) my += 1; if (keys.KeyA) my -= 1;
+  const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
+  let sx = Math.cos(p.a) * 1.3, sy = Math.sin(p.a) * 1.3, speed = 9;
+  if (stickR.id !== null) {
+    sx = sx * .7 - stickR.y * 1.8; sy = sy * .7 + stickR.x * 1.8; speed = 24;
+  } else if (mouse) {
+    const w = unproject(mouse.x, mouse.y);
+    if (w) { sx = w.x - p.x; sy = w.y - p.y; speed = 24; }
+  }
+  return { mx, my, sx, sy, stickSpeed: speed,
+           sprint: buttons.sprint.id !== null || keys.ShiftLeft || keys.ShiftRight,
+           brake: buttons.brake.id !== null || keys.Space };
+}
+
+function botControl(p, dt) {
+  const L = LEVELS[opts.level], dir = p.team ? -1 : 1;
+  const mates = players.filter(q => q.team === p.team && q.role === "skater");
+  const lvl = p.team === 0 ? LEVELS[1] : L; // your team-mates always play at normal
+  if (p.role === "goalie") {
+    const own = -dir * GX;
+    // stand on the line between the puck and the middle of the net
+    let ty = clamp(puck.y * 1.5 / Math.max(3, Math.abs(puck.x - own)) * 1.6, -GW + .35, GW - .35);
+    const toward = puck.vx * -dir;
+    if (toward > 4) {
+      const t = (own + dir * 1 - puck.x) / puck.vx;
+      if (t > 0 && t < 1) ty = clamp(puck.y + puck.vy * t, -GW + .2, GW - .2);
+    }
+    const tx = own + dir * 1;
+    const near = hyp(puck.x - p.x, puck.y - p.y);
+    let sx = dir * 1.1, sy = clamp(puck.y - p.y, -1.1, 1.1), speed = 10;
+    if (near < 2.2) { sx = puck.x - p.x + dir * .9; sy = puck.y - p.y + (puck.y > 0 ? .8 : -.8); speed = 16; }
+    return { mx: clamp((tx - p.x) * 2, -1, 1), my: clamp((ty - p.y) * 3, -1, 1), sx, sy,
+             stickSpeed: speed, brake: false, sprint: false, face: Math.atan2(puck.y - p.y, puck.x - p.x),
+             max: lvl.goalie };
+  }
+  p.think -= dt;
+  const dist = q => hyp(puck.x - q.x, puck.y - q.y);
+  const chaser = mates.reduce((a, b) => dist(b) < dist(a) ? b : a);
+  const bladeDist = hyp(puck.x - p.bx, puck.y - p.by);
+  const has = bladeDist < 1.15 && puck.z < .4;
+  p.hold = has ? p.hold + dt : 0;
+  if (p.think <= 0) {
+    p.think = lvl.react;
+    const humanHas = p.team === me.team && hyp(puck.x - me.bx, puck.y - me.by) < 1.5;
+    if (has) { p.tx = dir * (GX - 6); p.ty = clamp(p.y * .5, -5, 5); }
+    else if (p === chaser && !humanHas) {
+      // approach from the side facing your own goal, so contact pushes the puck forward
+      p.tx = puck.x + puck.vx * .25 - dir * .9; p.ty = puck.y + puck.vy * .25;
+    } else if ((mates.indexOf(p) + 1) % 2) {
+      p.tx = clamp(puck.x + dir * 6, -GX + 4, GX - 4); p.ty = puck.y > 0 ? -6 : 6;
+    } else {
+      p.tx = clamp(puck.x - dir * 9, -GX + 5, GX - 5); p.ty = puck.y * .4;
+    }
+  }
+  // steer for where momentum is taking us, so bots arrive instead of overshooting
+  let mx = p.tx - p.x - p.vx * .3, my = p.ty - p.y - p.vy * .3;
+  const d = hyp(mx, my) || 1, pow = clamp(d / 1.5, 0, 1);
+  mx = mx / d * pow; my = my / d * pow;
+  let sx, sy, speed = 12;
+  const ux = puck.x - p.x, uy = puck.y - p.y, ud = hyp(ux, uy);
+  if (!has && ud < 2.6) { sx = ux; sy = uy; } else { sx = Math.cos(p.a) * 1.3; sy = Math.sin(p.a) * 1.3; }
+  if (has) {
+    const gx = dir * GX - p.x, gd = hyp(gx, p.y);
+    const pressured = players.some(q => q.team !== p.team && hyp(q.x - p.x, q.y - p.y) < 2.2);
+    if (((gd < 16 && gx * dir > 2) || (pressured && p.hold > .5) || p.hold > 2.5) && p.wind <= 0) {
+      p.wind = .2;
+      const gy = (players.find(q => q.team !== p.team && q.role === "goalie").y > 0 ? -1 : 1) * (GW - .45) + rnd(-lvl.aim, lvl.aim);
+      p.cool = 0;
+      const ax = dir * GX - puck.x, ay = gy - puck.y, al = hyp(ax, ay) || 1;
+      p.aimx = ax / al; p.aimy = ay / al;
+    }
+  }
+  if (p.wind > 0) {
+    p.wind -= dt;
+    if (p.wind <= 0 && hyp(puck.x - p.bx, puck.y - p.by) < 1.6 && puck.z < .5) {
+      puck.vx = p.aimx * lvl.shot; puck.vy = p.aimy * lvl.shot; puck.vz = Math.random() < .35 ? rnd(1, 2.6) : 0;
+      p.hold = 0; p.think = .3; p.cool = .4; clack(lvl.shot);
+      puck.x += p.aimx * .5; puck.y += p.aimy * .5;
+    }
+  }
+  return { mx, my, sx, sy, stickSpeed: speed, brake: false, sprint: d > 9 && p.stamina > .4,
+           max: 9 * lvl.speed };
+}
+
+/* ---------- physics ---------- */
+// Keeps a circle inside the rounded rink; returns the wall normal when it touched.
+function confine(o, r) {
+  const ix = HL - CR, iy = HW - CR, ax = Math.abs(o.x), ay = Math.abs(o.y);
+  const sx = Math.sign(o.x) || 1, sy = Math.sign(o.y) || 1;
+  if (ax > ix && ay > iy) {
+    const dx = ax - ix, dy = ay - iy, d = hyp(dx, dy), max = CR - r;
+    if (d > max) {
+      o.x = sx * (ix + dx / d * max); o.y = sy * (iy + dy / d * max);
+      return { x: sx * dx / d, y: sy * dy / d };
+    }
+    return null;
+  }
+  let n = null;
+  if (ax > HL - r) { o.x = sx * (HL - r); n = { x: sx, y: 0 }; }
+  if (ay > HW - r) { o.y = sy * (HW - r); n = { x: 0, y: sy }; }
+  return n;
+}
+function bounce(o, n, e) {
+  const vn = o.vx * n.x + o.vy * n.y;
+  if (vn > 0) { o.vx -= (1 + e) * vn * n.x; o.vy -= (1 + e) * vn * n.y; }
+  return Math.max(0, vn);
+}
+function closest(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return { x: ax + dx * t, y: ay + dy * t };
+}
+// The two goals: side netting, back netting and posts.
+function goalCollide(o, r, isPuck) {
+  for (const s of [-1, 1]) {
+    const f = s * GX, b = s * (GX + GD);
+    const walls = [[f, -GW, b, -GW], [f, GW, b, GW], [b, -GW, b, GW]];
+    for (const [ax, ay, bx, by] of walls) {
+      const c = closest(o.x, o.y, ax, ay, bx, by);
+      const dx = o.x - c.x, dy = o.y - c.y, d = hyp(dx, dy);
+      if (d < r && d > 1e-6 && (!isPuck || o.z < GH)) {
+        const nx = dx / d, ny = dy / d;
+        o.x = c.x + nx * r; o.y = c.y + ny * r;
+        const power = bounce(o, { x: -nx, y: -ny }, isPuck ? .25 : 0);
+        if (isPuck) clack(power);
+      }
+    }
+  }
+}
+function movePlayer(p, c, dt) {
+  const goalie = p.role === "goalie";
+  if (c.sprint && p.stamina > 0 && (c.mx || c.my)) p.stamina = Math.max(0, p.stamina - dt * .35);
+  else p.stamina = Math.min(1, p.stamina + dt * .18);
+  const max = (c.max || 9) * (c.sprint && p.stamina > 0 ? 1.4 : 1);
+  if (c.brake) { const k = Math.exp(-5 * dt); p.vx *= k; p.vy *= k; }
+  else if (c.mx || c.my) {
+    const k = 1 - Math.exp(-(goalie ? 9 : 2.2) * dt);
+    p.vx += (c.mx * max - p.vx) * k; p.vy += (c.my * max - p.vy) * k;
+  } else { const k = Math.exp(-(goalie ? 8 : .6) * dt); p.vx *= k; p.vy *= k; }
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  const n = confine(p, PR); if (n) bounce(p, n, .2);
+  goalCollide(p, PR, false);
+  let face = c.face;
+  if (face === undefined && (c.mx || c.my) && !c.brake) face = Math.atan2(c.my, c.mx);
+  if (face !== undefined) {
+    const diff = Math.atan2(Math.sin(face - p.a), Math.cos(face - p.a));
+    p.a += clamp(diff, -7 * dt, 7 * dt);
+  }
+}
+function moveBlade(p, c, dt) {
+  let sx = c.sx, sy = c.sy;
+  const d = hyp(sx, sy), reach = clamp(d, .8, 2.3);
+  if (d > 1e-4) { sx *= reach / d; sy *= reach / d; } else { sx = Math.cos(p.a) * .8; sy = Math.sin(p.a) * .8; }
+  const tx = p.x + sx, ty = p.y + sy;
+  let dx = tx - p.bx, dy = ty - p.by;
+  const dist = hyp(dx, dy), step = c.stickSpeed * dt;
+  if (dist > step) { dx *= step / dist; dy *= step / dist; }
+  const ox = p.bx, oy = p.by;
+  p.bx += dx; p.by += dy;
+  const rx = p.bx - p.x, ry = p.by - p.y, rd = hyp(rx, ry);
+  if (rd > 2.5) { p.bx = p.x + rx * 2.5 / rd; p.by = p.y + ry * 2.5 / rd; }
+  confine({ get x() { return p.bx; }, set x(v) { p.bx = v; }, get y() { return p.by; }, set y(v) { p.by = v; } }, .1);
+  p.bvx = (p.bx - ox) / dt; p.bvy = (p.by - oy) / dt;
+}
+// the blade lies across the shaft
+function bladeEnds(p) {
+  const dx = p.bx - p.x, dy = p.by - p.y, d = hyp(dx, dy) || 1;
+  const tx = -dy / d * BLADE, ty = dx / d * BLADE;
+  return [p.bx - tx, p.by - ty, p.bx + tx, p.by + ty];
+}
+function bladeHit(p, dt) {
+  p.cool = Math.max(0, (p.cool || 0) - dt);
+  if (p.cool > 0 || puck.z > .45) return;
+  const [ax, ay, bx, by] = bladeEnds(p);
+  const c = closest(puck.x, puck.y, ax, ay, bx, by);
+  let dx = puck.x - c.x, dy = puck.y - c.y, d = hyp(dx, dy);
+  const reach = PUCK_R + .14;
+  const rvx = puck.vx - p.bvx, rvy = puck.vy - p.bvy, rel = hyp(rvx, rvy);
+  if (d < reach) {
+    if (d < 1e-6) { dx = Math.cos(p.a); dy = Math.sin(p.a); d = 1; }
+    const nx = dx / d, ny = dy / d, vn = rvx * nx + rvy * ny;
+    puck.x = c.x + nx * reach; puck.y = c.y + ny * reach;
+    if (vn < 0) {
+      puck.vx -= 1.25 * vn * nx; puck.vy -= 1.25 * vn * ny;
+      // a fast swing lifts the puck
+      const swing = hyp(p.bvx - p.vx, p.bvy - p.vy);
+      if (swing > 17 && puck.z <= 0) puck.vz = clamp((swing - 17) * .5, 0, 3.6);
+      clack(-vn);
+      if (-vn > 9) p.cool = .3; // a struck puck leaves the stick
+    }
+  } else if (d < 1 && rel < 11 && hyp(p.bvx - p.vx, p.bvy - p.vy) < 9) {
+    // cradle: a calm stick keeps a nearby puck close
+    const k = 1 - Math.exp(-7 * dt);
+    puck.vx += (p.bvx + (p.bx - puck.x) * 5 - puck.vx) * k;
+    puck.vy += (p.bvy + (p.by - puck.y) * 5 - puck.vy) * k;
+  }
+}
+function bodyCollide() {
+  for (let i = 0; i < players.length; i++) {
+    const a = players[i];
+    for (let j = i + 1; j < players.length; j++) {
+      const b = players[j];
+      const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy);
+      if (d >= PR * 2 || d < 1e-6) continue;
+      const nx = dx / d, ny = dy / d, push = (PR * 2 - d) / 2;
+      const wa = a.role === "goalie" ? 0 : b.role === "goalie" ? 2 : 1, wb = 2 - wa;
+      a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * wb; b.y += ny * push * wb;
+      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rv < 0) {
+        a.vx += nx * rv * .6 * wa; a.vy += ny * rv * .6 * wa;
+        b.vx -= nx * rv * .6 * wb; b.vy -= ny * rv * .6 * wb;
+      }
+    }
+    if (puck.z < 1.5) { // body or goalie pads stop the puck
+      const r = (a.role === "goalie" ? .62 : PR * .8) + PUCK_R;
+      const dx = puck.x - a.x, dy = puck.y - a.y, d = hyp(dx, dy);
+      if (d < r && d > 1e-6) {
+        const nx = dx / d, ny = dy / d;
+        puck.x = a.x + nx * r; puck.y = a.y + ny * r;
+        const vn = (puck.vx - a.vx) * nx + (puck.vy - a.vy) * ny;
+        if (vn < 0) { puck.vx -= 1.3 * vn * nx; puck.vy -= 1.3 * vn * ny; clack(-vn); }
+      }
+    }
+  }
+}
+let stuck = 0;
+function step(dt, controls) {
+  players.forEach((p, i) => { movePlayer(p, controls[i], dt); moveBlade(p, controls[i], dt); });
+  if (faceoff > 0) return;
+  const before = puck.x;
+  const friction = Math.exp(-(puck.z > 0 ? .05 : .45) * dt);
+  puck.vx *= friction; puck.vy *= friction;
+  const sp = hyp(puck.vx, puck.vy);
+  if (sp > 30) { puck.vx *= 30 / sp; puck.vy *= 30 / sp; }
+  puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+  puck.vz -= 9.8 * dt; puck.z += puck.vz * dt;
+  if (puck.z <= 0) { puck.z = 0; puck.vz = puck.vz < -2 ? -puck.vz * .25 : 0; }
+  bodyCollide();
+  for (const p of players) bladeHit(p, dt);
+  goalCollide(puck, PUCK_R, true);
+  const n = confine(puck, PUCK_R);
+  if (n) clack(bounce(puck, n, .65));
+  if (goalT <= 0) {
+    for (const s of [-1, 1]) {
+      // crossed the goal line between the posts, under the bar, from the front
+      if (before * s <= GX && puck.x * s > GX && Math.abs(puck.y) < GW && puck.z < GH) scored(s > 0 ? 0 : 1);
+    }
+  }
+  // a puck nobody can reach gets a new face-off
+  stuck = hyp(puck.vx, puck.vy) < .4 ? stuck + dt : 0;
+  if (stuck > 6) { stuck = 0; puck.x = puck.y = 0; puck.z = 1.4; puck.vx = puck.vy = 0; say("Face-off", 1); }
+}
+function scored(team) {
+  score[team]++; goalT = 2.6;
+  say(team === me.team ? "GOAL!" : "They score", 2.4);
+  tone(196, .9, "sawtooth", .2); tone(247, .9, "sawtooth", .16);
+}
+function update(dt) {
+  if (bannerT > 0) bannerT -= dt;
+  if (faceoff > 0) faceoff -= dt;
+  else if (goalT > 0) {
+    goalT -= dt;
+    if (goalT <= 0) { if (overtime) return finish(); resetPositions(); }
+  } else {
+    clock -= dt;
+    if (clock <= 0) {
+      clock = 0;
+      if (score[0] !== score[1]) return finish();
+      if (!overtime) { overtime = true; resetPositions(); say("Overtime: next goal wins", 1.8); }
+    }
+  }
+  const controls = players.map(p => p === me ? humanControl(p) : botControl(p, dt));
+  if (faceoff > 0) for (const c of controls) { c.mx = c.my = 0; }
+  for (let i = 0; i < 4; i++) step(dt / 4, controls);
+  puck.trail.push({ x: puck.x, y: puck.y, z: puck.z });
+  if (puck.trail.length > 8) puck.trail.shift();
+}
+
+/* ---------- camera and projection ---------- */
+const cam = { x: -12, y: 0, z: 8, cos: 1, sin: 0, f: 500, cy: 0 };
+function updateCamera(dt) {
+  const port = H > W;
+  const high = opts.cam === 1;
+  const pitch = high ? 1.15 : port ? .76 : .6;
+  const h = high ? 24 : port ? 13 : 9.5, back = high ? 11 : port ? 12 : 11.5;
+  // follow you, leaning toward the puck
+  const fx = clamp(me.x * .65 + puck.x * .35, me.x - 3, me.x + 6);
+  const fy = me.y * .65 + puck.y * .35;
+  const k = 1 - Math.exp(-5 * dt);
+  cam.x += (clamp(fx - back, -HL - 8, HL) - cam.x) * k;
+  cam.y += (fy * .8 - cam.y) * k;
+  cam.z = h; cam.cos = Math.cos(pitch); cam.sin = Math.sin(pitch);
+  cam.f = port ? W * 1.05 : Math.min(W * .62, H * 1.15);
+  cam.cy = H * (port ? .46 : .59);
+}
+// world point to camera space: [right, up, depth]
+function toCam(x, y, z) {
+  const f = x - cam.x, u = z - cam.z;
+  return [y - cam.y, u * cam.cos + f * cam.sin, f * cam.cos - u * cam.sin];
+}
+function screen(c) { return [W / 2 + c[0] / c[2] * cam.f, cam.cy - c[1] / c[2] * cam.f]; }
+const NEAR = .8;
+function project(x, y, z) {
+  const c = toCam(x, y, z);
+  if (c[2] < NEAR) return null;
+  const s = screen(c);
+  return { x: s[0], y: s[1], s: cam.f / c[2], d: c[2] };
+}
+// screen point to the ice plane
+function unproject(sx, sy) {
+  const a = (sx - W / 2) / cam.f, b = (cam.cy - sy) / cam.f;
+  const dz = b * cam.cos - cam.sin;
+  if (dz > -.02) return null;
+  const t = -cam.z / dz;
+  return { x: cam.x + t * (cam.cos + b * cam.sin), y: cam.y + t * a };
+}
+// polygon clipped against the near plane
+function path(pts, close) {
+  const c = pts.map(p => toCam(p[0], p[1], p[2] || 0));
+  const out = [];
+  const n = c.length, last = close ? n : n - 1;
+  g.beginPath();
+  if (close) {
+    for (let i = 0; i < n; i++) {
+      const a = c[i], b = c[(i + 1) % n], ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+      if (ain) out.push(a);
+      if (ain !== bin) out.push(cut(a, b));
+    }
+    out.forEach((q, i) => { const s = screen(q); i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); });
+    g.closePath();
+  } else {
+    for (let i = 0; i < last; i++) {
+      let a = c[i], b = c[i + 1];
+      if (a[2] < NEAR && b[2] < NEAR) continue;
+      if (a[2] < NEAR) a = cut(a, b); else if (b[2] < NEAR) b = cut(a, b);
+      const s = screen(a), t = screen(b);
+      g.moveTo(s[0], s[1]); g.lineTo(t[0], t[1]);
+    }
+  }
+}
+function cut(a, b) {
+  const t = (NEAR - a[2]) / (b[2] - a[2]);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+}
+function poly(pts, fill) { path(pts, true); g.fillStyle = fill; g.fill(); }
+function line(pts, color, width) { path(pts, false); g.strokeStyle = color; g.lineWidth = width; g.stroke(); }
+// a painted stripe on the ice, with real width so it shrinks with distance
+function stripe(x0, y0, x1, y1, w, color) {
+  const dx = x1 - x0, dy = y1 - y0, d = hyp(dx, dy), nx = -dy / d * w / 2, ny = dx / d * w / 2;
+  poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], color);
+}
+function ring(x, y, r, n = 32) {
+  return Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r]);
+}
+const OUTLINE = (() => {
+  const pts = [];
+  for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) {
+    for (let i = 0; i <= 10; i++) {
+      const a = (a0 + i * 9) * Math.PI / 180;
+      pts.push([sx * (HL - CR) + Math.cos(a) * CR, sy * (HW - CR) + Math.sin(a) * CR]);
+    }
+    // split the long straight edge that follows, so walls draw in pieces
+    const last = pts[pts.length - 1];
+    if (a0 === 0 || a0 === 180) for (let k = 1; k < 8; k++) pts.push([last[0] * (1 - k / 4), last[1]]);
+  }
+  return pts;
+})();
+
+/* ---------- drawing ---------- */
+function drawRink() {
+  poly(OUTLINE, "#e9f3fb");
+  g.save(); path(OUTLINE, true); g.clip();
+  for (const x of [-9, 9]) stripe(x, -HW, x, HW, .35, "#3d6fd1");
+  stripe(0, -HW, 0, HW, .3, "#d9443c");
+  for (const x of [-GX, GX]) stripe(x, -HW, x, HW, .12, "#d9443c");
+  line([...ring(0, 0, 4.5), [4.5, 0]], "#3d6fd1", 2);
+  for (const x of [-18, 18]) for (const y of [-7, 7]) {
+    line([...ring(x, y, 4.5), [x + 4.5, y]], "#d9443c", 2);
+    poly(ring(x, y, .35, 10), "#d9443c");
+  }
+  for (const s of [-1, 1]) {
+    const crease = [[s * GX, -2.2]];
+    for (let i = 0; i <= 12; i++) {
+      const a = -Math.PI / 2 + i / 12 * Math.PI;
+      crease.push([s * GX - s * Math.cos(a) * 1.9, Math.sin(a) * 2.2]);
+    }
+    poly(crease, "rgba(80,160,240,.35)");
+  }
+  g.restore();
+}
+function drawBoards(front) {
+  const n = OUTLINE.length;
+  for (let i = 0; i < n; i++) {
+    const a = OUTLINE[i], b = OUTLINE[(i + 1) % n];
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    // walls between the camera and the ice are drawn last, see-through
+    const near = mx - cam.x < 9;
+    if (near !== front) continue;
+    g.globalAlpha = front ? .25 : 1;
+    poly([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], 1.1], [a[0], a[1], 1.1]], "#c9d6e6");
+    poly([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], .18], [a[0], a[1], .18]], "#f2c94c");
+    line([[a[0], a[1], 1.1], [b[0], b[1], 1.1]], "#1f3a68", 3);
+    g.globalAlpha = 1;
+  }
+}
+function drawGoal(s) {
+  const f = s * GX, b = s * (GX + GD);
+  const net = "rgba(230,240,255,.55)";
+  poly([[b, -GW, 0], [b, GW, 0], [b, GW, GH * .8], [b, -GW, GH * .8]], "rgba(40,60,90,.28)");
+  for (let i = 0; i <= 6; i++) {
+    const y = -GW + i * GW / 3;
+    line([[f, y, GH], [b, y, GH * .8], [b, y, 0]], net, 1);
+  }
+  for (const y of [-GW, GW]) for (let k = 0; k <= 3; k++) line([[f, y, GH * k / 3], [b, y, GH * .8 * k / 3]], net, 1);
+  const w = clamp(cam.f / Math.max(4, toCam(f, 0, 0)[2]) * .12, 2, 8);
+  line([[f, -GW, 0], [f, -GW, GH], [f, GW, GH], [f, GW, 0]], "#e3342f", w);
+}
+function drawPlayer(p) {
+  const c = TEAM[p.team], goalie = p.role === "goalie";
+  const at = project(p.x, p.y, 0);
+  if (!at) return;
+  poly(ring(p.x, p.y, goalie ? .85 : .7, 16), "rgba(20,40,70,.25)");
+  if (p === me) line([...ring(p.x, p.y, .95, 24), [p.x + .95, p.y]], "#ffd23f", 3);
+  // shaft and blade
+  const hand = [p.x + Math.cos(p.a + 1.3) * .35, p.y + Math.sin(p.a + 1.3) * .35, 1.0];
+  line([hand, [p.bx, p.by, .08]], "#8a5a2b", clamp(at.s * .09, 2, 9));
+  const [ax, ay, bx, by] = bladeEnds(p);
+  line([[ax, ay, .08], [bx, by, .08]], "#1d1d22", clamp(at.s * .2, 3, 16));
+  // body
+  const s = at.s, wid = (goalie ? 1.3 : .9) * s;
+  const hip = project(p.x, p.y, .65), sh = project(p.x, p.y, 1.45), head = project(p.x, p.y, 1.82);
+  if (!hip || !sh || !head) return;
+  g.lineCap = "round";
+  const fx = Math.cos(p.a), fy = Math.sin(p.a);
+  for (const side of [-1, 1]) {
+    const foot = project(p.x - fy * side * .3, p.y + fx * side * .3, .08);
+    if (!foot) continue;
+    g.strokeStyle = goalie ? "#e8e8ee" : "#20242e"; g.lineWidth = (goalie ? .42 : .24) * s;
+    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(foot.x, foot.y); g.stroke();
+  }
+  g.strokeStyle = c.main; g.lineWidth = wid * .8;
+  g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(sh.x, sh.y); g.stroke();
+  g.strokeStyle = "#fff"; g.lineWidth = Math.max(1, .1 * s);
+  g.beginPath(); g.moveTo(hip.x - wid * .36, (hip.y + sh.y) / 2); g.lineTo(hip.x + wid * .36, (hip.y + sh.y) / 2); g.stroke();
+  g.fillStyle = c.dark;
+  g.beginPath(); g.arc(head.x, head.y, .26 * s, 0, 7); g.fill();
+  g.lineCap = "butt";
+}
+function drawPuck() {
+  for (let i = 0; i < puck.trail.length - 1; i++) {
+    const a = puck.trail[i], b = puck.trail[i + 1];
+    if (hyp(b.x - a.x, b.y - a.y) < .2 || hyp(b.x - a.x, b.y - a.y) > 2) continue;
+    g.globalAlpha = i / 16;
+    line([[a.x, a.y, a.z + .05], [b.x, b.y, b.z + .05]], "#35507a", 3);
+    g.globalAlpha = 1;
+  }
+  if (puck.z > .05) poly(ring(puck.x, puck.y, PUCK_R, 10), "rgba(0,0,0,.3)");
+  const p = project(puck.x, puck.y, puck.z + .06);
+  if (!p) return;
+  const r = Math.max(4, PUCK_R * 1.4 * p.s);
+  g.fillStyle = "#0a0a0d"; g.strokeStyle = "#ff9d2e"; g.lineWidth = 1.5;
+  g.beginPath(); g.ellipse(p.x, p.y, r, r * (opts.cam ? .9 : .6), 0, 0, 7); g.fill(); g.stroke();
+}
+function text(str, x, y, size, color, align = "center") {
+  g.font = `800 ${size}px system-ui,sans-serif`; g.textAlign = align; g.textBaseline = "middle";
+  g.lineWidth = size / 6; g.strokeStyle = "rgba(5,10,20,.75)"; g.lineJoin = "round";
+  g.strokeText(str, x, y); g.fillStyle = color; g.fillText(str, x, y);
+}
+function drawHud() {
+  const t = Math.ceil(clock), time = overtime ? "OT" : `${t / 60 | 0}:${String(t % 60).padStart(2, "0")}`;
+  const top = 28;
+  text(String(score[0]), W / 2 - 62, top, 30, "#6aa8ff");
+  text(time, W / 2, top, 19, "#fff");
+  text(String(score[1]), W / 2 + 62, top, 30, "#ff7a73");
+  // stamina
+  g.fillStyle = "rgba(5,10,20,.6)"; g.fillRect(W / 2 - 45, top + 18, 90, 6);
+  g.fillStyle = "#ffd23f"; g.fillRect(W / 2 - 45, top + 18, 90 * me.stamina, 6);
+  const pb = pauseBox();
+  g.fillStyle = "rgba(10,20,40,.6)"; g.fillRect(pb.x, pb.y, pb.w, pb.h);
+  g.fillStyle = "#fff"; g.fillRect(pb.x + 16, pb.y + 12, 6, 20); g.fillRect(pb.x + 29, pb.y + 12, 6, 20);
+  // arrow to an off-screen puck
+  const p = project(puck.x, puck.y, 0);
+  if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+    const c = toCam(puck.x, puck.y, 0);
+    const a = Math.atan2(c[2] < NEAR ? Math.abs(c[1]) + 1 : -c[1], c[0]);
+    const x = W / 2 + Math.cos(a) * W * .42, y = H / 2 + Math.sin(a) * H * .36;
+    g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = "#ff9d2e";
+    g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.closePath(); g.fill(); g.restore();
+  }
+  layout();
+  for (const [name, b] of Object.entries(buttons)) {
+    g.fillStyle = b.id !== null ? "rgba(47,125,246,.8)" : "rgba(15,30,60,.5)";
+    g.beginPath(); g.arc(b.cx, b.cy, b.r, 0, 7); g.fill();
+    text(name === "sprint" ? "SPRINT" : "BRAKE", b.cx, b.cy, b.r * .34, "#fff");
+  }
+  const R = clamp(Math.min(W, H) * .14, 44, 80);
+  for (const [s, hx, label] of [[stickL, .16, "SKATE"], [stickR, .84, "STICK"]]) {
+    const on = s.id !== null, x = on ? s.ox : W * hx, y = on ? s.oy : H - R - 26;
+    g.strokeStyle = on ? "rgba(20,50,100,.85)" : "rgba(30,60,110,.4)"; g.lineWidth = 3;
+    g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke();
+    g.fillStyle = on ? "rgba(47,125,246,.75)" : "rgba(30,60,110,.3)";
+    g.beginPath(); g.arc(x + s.x * R, y + s.y * R, R * .4, 0, 7); g.fill();
+    if (!on) text(label, x, y, 13, "#fff");
+  }
+  if (bannerT > 0) text(banner, W / 2, H * .24, clamp(W / 14, 24, 44), "#fff");
+}
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = "#0b1220"; g.fillRect(0, 0, W, H);
+  drawRink();
+  drawBoards(false);
+  // far to near
+  const items = players.map(p => ({ d: toCam(p.x, p.y, 0)[2], draw: () => drawPlayer(p) }));
+  for (const s of [-1, 1]) items.push({ d: toCam(s * (GX + .6), 0, 0)[2], draw: () => drawGoal(s) });
+  items.push({ d: toCam(puck.x, puck.y, 0)[2] - .5, draw: drawPuck });
+  items.sort((a, b) => b.d - a.d).forEach(i => i.draw());
+  drawBoards(true);
+  if (state !== "menu") drawHud();
+}
+
+/* ---------- screens ---------- */
+function refreshMenu() {
+  for (const row of document.querySelectorAll("[data-opt]"))
+    for (const b of row.querySelectorAll("button"))
+      b.setAttribute("aria-pressed", String(Number(b.dataset.v) === opts[row.dataset.opt]));
+}
+for (const row of document.querySelectorAll("[data-opt]"))
+  row.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    opts[row.dataset.opt] = Number(b.dataset.v);
+    try { localStorage.setItem("froststick", JSON.stringify(opts)); } catch (err) {}
+    refreshMenu();
+    if (state === "menu" && row.dataset.opt === "size") newMatch();
+  });
+function show(menu, pause) { $("menu").hidden = !menu; $("pause").hidden = !pause; }
+function openPause() {
+  state = "pause"; releaseAll();
+  $("ptitle").textContent = "Paused";
+  $("pscore").textContent = `You ${score[0]} - ${score[1]} Bots`;
+  $("resume").textContent = "Resume";
+  show(false, true);
+}
+function finish() {
+  state = "over"; releaseAll();
+  $("ptitle").textContent = score[0] > score[1] ? "You win!" : "You lose";
+  $("pscore").textContent = `Final score: ${score[0]} - ${score[1]}`;
+  $("resume").textContent = "Play again";
+  show(false, true);
+}
+function start() {
+  audioStart(); newMatch(); state = "play"; show(false, false);
+  if (matchMedia("(pointer:coarse)").matches) {
+    try { document.documentElement.requestFullscreen()?.catch(() => {}); } catch (e) {}
+  }
+}
+$("play").addEventListener("click", start);
+$("resume").addEventListener("click", () => {
+  if (state === "over") return start();
+  audioStart(); state = "play"; show(false, false);
+});
+$("quit").addEventListener("click", () => { state = "menu"; show(true, false); });
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(.033, (now - last) / 1000 || .016);
+  last = now;
+  if (state === "play") update(dt);
+  updateCamera(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+refreshMenu();
+newMatch();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
