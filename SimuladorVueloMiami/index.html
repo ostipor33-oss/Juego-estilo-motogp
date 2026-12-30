@@ -45,6 +45,10 @@
   }
   #volar{position:sticky; bottom:0; z-index:2}
   .fila label{padding-right:8px}
+  #reloj input{font:inherit;color:#fff;accent-color:#e8487f;color-scheme:dark}
+  #horaEx{background:#0c1822;border:1px solid #ffffff40;border-radius:8px;padding:7px 10px;min-height:36px;box-sizing:border-box}
+  #horaEx.sel{background:#e8487f;border-color:#ff9dbd}
+  #horaBarra{flex:1;min-width:120px;height:36px}
 </style>
 </head>
 <body>
@@ -85,6 +89,7 @@
     <div class="fila" data-op="modo"><label>Modo</label><button data-v="tour">Tour de aros</button><button data-v="libre">Vuelo libre</button></div>
     <div class="fila" data-op="salida"><label>Salida</label><button data-v="pista">Pista del aeropuerto</button><button data-v="aire">Ya en el aire</button></div>
     <div class="fila" data-op="hora"><label>Hora</label><button data-v="dia">Día</button><button data-v="tarde">Atardecer</button><button data-v="noche">Noche</button></div>
+    <div class="fila" id="reloj"><label for="horaEx">Hora exacta</label><input type="time" id="horaEx"><input type="range" id="horaBarra" min="0" max="1435" step="5" aria-label="Hora del día"></div>
     <div class="fila" data-op="palancaInv"><label>Palanca</label><button data-v="sim">Abajo = subir (avión)</button><button data-v="juego">Arriba = subir</button></div>
     <div class="fila" data-op="sonido"><label>Sonido</label><button data-v="si">Sí</button><button data-v="no">No</button></div>
     <div class="fila" data-op="graficos"><label>Gráficos</label><button data-v="alta">Altos</button><button data-v="media">Medios</button><button data-v="baja">Bajos</button></div>
@@ -211,7 +216,7 @@ function cintas(lineas, ancho, y, material){
     const [ax,az]=p[i-1],[bx,bz]=p[i], l=Math.hypot(bx-ax,bz-az); if(l<.5) continue;
     const ux=(bx-ax)/l, uz=(bz-az)/l, nx=-uz*ancho/2, nz=ux*ancho/2, e=ancho*.25;
     const c=[[ax-ux*e+nx,az-uz*e+nz],[bx+ux*e+nx,bz+uz*e+nz],[bx+ux*e-nx,bz+uz*e-nz],[ax-ux*e-nx,az-uz*e-nz]];
-    for(const k of [0,2,1,0,3,2]) v.push(c[k][0],y,c[k][1]);
+    for(const k of [0,1,2,0,2,3]) v.push(c[k][0],y,c[k][1]);
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.computeVertexNormals();
   const m=new THREE.Mesh(g,material); mundo.add(m); return m;
@@ -484,11 +489,29 @@ const HORAS={
   tarde:{elev:8,  azim:262, expo:.95, nubes:1.04, luces:.45},
   noche:{elev:38, azim:130, expo:9, nubes:.95, noche:1, luces:0, fuerza:.0075, tinte:[.62,.78,1.15], ciudad:[.0065,.0042,.0026]}
 };
+// Hora exacta: posición real del sol en Miami para el día de hoy
+const minutosDe=h=>{ const m=/^(\d\d):(\d\d)$/.exec(h||''); return m&&m[1]<24&&m[2]<60?m[1]*60+ +m[2]:null; };
+const textoHora=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function solEn(min){
+  const hoy=new Date(), dia=Math.floor((Date.UTC(hoy.getFullYear(),hoy.getMonth(),hoy.getDate())-Date.UTC(hoy.getFullYear(),0,0))/864e5);
+  let huso=-5; try{ const q=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',timeZoneName:'shortOffset'}).formatToParts(hoy).find(x=>x.type==='timeZoneName').value; huso=+q.replace(/GMT|UTC/,'')||-5; }catch{}
+  const b=2*Math.PI*(dia-81)/364, ecu=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b), dec=23.45*Math.PI/180*Math.sin(2*Math.PI*(dia-80)/365), lat=25.77*Math.PI/180;
+  const H=(min+ecu+4*(-80.19-huso*15)-720)/4*Math.PI/180, se=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H);
+  return {elev:Math.asin(se)*180/Math.PI, azim:(180+Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))*180/Math.PI)%360};
+}
+function ambienteEn(min){
+  const {elev,azim}=solEn(min), paso=(a,b)=>{ const k=clamp((elev-a)/(b-a),0,1); return k*k*(3-2*k); };
+  if(elev<-7) return {...HORAS.noche, azim:(azim+180)%360, elev:clamp(-elev*.8,18,60)}; // de noche alumbra la luna, enfrente del sol
+  const P=[[-7,9],[-4,6],[-1,2.6],[2,1.55],[8,.95],[20,.5],[40,.31],[52,.27],[90,.25]]; let i=0; while(i<P.length-2&&elev>P[i+1][0]) i++;
+  const [e0,x0]=P[i],[e1,x1]=P[i+1], expo=Math.exp(Math.log(x0)+(Math.log(x1)-Math.log(x0))*clamp((elev-e0)/(e1-e0),0,1)), osc=1-paso(-6,-1), azul=(1-paso(-4,3))*(.45+.55*paso(-7,-3.5))/expo;
+  return {elev,azim,expo,nubes:1.02,noche:osc,luces:(1-osc)*(1-paso(0,14))*.8,ciudad:[.0065*osc,.0042*osc,.0026*osc],crepusculo:[.075*azul,.115*azul,.24*azul]};
+}
 let horaPuesta='';
 function aplicarHora(){
   if(horaPuesta===op.hora) return; horaPuesta=op.hora;
-  gfx.hora(HORAS[op.hora]);
-  for(const l of luminosos) l.m.color.setHex(l.hex).multiplyScalar(l.fuerza/HORAS[op.hora].expo);
+  const m=minutosDe(op.hora), h=m===null?HORAS[op.hora]||HORAS.tarde:ambienteEn(m);
+  gfx.hora(h);
+  for(const l of luminosos) l.m.color.setHex(l.hex).multiplyScalar(l.fuerza/h.expo);
 }
 
 /* ---------- Partículas ---------- */
@@ -766,6 +789,7 @@ if(esTactil) $('tactil').style.display='block';
 /* ---------- Menú ---------- */
 function marcar(){
   document.querySelectorAll('[data-op]').forEach(f=>f.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',op[f.dataset.op]===b.dataset.v)));
+  const m=minutosDe(op.hora), v=m??{dia:660,tarde:1035,noche:1320}[op.hora]??1035; $('horaEx').value=textoHora(v); $('horaBarra').value=v; $('horaEx').classList.toggle('sel',m!==null);
 }
 document.querySelectorAll('[data-op]').forEach(f=>f.addEventListener('click',e=>{
   const v=e.target.dataset.v; if(!v) return;
@@ -775,6 +799,10 @@ document.querySelectorAll('[data-op]').forEach(f=>f.addEventListener('click',e=>
   gfx.blur(op.desenfoque==='si');
   try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
 }));
+let pedido=0;
+function ponerHora(t){ if(minutosDe(t)===null) return; op.hora=t; marcar(); if(!pedido) pedido=requestAnimationFrame(()=>{ pedido=0; aplicarHora(); }); try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{} }
+$('horaBarra').addEventListener('input',e=>ponerHora(textoHora(+e.target.value)));
+$('horaEx').addEventListener('change',e=>e.target.value?ponerHora(e.target.value):marcar());
 let empezado=false;
 function abrirMenu(){ volando=false; teclas.clear(); $('menu').style.display='flex'; $('seguir').style.display=empezado?'block':'none'; $('volar').textContent=empezado?'Empezar de nuevo':'¡Despegar!'; }
 function seguir(){ if(!empezado) return; volando=true; $('menu').style.display='none'; iniciarAudio(); }
@@ -908,7 +936,7 @@ function cuadro(ahora){
 for(let i=0;i<60&&actualizarCiudad(new THREE.Vector3(INICIO[0],50,INICIO[1]),4);i++); // lo que rodea a la pista, listo de entrada
 if(calidad.cerca>0) detallar(900);
 marcar(); aplicarHora(); gfx.blur(op.desenfoque==='si'); reiniciar(); $('aviso').textContent=''; avisoT=0;
-window.__sim={lista:listaCuadros,detallar,reiniciar,get F(){return F},set cam(v){camModo=v},actualizarCiudad,camara,avion,est,op,AROS,gfx,parts,renderer,explotar,festejo};
+window.__sim={solEn,ponerHora,lista:listaCuadros,detallar,reiniciar,get F(){return F},set cam(v){camModo=v},actualizarCiudad,camara,avion,est,op,AROS,gfx,parts,renderer,explotar,festejo};
 requestAnimationFrame(cuadro);
 </script>
 </body>

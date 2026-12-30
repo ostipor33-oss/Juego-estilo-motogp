@@ -18,7 +18,7 @@ function transmitancia(dir){ // color del sol al llegar al suelo (misma cuenta q
   return BR.map((x,i)=>Math.exp(-(x*r+BM*1.11*m+BO[i]*o)));
 }
 const FRAG_CIELO = `
-uniform float uElev, uE; uniform vec3 uTinte, uCiudad; varying vec2 vUv;
+uniform float uElev, uE; uniform vec3 uTinte, uCiudad, uCrep; varying vec2 vUv;
 const float RT=6371e3, RA=6471e3;
 const vec3 BR=vec3(5.802e-6,13.558e-6,33.1e-6), BO=vec3(.65e-6,1.881e-6,.085e-6); const float BM=5.5e-6;
 float salida(vec3 o, vec3 d, float r){ float b=dot(o,d), c=dot(o,o)-r*r, q=b*b-c; return q<0.?-1.:-b+sqrt(q); }
@@ -41,7 +41,7 @@ void main(){
     od+=de*.5;
   }
   if(pega) L+=ext(od)*vec3(.10,.13,.13)*max(sol.y,0.)*.3183*.8;
-  L=L*uE*uTinte+uCiudad*exp(-abs(e)*5.);
+  L=L*uE*uTinte+uCiudad*exp(-abs(e)*5.)+uCrep*(e>0.?.55+.9*exp(-e*3.5)*(.6+.4*cos(az)):.45);
   gl_FragColor=vec4(L,1.);
 }`;
 export const GLSL_CIELO = `
@@ -232,7 +232,7 @@ export function crearGraficos(renderer, escena, camara, datos){
 
   // cielo precalculado + iluminación ambiente
   const rtCielo=destino(256,192,{wrapS:THREE.RepeatWrapping}); U.uCielo.value=rtCielo.texture;
-  const mCielo=pase(FRAG_CIELO,{uElev:{value:.5},uE:{value:E_SOL},uTinte:{value:new THREE.Color(1,1,1)},uCiudad:{value:new THREE.Color(0,0,0)}});
+  const mCielo=pase(FRAG_CIELO,{uElev:{value:.5},uE:{value:E_SOL},uTinte:{value:new THREE.Color(1,1,1)},uCiudad:{value:new THREE.Color(0,0,0)},uCrep:{value:new THREE.Color(0,0,0)}});
   const matDomo=disco=>new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...U,uDisco:{value:disco}},
     vertexShader:`#include <common>
       #include <logdepthbuf_pars_vertex>
@@ -330,7 +330,7 @@ export function crearGraficos(renderer, escena, camara, datos){
     const T=transmitancia(U.uSolDir.value), t=new THREE.Color(...(h.tinte||[1,1,1])), E=E_SOL*(h.fuerza??1);
     U.uSolCol.value.setRGB(T[0]*t.r*E,T[1]*t.g*E,T[2]*t.b*E,THREE.LinearSRGBColorSpace);
     U.uExp.value=h.expo; U.uNoche.value=h.noche||0; U.uCob.value=h.nubes; U.uCiudadLuz.value=(h.noche||0)+(h.luces||0);
-    mCielo.uniforms.uElev.value=el; mCielo.uniforms.uE.value=E; mCielo.uniforms.uTinte.value=t; mCielo.uniforms.uCiudad.value.setRGB(...(h.ciudad||[0,0,0]),THREE.LinearSRGBColorSpace);
+    mCielo.uniforms.uElev.value=el; mCielo.uniforms.uE.value=E; mCielo.uniforms.uTinte.value=t; mCielo.uniforms.uCiudad.value.setRGB(...(h.ciudad||[0,0,0]),THREE.LinearSRGBColorSpace); mCielo.uniforms.uCrep.value.setRGB(...(h.crepusculo||[0,0,0]),THREE.LinearSRGBColorSpace);
     dibujar(mCielo,rtCielo); renderer.setRenderTarget(null);
     amb?.dispose(); amb=pmrem.fromScene(escAmb,0,.1,100); escena.environment=amb.texture;
     sol.color.copy(U.uSolCol.value); sol.intensity=1;
