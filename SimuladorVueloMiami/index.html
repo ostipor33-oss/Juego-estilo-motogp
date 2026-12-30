@@ -561,6 +561,7 @@ let avisoT=0;
 function aviso(t,seg=3){ $('aviso').textContent=t; avisoT=seg; }
 
 function reiniciar(){
+  est.fijo=est.nariz=null;
   ponerNave(); est.sonico=false;
   est.roto=false; est.paso=0; est.tiempo=0; est.fin=false; est.perdida=false; est.arde=false; est.fuegos=0; parts.limpia();
   if(op.salida==='pista'){
@@ -614,6 +615,7 @@ function fisica(dt, c){
   euler.setFromQuaternion(avion.quaternion);
   const efec=clamp(V/F.vref,0,1.15);
   if(est.suelo){
+    est.fijo=null;
     // en tierra: rueda, frena, dobla y rota la nariz
     let cabeceo=euler.x, rumbo=euler.y;
     rumbo -= clamp(c.timon+c.alabeo,-1,1)*dt*.7*clamp(V/8,0,1)*clamp(1-V/90,.18,1);
@@ -632,12 +634,16 @@ function fisica(dt, c){
     const incl=-euler.z; // inclinación: positiva = ala derecha abajo
     let rol = c.alabeo*F.rol*efec;
     if(c.alabeo*incl>0) rol *= clamp((F.tope-Math.abs(incl))*3,0,1); // tope de inclinación (los cazas no tienen)
-    if(!c.alabeo) rol -= Math.sin(incl)*Math.min(.9,F.rol*.7)*efec; // sin tocar, tiende a nivelarse
+    // al soltar, mantiene la inclinación que le dejaste (si quedó casi derecho, termina de nivelarse)
+    if(c.alabeo||Math.abs(euler.x)>1.2) est.fijo=null;
+    else{ est.fijo??=Math.abs(incl)<.07?0:incl; const d=est.fijo-incl; rol += clamp(Math.atan2(Math.sin(d),Math.cos(d))*3,-.6,.6)*efec; }
     // compensación de viraje: sostiene la nariz mientras estás inclinado
     const phi=clamp(Math.abs(incl),0,1.05);
     const extra=clamp(F.masa*G/Math.max(q,1)*(1/Math.cos(phi)-1)/5,0,.16);
     const giro=G*Math.sin(phi)*Math.tan(phi)/Math.max(V,35);
     let cab = c.cabeceo*.58*efec + giro + (extra-alfa)*2.2*efec*(c.cabeceo?.35:1) + (enPerdida?-.5:0);
+    // y en un giro sostenido la nariz también queda donde la dejaste
+    if(c.cabeceo||!est.fijo) est.nariz=null; else{ est.nariz??=clamp(euler.x,-.35,.2); if(!enPerdida) cab+=clamp((est.nariz-euler.x)*2.5,-.3,.3)*efec; }
     if(F.jet){ // mandos electrónicos: la palanca pide fuerza g y el sistema busca el ángulo de ataque
       const cf=Math.cos(incl), nivel=Math.abs(incl)<1.35?Math.cos(euler.x)/Math.max(cf,.25):1;
       const n=clamp((c.cabeceo?1:nivel)+(c.cabeceo>0?c.cabeceo*(F.gmax-1):c.cabeceo*Math.min(3,F.gmax*.6)),-3,F.gmax);
