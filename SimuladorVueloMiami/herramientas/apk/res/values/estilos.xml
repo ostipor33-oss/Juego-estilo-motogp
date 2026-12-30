@@ -1,0 +1,8 @@
+<resources>
+  <color name="fondo">#0B1B2B</color>
+  <style name="Juego" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowFullscreen">true</item>
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>
