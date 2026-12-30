@@ -17,8 +17,8 @@ export function crearParticulas(U,max=6000){
       if(aC.a<0.){ vec2 dv=(viewMatrix*vec4(aV.xyz*exp(-dr*t)-vec3(0.,aX.z*t,0.),0.)).xy; float n=length(dv); vec2 e=n>.01?dv/n:vec2(1.,0.); q=e*position.x*(1.+n*.12)+vec2(-e.y,e.x)*position.y; }
       v.xy+=q*tam; vZ=-v.z; vU=position.xy; vC=aC; vS=s; vE=k; vTam=tam; gl_Position=projectionMatrix*v; }`,
     fragmentShader:`${GLSL_CIELO}
-    uniform sampler2D tProf,uDet; uniform float uLog,uExp; varying vec2 vU; varying vec4 vC; varying float vZ,vS,vE,vTam;
-    void main(){ float z=exp2(texelFetch(tProf,ivec2(gl_FragCoord.xy),0).r*uLog)-1., suave=clamp((z-vZ)/max(vTam*.6,.05),0.,1.)*clamp((vZ-1.)/3.,0.,1.); float r=dot(vU,vU); if(r>1.||suave<=0.) discard;
+    uniform sampler2D tProf,uDet; uniform float uLog,uExp; uniform vec2 uZ; varying vec2 vU; varying vec4 vC; varying float vZ,vS,vE,vTam;
+    void main(){ float pf=texelFetch(tProf,ivec2(gl_FragCoord.xy),0).r, z=uZ.y>0.?uZ.y/(pf+uZ.x):exp2(pf*uLog)-1., suave=clamp((z-vZ)/max(vTam*.6,.05),0.,1.)*clamp((vZ-1.)/3.,0.,1.); float r=dot(vU,vU); if(r>1.||suave<=0.) discard;
       if(vC.a<0.){ float a=exp(-r*4.)*(1.-vE)*suave; gl_FragColor=vec4(vC.rgb*a/uExp,0.); return; }
       float n=texture2D(uDet,vU*.11+vS*7.).b*.6+texture2D(uDet,vU*.3+vS*3.+vE*.1).b*.4, a=smoothstep(1.,.0,r+(n-.5)*1.5)*vC.a*smoothstep(0.,.06,vE)*pow(1.-vE,1.3)*suave;
       vec3 luz=uSolCol*.3183*(.45+.35*vU.y*sign(uSolDir.y))+ambiente(); gl_FragColor=vec4(vC.rgb*luz*a,a); }`});

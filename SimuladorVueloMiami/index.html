@@ -112,7 +112,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import {crearGraficos, CALIDADES} from './js/graficos.js';
+import {crearGraficos, crearRenderer, CALIDADES} from './js/graficos.js';
 import {Constructor, rect, torre, materialFachada, geometriaCasa, geometriaPalmera, materialPalmera, detalleSuelo, geometriaArbol, materialArbol, materialCalle, crearAvioneta} from './js/geometria.js';
 import {NAVES, crearJet} from './js/naves.js';
 import {texturasPBR, CAPA} from './js/materiales.js';
@@ -136,7 +136,7 @@ if(!NAVES[op.nave]) op.nave='avioneta';
 if(!CALIDADES[op.graficos]) op.graficos='media';
 
 /* ---------- Motor gráfico ---------- */
-const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:false, logarithmicDepthBuffer:true, powerPreference:'high-performance'});
+const renderer = crearRenderer($('c'));
 const scene = new THREE.Scene();
 const camara = new THREE.PerspectiveCamera(68, 1, 1, 60000);
 
@@ -188,10 +188,11 @@ const luminosos=[];
 function luminoso(hex,fuerza,extra={}){ const m=new THREE.MeshBasicMaterial({color:hex,...extra}); luminosos.push({m,hex,fuerza}); return m; }
 const obras=new Constructor(), matFachada=materialFachada(U); // obras: puentes, torres de control, grúas...
 const mundo = new THREE.Group(); scene.add(mundo);
+const quieto=o=>{ o.updateMatrix(); o.matrixAutoUpdate=false; return o; }; // no se mueve: no hace falta recalcular su posición
 function plano(poly, y, material){
   const s = new THREE.Shape(poly.map(([x,z])=>new THREE.Vector2(x,-z)));
   const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI/2);
-  const m = new THREE.Mesh(g, material); m.position.y=y; mundo.add(m); return m;
+  const m = new THREE.Mesh(g, material); m.position.y=y; m.renderOrder=4; mundo.add(m); return m;
 }
 function caja(x,y,z,w,h,d,material,rot=0){ obras.prisma(x,z,y,y+h,rect(w,d),rot,material.color,{tipo:1,abajo:true}); }
 
@@ -208,7 +209,7 @@ MAPA.baldosas.forEach((b,k)=>{
     const g=new THREE.ShapeGeometry(s), pos=g.attributes.position, uv=g.attributes.uv;
     for(let i=0;i<pos.count;i++) uv.setXY(i,(pos.getX(i)-x0)/(x1-x0),1-(-pos.getY(i)-z0)/(z1-z0));
     g.rotateX(-Math.PI/2);
-    const m=new THREE.Mesh(g,material); m.position.y=ALTO_TIERRA; mundo.add(m);
+    const m=new THREE.Mesh(g,material); m.position.y=ALTO_TIERRA; m.renderOrder=4; mundo.add(m);
   }
 });
 const matLejos=mat(0x8d8f7c), matEver=mat(0x5d6b45);
@@ -263,7 +264,7 @@ function instancias(lista,geo){ // versión liviana: comparte la forma y cambia 
   });
   g.setAttribute('iPared',new THREE.InstancedBufferAttribute(pa,4)); g.setAttribute('iTecho',new THREE.InstancedBufferAttribute(te,4)); g.setAttribute('iFila',new THREE.InstancedBufferAttribute(fi,1));
   aux.rotation.set(0,0,0);
-  im.computeBoundingSphere(); mundo.add(im); return im;
+  im.computeBoundingSphere(); mundo.add(quieto(im)); return im;
 }
 const [sbx,sbz]=ll(25.779,-80.134);
 // torres procedurales, agrupadas en cuadros de 3 km
@@ -303,7 +304,7 @@ function mallaVias(c){
   }
   c.tramos=Float32Array.from(c.vias); c.vias=null; if(!P.length) return null;
   const g=new THREE.BufferGeometry(), f=(k,a,n)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,n)); f('position',P,3); f('normal',N,3); f('uv',T,2); f('tipo',V,1);
-  const m=new THREE.Mesh(g,matCalles); m.position.set(c.x,ALTO_TIERRA,c.z); m.receiveShadow=true; mundo.add(m); return m;
+  const m=new THREE.Mesh(g,matCalles); m.position.set(c.x,ALTO_TIERRA,c.z); m.receiveShadow=true; m.renderOrder=3; mundo.add(quieto(m)); return m;
 }
 function armarEdificios(c){
   const v=EDIF.v, casas=[], planos=[];
@@ -340,7 +341,7 @@ function armarArboles(c){
   return [...celdas.values()].map(l=>{
     const im=new THREE.InstancedMesh(geoArbolLejos,matArbol,l.length);
     l.forEach(([x,z],i)=>{ aux.position.set(x,ALTO_TIERRA-.1,z); aux.rotation.set(0,azar()*6.28,0); const e=entre(.65,1.35); aux.scale.set(e*entre(.85,1.15),e,e); aux.updateMatrix(); im.setMatrixAt(i,aux.matrix); });
-    aux.rotation.set(0,0,0); im.computeBoundingSphere(); im.castShadow=im.receiveShadow=true; mundo.add(im); return im;
+    aux.rotation.set(0,0,0); im.computeBoundingSphere(); im.castShadow=im.receiveShadow=true; mundo.add(quieto(im)); return im;
   });
 }
 const listaCuadros=[...cuadrosCiudad.values()];
@@ -356,16 +357,18 @@ function detallar(ms){
   for(const c of listaCuadros) if(c.mD&&c.dist>calidad.cerca+900){ c.mD.forEach(m=>{ mundo.remove(m); m.geometry.dispose(); }); c.mD=null; c.hecho=false; }
   do{
     if(!obra){ let m=null; for(const c of listaCuadros) if(!c.hecho&&c.mE&&c.tramos!==undefined&&c.lista.length&&c.dist<calidad.cerca){ c.turno=c.dist+(enCamara(c)?0:700); if(!m||c.turno<m.turno) m=c; } if(!m) return false; obra={c:m,g:construirDetalle(m.lista,m.x,m.z,calleCercana(m),vacio(m))}; }
-    const r=obra.g.next(); if(r.done){ const c=obra.c; c.hecho=true; obra=null; if(r.value){ c.mD=r.value.map(g=>{ const m=new THREE.Mesh(g,matDetalle); m.position.set(c.x,ALTO_TIERRA,c.z); m.castShadow=m.receiveShadow=true; mundo.add(m); return m; }); } }
+    const r=obra.g.next(); if(r.done){ const c=obra.c; c.hecho=true; obra=null; if(r.value){ c.mD=r.value.map(g=>{ const m=new THREE.Mesh(g,matDetalle); m.position.set(c.x,ALTO_TIERRA,c.z); m.castShadow=m.receiveShadow=true; mundo.add(quieto(m)); return m; }); } }
   }while(performance.now()<fin);
   return true;
 }
+// de cerca a lejos, por franjas: lo de adelante tapa lo de atrás y la placa no lo calcula
+const orden=(s,p,x,z)=>s?Math.min(9,Math.floor(Math.max(0,Math.hypot(s.center.x+x-p.x,s.center.z+z-p.z)-s.radius)/250))/10:0;
 function actualizarCiudad(p,cupo){ // arma pocos cuadros por imagen, primero los más cercanos
   for(const c of listaCuadros) c.dist=Math.max(0,Math.hypot(c.x-p.x,p.y*.7,c.z-p.z)-600);
   const falta=[];
   for(const c of listaCuadros){
     const e=c.dist<calidad.casas, a=c.dist<calidad.arboles, v=c.dist<calidad.calles;
-    const cer=c.mD&&c.dist<calidad.cerca+500; c.mD?.forEach(m=>m.visible=cer); c.mE?.forEach(m=>m.visible=e&&!cer); c.mA?.forEach(m=>{ const s=m.boundingSphere, d=Math.hypot(s.center.x-p.x,s.center.y-p.y,s.center.z-p.z)-s.radius; m.visible=a&&d<calidad.arboles; m.geometry=d<calidad.arboles*.12?geoArbol:geoArbolLejos; }); if(c.mV) c.mV.visible=v;
+    const cer=c.mD&&c.dist<calidad.cerca+calidad.margen; c.mD?.forEach(m=>{ m.visible=cer; if(cer) m.renderOrder=orden(m.geometry.boundingSphere,p,c.x,c.z); }); c.mE?.forEach(m=>{ m.visible=e&&!cer; if(m.visible) m.renderOrder=orden(m.boundingSphere,p,0,0); }); c.mA?.forEach(m=>{ const s=m.boundingSphere, d=Math.hypot(s.center.x-p.x,s.center.y-p.y,s.center.z-p.z)-s.radius; m.visible=a&&d<calidad.arboles; m.renderOrder=orden(s,p,0,0); m.geometry=d<calidad.arboles*.12?geoArbol:geoArbolLejos; }); if(c.mV) c.mV.visible=v;
     if((e&&!c.mE)||(a&&!c.mA)||(v&&c.mV===undefined)) falta.push(c);
   }
   mirar(); for(const c of falta) c.turno=c.dist+(enCamara(c)?0:700); falta.sort((a,b)=>a.turno-b.turno);
@@ -470,7 +473,8 @@ function ponerNave(){
   F=NAVES[op.nave];
   if(!naves[op.nave]){ const n=naves[op.nave]=F.helice?crearAvioneta(mat,luces):crearJet(op.nave,mat,luces);
     n.cab=crearCabina(op.nave,mat,F,fondoMini); n.cabina=n.cab.grupo; rotura.prepara(n,F);
-    n.exterior.traverse(o=>{ if(o.isMesh){ o.castShadow=!o.material.transparent; o.receiveShadow=true; } }); }
+    n.exterior.traverse(o=>{ if(o.isMesh){ o.castShadow=!o.material.transparent; o.receiveShadow=true; } });
+    for(const [g,r] of [[n.cabina,-5],[n.exterior,-4]]) g.traverse(o=>{ if(o.isMesh&&!o.material.transparent) o.renderOrder=r; }); } // lo más cercano primero: tapa lo de atrás y la placa no lo calcula
   if(nave){ avion.remove(nave.exterior,nave.cabina); visor.remove(nave.cab.hud); } nave=naves[op.nave]; avion.add(nave.exterior,nave.cabina); visor.add(nave.cab.hud); gfx.radio(F.radio);
 }
 const parts=crearParticulas(U, op.graficos==='alta'?8000:op.graficos==='media'?4000:1500); gfx.escPart.add(parts.malla,visor);
@@ -962,6 +966,10 @@ function moverCamara(dt){
   avion.updateMatrixWorld(); visor.matrix.copy(avion.matrixWorld); visor.matrixWorldNeedsUpdate=true;
 }
 
+const ciu={p:new THREE.Vector3(1e9,0,0),falta:true,casas:0};
+// de lejos, la sombra de las casas detalladas se hace con su versión simple
+gfx.sombra(R=>{ if(R<calidad.sombraSimple) return null; const l=listaCuadros.filter(c=>c.mD&&c.mE&&c.mD[0]?.visible); const v=k=>l.forEach(c=>{ c.mD.forEach(m=>m.visible=!k); c.mE.forEach(m=>m.visible=k); }); v(true); return ()=>v(false); });
+mundo.updateMatrixWorld(); for(const o of mundo.children) if(!barcos.some(b=>b.g===o)) o.traverse(quieto);
 let ultimo=performance.now(), tHud=0, tCab=0, flexAct=0;
 function cuadro(ahora){
   const dtReal=(ahora-ultimo)/1000, dt=clamp(dtReal,0,.05); ultimo=ahora;
@@ -997,7 +1005,8 @@ function cuadro(ahora){
     nave.fuego.forEach(f=>{ f.visible=k>0&&!f.userData.rota&&camModo!==1; f.scale.set(1,1,.45+k*.6+Math.random()*.07); }); } // posquemador
   { const f=(ahora%1300)<70?26:.5; luces.lE.color.setRGB(f,f,f).multiplyScalar(1/U.uExp.value); }
   const cerca=(l,d)=>{ for(const b of l){ const c=b.boundingSphere; b.visible=Math.hypot(c.center.x-camara.position.x,c.center.y-camara.position.y,c.center.z-camara.position.z)<d+c.radius*.5; } };
-  actualizarCiudad(camara.position,2); detallar(3); cerca(palmares,calidad.palmas);
+  // con el mapa ya armado alrededor, sólo se revisa cada 15 m de vuelo
+  if(ciu.falta||ciu.casas!==calidad.casas||ciu.p.distanceToSquared(camara.position)>225){ ciu.p.copy(camara.position); ciu.casas=calidad.casas; const a=actualizarCiudad(camara.position,2)>0, b=detallar(3); ciu.falta=a||b; cerca(palmares,calidad.palmas); }
   if(volando) efectos(dt);
   parts.avanza(volando||!empezado?dt:0);
   AROS.forEach((a,i)=>{ a.m.visible=op.modo==='tour'&&i>=est.paso&&i<est.paso+3; a.m.material=i===est.paso?matAro:matAroSig; });
