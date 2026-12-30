@@ -181,14 +181,14 @@ export function loft(secs,seg,exp=2.4){ // secciones: [z, medio ancho, medio alt
 }
 function ala(env,c0,c1,gr,{flecha=0,diedro=0,vertical=false}={}){ // perfil NACA de cuatro cifras
   const N=14,per=[]; for(let i=0;i<=N;i++) per.push(1-i/N); for(let i=1;i<=N;i++) per.push(i/N);
-  const t=x=>5*gr*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1036*x**4), M=per.length, est=vertical?[0,.5,1]:[-1,-.97,-.5,0,.5,.97,1], p=[],u=[],ix=[];
+  const t=x=>5*gr*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1036*x**4), M=per.length, est=vertical?[0,.5,1]:env<4?[-1,-.97,-.5,0,.5,.97,1]:Array.from({length:43},(_,i)=>i===0?-1:i===42?1:(i-21)/20*.97), p=[],u=[],ix=[];
   est.forEach(e=>{ const a=Math.abs(e),cu=(c0+(c1-c0)*a)*(a===1&&!vertical?.82:1); per.forEach((x0,i)=>{ const x=x0*x0*(3-2*x0),g=t(x)*cu*(i<=N?1:-1)*(a===1?.35:1),z=(x-.3)*cu+flecha*a; vertical?p.push(g,e*env,z):p.push(e*env,g+(a*diedro)+x*(1-x)*.12*cu,z); u.push(e*.5+.5,x); }); });
   for(let i=0;i<est.length-1;i++)for(let j=0;j<M-1;j++){ const a=i*M+j,b=a+1,c=a+M,d=c+1; vertical?ix.push(a,b,c,b,d,c):ix.push(a,c,b,b,c,d); }
   for(const i of [0,est.length-1]) for(let j=1;j<M-2;j++) ix.push(i*M,i*M+(i?j:j+1),i*M+(i?j+1:j));
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 export function crearAvioneta(mat,luces){
-  const exterior=new THREE.Group(), cabina=new THREE.Group();
+  const exterior=new THREE.Group();
   const W=1024,H=512;
   const base=(g,o)=>{ g.fillStyle=o.b; g.fillRect(0,0,W,H);
     for(const s of [0,1]){ const Y=y=>s?H-y:y; // v=0 arriba, v=.5 panza
@@ -206,7 +206,7 @@ export function crearAvioneta(mat,luces){
   const blanco=new THREE.MeshPhysicalMaterial({color:0xf6f5f1,roughness:.3,clearcoat:.7,clearcoatRoughness:.1,side:THREE.DoubleSide}), rosa=new THREE.MeshPhysicalMaterial({color:0xc81e58,roughness:.25,clearcoat:1,clearcoatRoughness:.05}), turq=new THREE.MeshPhysicalMaterial({color:0x0c918c,roughness:.3,clearcoat:.8,side:THREE.DoubleSide}), osc=mat(0x15191c,{roughness:.6}), metal=mat(0xb8bcc0,{roughness:.25,metalness:1});
   const pz=(g,m,x=0,y=0,z=0,p=exterior)=>{ const q=new THREE.Mesh(g,m); q.position.set(x,y,z); p.add(q); return q; };
   pz(loft([[-2.75,.2,.2,-.02],[-2.7,.42,.42,-.02],[-2.35,.58,.56,-.02],[-1.7,.63,.62,0],[-1.3,.65,.72,.08],[-.75,.66,1.02,.2],[.3,.66,1.03,.2],[1,.62,.92,.18],[1.8,.46,.62,.16],[3.2,.27,.36,.18],[4.6,.12,.2,.24],[5.05,.02,.08,.27]],28),mF);
-  pz(ala(5.5,1.62,1.2,.14,{diedro:.22}),mA,0,1.2,-.35); pz(ala(1.9,1.05,.7,.1),blanco,0,.3,4.5); pz(ala(1.75,1.25,.65,.1,{vertical:true,flecha:.65}),turq,0,.3,4.35);
+  pz(ala(5.5,1.62,1.2,.14,{diedro:.22}),mA,0,1.2,-.35).userData.ala=true; pz(ala(1.9,1.05,.7,.1),blanco,0,.3,4.5); pz(ala(1.75,1.25,.65,.1,{vertical:true,flecha:.65}),turq,0,.3,4.35);
   const barra=(a,b,r,m,p=exterior)=>{ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),q=pz(new THREE.CylinderGeometry(r,r,A.distanceTo(B),8),m,0,0,0,p); q.position.copy(A).add(B).multiplyScalar(.5); q.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize()); return q; };
   for(const s of [-1,1]){ barra([s*.6,-.45,-.4],[s*2.9,1.18,-.45],.045,blanco); barra([s*.5,-.6,.1],[s*1.3,-1.25,.1],.06,blanco); }
   barra([0,-.5,-2.1],[0,-1.25,-2.15],.05,metal);
@@ -216,11 +216,8 @@ export function crearAvioneta(mat,luces){
   const helice=new THREE.Group(); helice.position.z=-2.95; exterior.add(helice);
   for(const s of [0,1]){ const b=new THREE.Mesh(ala(.55,.2,.12,.12),osc); b.rotation.set(.6,0,0); b.position.x=(s?-1:1)*.62; helice.add(b); }
   const texD=lienzo(256,256,g=>{ g.clearRect(0,0,256,256); const k=g.createConicGradient(0,128,128); for(let i=0;i<=8;i++) k.addColorStop(i/8,i%4===0?'rgba(20,20,22,.55)':'rgba(20,20,22,.08)'); g.fillStyle=k; g.beginPath(); g.arc(128,128,126,0,7); g.fill(); g.strokeStyle='rgba(240,200,60,.5)'; g.lineWidth=4; g.beginPath(); g.arc(128,128,122,0,7); g.stroke(); });
-  const mD=new THREE.MeshStandardMaterial({map:texD,transparent:true,side:THREE.DoubleSide,depthWrite:false,roughness:.6}), disco=pz(new THREE.CircleGeometry(1.18,40),mD,0,0,-2.97), disco2=pz(new THREE.CircleGeometry(1.18,40),mD,0,-.05,-2.95,cabina);
-  const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
-  pz(B(1.5,.3,.3),osc,0,.22,-1.35,cabina); pz(loft([[-2.75,.2,.05,.02],[-2.3,.5,.12,.05],[-1.5,.62,.16,.1]],18),blanco,0,0,0,cabina);
-  for(const s of [-1,1]) pz(B(.06,1.1,.06),osc,s*.8,.85,-1.5,cabina).rotation.z=s*.12; pz(B(1.8,.08,.1),osc,0,1.38,-1.5,cabina);
+  const mD=new THREE.MeshStandardMaterial({map:texD,transparent:true,side:THREE.DoubleSide,depthWrite:false,roughness:.6}), disco=pz(new THREE.CircleGeometry(1.18,40),mD,0,0,-2.97);
   const {lR,lV,lE,lF}=luces, es=new THREE.SphereGeometry(.09,10,8);
   pz(es,lR,-5.52,1.42,-.45); pz(es,lV,5.52,1.42,-.45); pz(es,lE,0,2.12,5.05); pz(es,lF,-3,1.28,-.88); pz(es,lF,3,1.28,-.88);
-  return {exterior,cabina,helice,discos:[disco,disco2],tren:null,fuego:[],giros:[]};
+  return {exterior,helice,discos:[disco],tren:null,fuego:[],giros:[]};
 }

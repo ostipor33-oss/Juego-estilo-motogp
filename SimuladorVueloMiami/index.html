@@ -61,6 +61,7 @@
     <span>Variómetro</span><b id="dVs">0</b>
     <span>Rumbo</span><b id="dRum">90°</b>
     <span>Potencia</span><b id="dGas">0%</b>
+    <span id="lAlas">Alas</span><b id="dG">1.0 g</b>
   </div>
   <canvas id="mapa" width="360" height="360"></canvas>
   <div id="credito">© OpenStreetMap</div>
@@ -98,6 +99,8 @@
     <button id="seguir">Seguir volando</button>
     <p class="ayuda">
       <b>Teclado:</b> flechas o WASD = palanca · Shift / Ctrl (o E / Q) = más / menos potencia · Z / X = timón · Espacio = freno (en el aire, aerofreno) · C = cámara · R = reiniciar.<br>
+      <b>Loops:</b> tomá velocidad, nivelá las alas y tirá de la palanca sin soltar. Mirá los <b>g</b>: si las alas crujen, aflojá, porque se parten.<br>
+      <b>En la cabina:</b> arrastrá con el mouse o el dedo para mirar alrededor.<br>
       <b>Joystick:</b> stick izquierdo = palanca · gatillos = potencia · LB / RB = timón.<br>
       <b>Para despegar:</b> potencia al máximo y, al llegar a la velocidad que te indica la pantalla, tirá de la palanca suave.<br>
       <b>Para aterrizar:</b> bajá a unos 130 km/h (300 en los jets), con poca potencia, alas derechas y tocá la pista despacio.<br>
@@ -114,6 +117,8 @@ import {Constructor, rect, torre, materialFachada, geometriaCasa, geometriaPalme
 import {NAVES, crearJet} from './js/naves.js';
 import {texturasPBR, CAPA} from './js/materiales.js';
 import {materialEdificio, construirDetalle, siluetas, siluetaDe} from './js/edificios.js';
+import {crearCabina} from './js/cabinas.js';
+import {crearRotura} from './js/rotura.js';
 import {crearParticulas} from './js/particulas.js';
 
 const $ = id => document.getElementById(id);
@@ -459,14 +464,17 @@ mundo.traverse(o=>{ if(o.isMesh){ o.receiveShadow=true; o.castShadow=!o.material
 const avion=new THREE.Group(); scene.add(avion);
 const luz_=(o={})=>new THREE.MeshBasicMaterial(o), luces={lR:luz_(),lV:luz_(),lE:luz_(),lF:luz_(),lT:luz_(),lH:luz_(),lP:luz_({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})};
 luminosos.push({m:luces.lR,hex:0xff1a10,fuerza:7},{m:luces.lV,hex:0x18ff50,fuerza:5},{m:luces.lF,hex:0xfff2d8,fuerza:7},{m:luces.lH,hex:0x1f8f5a,fuerza:.8});
+const visor=new THREE.Group(), fondoMini=$('mapa'); visor.matrixAutoUpdate=false; // el HUD de la cabina se dibuja después de las nubes
 let nave, F=NAVES.avioneta; const naves={}; // F = datos de vuelo de la nave elegida
 function ponerNave(){
   F=NAVES[op.nave];
   if(!naves[op.nave]){ const n=naves[op.nave]=F.helice?crearAvioneta(mat,luces):crearJet(op.nave,mat,luces);
-    for(const g of [n.exterior,n.cabina]) g.traverse(o=>{ if(o.isMesh){ o.castShadow=!o.material.transparent; o.receiveShadow=true; } }); }
-  if(nave) avion.remove(nave.exterior,nave.cabina); nave=naves[op.nave]; avion.add(nave.exterior,nave.cabina); gfx.radio(F.radio);
+    n.cab=crearCabina(op.nave,mat,F,fondoMini); n.cabina=n.cab.grupo; rotura.prepara(n,F);
+    n.exterior.traverse(o=>{ if(o.isMesh){ o.castShadow=!o.material.transparent; o.receiveShadow=true; } }); }
+  if(nave){ avion.remove(nave.exterior,nave.cabina); visor.remove(nave.cab.hud); } nave=naves[op.nave]; avion.add(nave.exterior,nave.cabina); visor.add(nave.cab.hud); gfx.radio(F.radio);
 }
-const parts=crearParticulas(U, op.graficos==='alta'?8000:op.graficos==='media'?4000:1500); gfx.escPart.add(parts.malla);
+const parts=crearParticulas(U, op.graficos==='alta'?8000:op.graficos==='media'?4000:1500); gfx.escPart.add(parts.malla,visor);
+const rotura=crearRotura(scene,{suelo:alturaSuelo,choca:p=>chocaEdificio(p),parts});
 
 /* ---------- Aros del tour ---------- */
 const AROS=[
@@ -541,19 +549,20 @@ function efectos(dt){
   const V=est.v.length(), p=avion.position, sobre=alturaSuelo(p.x,p.z), agl=p.y-(sobre??0);
   // condensación en las puntas de ala, al virar cerrado o ir rápido
   euler.setFromQuaternion(avion.quaternion);
-  const carga=est.roto||est.suelo?0:clamp((Math.abs(euler.z)-.45)*2.2,0,1)*clamp((V-F.vref*.95)/20,0,1);
+  const carga=est.roto||est.suelo?0:clamp((Math.max(Math.abs(euler.z)<1.5?Math.abs(euler.z)-.45:0,(est.n/F.gmax-.45)*1.2))*2.2,0,1)*clamp((V-F.vref*.95)/20,0,1);
   if((acum.estela+=carga*dt*110)>=1){ const n=acum.estela|0; acum.estela-=n; for(let i=0;i<n;i++) for(const s of [-1,1]){ punta.set(s*F.punta[0],F.punta[1],F.punta[2]).applyQuaternion(avion.quaternion).add(p).addScaledVector(est.v,-dt*i/n); parts.nace(punta.x,punta.y,punta.z,al(.3),al(.3),al(.3),1.5,.1,.75,.95,.97,1,.32*carga,0,1); } }
   // rocío al volar rasante sobre el agua
   if(sobre===null&&agl<13&&!est.roto) if((acum.rocio+=dt*170*(1-agl/13))>=1){ const n=acum.rocio|0; acum.rocio-=n; for(let i=0;i<n;i++) parts.nace(p.x-est.v.x*.12+al(4),.4,p.z-est.v.z*.12+al(4),est.v.x*.25+al(5),2+Math.random()*4.5,est.v.z*.25+al(5),.7+Math.random()*.8,.35,2.1,.85,.93,.95,.34,7,1); }
   // escape del motor
   if(F.helice&&!est.roto&&(acum.humo+=dt*(4+est.gas*26))>=1){ acum.humo=0; punta.set(.32,-.72,-2).applyQuaternion(avion.quaternion).add(p); parts.nace(punta.x,punta.y,punta.z,est.v.x*.9,est.v.y*.9+.2,est.v.z*.9,.45,.07,.5,.3,.3,.32,.16,-.5,2); }
+  if(!est.roto&&est.arde2>0&&(acum.humo+=dt*60)>=1){ est.arde2-=dt; acum.humo=0; punta.set(est.muX,F.punta[1]*.6,F.punta[2]*.5).applyQuaternion(avion.quaternion).add(p); parts.nace(punta.x,punta.y,punta.z,est.v.x*.2+al(),est.v.y*.2+al(),est.v.z*.2+al(),2.8,.5,3.6,.08,.08,.085,.55,-.4,1); parts.nace(punta.x,punta.y,punta.z,est.v.x*.75+al(2),est.v.y*.75,est.v.z*.75+al(2),.35,.8,.25,9,2.8,.5,-1,-1,1); }
   if(est.roto&&est.arde&&(acum.humo+=dt*22)>=1){ acum.humo=0; parts.nace(p.x+al(1),p.y+.5,p.z+al(1),1.2+al(.6),4+Math.random()*2,al(.6),7,1.4,9,.05,.05,.055,.6,-.8,.6); parts.nace(p.x+al(1),p.y,p.z+al(1),al(.8),3+Math.random()*3,al(.8),.7,1.3,.5,8,2.4,.4,-1,-1,1); }
   if(est.fin&&est.fuegos>0&&(acum.fuegos+=dt)>.55){ acum.fuegos=0; est.fuegos--; punta.copy(p).add({x:120+al(70),y:60+Math.random()*50,z:al(80)}); festejo(punta,230,[[12,2.4,6],[2,10,9],[12,8,2]][est.fuegos%3]); }
 }
 
 /* ---------- Física ---------- */
 const G=9.81;
-const est={v:new THREE.Vector3(), gas:0, suelo:true, roto:false, paso:0, tiempo:0, fin:false, perdida:false, volo:false};
+const est={v:new THREE.Vector3(), gas:0, suelo:true, roto:false, paso:0, tiempo:0, fin:false, perdida:false, volo:false, alaI:1, alaD:1, n:1, dano:0, rolExtra:0, bucle:0};
 const V3=()=>new THREE.Vector3();
 const vb=V3(), adel=V3(), der=V3(), arr=V3(), fuerza=V3(), dirV=V3(), sust=V3(), previo=V3();
 const qInv=new THREE.Quaternion(), dq=new THREE.Quaternion(), euler=new THREE.Euler(0,0,0,'YXZ');
@@ -561,8 +570,8 @@ let avisoT=0;
 function aviso(t,seg=3){ $('aviso').textContent=t; avisoT=seg; }
 
 function reiniciar(){
-  est.fijo=est.nariz=null;
-  ponerNave(); est.sonico=false;
+  est.fijo=est.nariz=null; est.alaI=est.alaD=est.n=1; est.dano=est.rolExtra=est.bucle=est.segunda=est.sacude=est.motor=0; rotura.limpia(); acro=0; camUp.set(0,1,0); vista.x=vista.y=0;
+  ponerNave(); est.motor=1; est.sonico=false;
   est.roto=false; est.paso=0; est.tiempo=0; est.fin=false; est.perdida=false; est.arde=false; est.fuegos=0; parts.limpia();
   if(op.salida==='pista'){
     avion.position.set(INICIO[0],ALTO_TIERRA+.8+F.tren,INICIO[1]); avion.quaternion.setFromEuler(euler.set(0,-RUMBO,0));
@@ -572,13 +581,25 @@ function reiniciar(){
     let [x,z]=ll(25.7700,-80.1500), rumbo=-1.29;
     if(op.modo==='tour'){ [x,z]=ll(25.7885,-80.2690); rumbo=RUMBO; }
     avion.position.set(x, op.modo==='tour'?AROS[0].p.y:F.jet?600:330, z); avion.quaternion.setFromEuler(euler.set(0,-rumbo,0));
+    avion.quaternion.setFromEuler(euler.set(clamp((F.masa*G/(.6*F.v0*F.v0*F.ala)-.3)/5,-.2,.2),-rumbo,0)); // ya equilibrado
     est.v.set(Math.sin(rumbo)*F.v0,0,-Math.cos(rumbo)*F.v0); est.gas=F.jet==='caza'?.35:.6; est.suelo=false; est.volo=true; aviso('Tenés el control',3);
   }
   camPos.copy(avion.position).add(V3().set(-F.cam[0],F.cam[1],0));
   AROS.forEach(a=>a.m.visible=op.modo==='tour');
 }
 
+// parte un ala: s = 1 derecha, -1 izquierda
+function romperAla(s,texto){
+  const k=s>0?'alaD':'alaI'; if(est[k]<1) return; const x=F.quiebre[0]+Math.random()*(F.quiebre[1]-F.quiebre[0]);
+  est[k]=x/F.punta[0]*.45; est.motor-=F.mot; est.fijo=est.nariz=null; est.sacude=1; est.muX=s*x; est.arde2=6;
+  der.set(1,0,0).applyQuaternion(avion.quaternion); arr.set(0,1,0).applyQuaternion(avion.quaternion);
+  const t=rotura.arranca(nave,avion,F,s,x,V3().copy(est.v).addScaledVector(der,s*(4+F.radio*.15)).addScaledVector(arr,(est.n>=0?1:-1)*(5+F.radio*.15)), V3().copy(adel).multiplyScalar(-s*(2+Math.random()*3)*Math.min(1,12/F.radio)).addScaledVector(der,(Math.random()-.3)*3));
+  if(t) for(let i=0;i<150;i++){ const q=t.g.position, L=F.punta[0]*.3; parts.nace(q.x-der.x*s*L*Math.random()+al(.6),q.y+al(.5),q.z-der.z*s*L*Math.random()+al(.6),est.v.x*.75+al(9),est.v.y*.75+al(9),est.v.z*.75+al(9),.5+Math.random()*1.4,i%3?.06:.5,i%3?.04:3.5,i%3?.6:.75,i%3?.6:.75,i%3?.6:.77,i%3?.9:.4,i%3?9.8:0,.7); }
+  golpe(1.1,.9,240); setTimeout(()=>golpe(.5,.5,900),90);
+  aviso(texto||'¡Se partió el ala '+(s>0?'derecha':'izquierda')+'!',4);
+}
 function estrellar(texto){
+  const agua_=alturaSuelo(avion.position.x,avion.position.z)===null; rotura.destroza(nave,avion,F,est.v,agua_?3:7); golpe(1.6,1,180); est.sacude=1;
   explotar(avion.position, alturaSuelo(avion.position.x,avion.position.z)===null); est.arde=alturaSuelo(avion.position.x,avion.position.z)!==null; avion.visible=false;
   est.roto=true; est.v.set(0,0,0); est.gas=0; aviso(texto+' — tocá Reiniciar (R)',1e9);
 }
@@ -603,14 +624,21 @@ function fisica(dt, c){
   CL=clamp(CL,-1,1.65);
   const q=.5*1.2*V*V*F.ala;
   const CD=F.cd0+.045*CL*CL+(enPerdida?.12:0)+(c.freno&&!est.suelo?.06:0);
-  fuerza.copy(adel).multiplyScalar(F.empuje*est.gas*(F.jet?1:clamp(1.15-V/300,0,1)));
+  const ent=(est.alaI+est.alaD)/2, sana=est.alaI===1&&est.alaD===1; // parte de las alas que queda
+  fuerza.copy(adel).multiplyScalar(F.empuje*Math.max(0,est.motor)*est.gas*(F.jet?1:clamp(1.15-V/300,0,1)));
   fuerza.y-=F.masa*G;
   if(V>1){
     dirV.copy(est.v).divideScalar(V);
     sust.crossVectors(der,dirV).normalize();
-    fuerza.addScaledVector(sust,q*CL).addScaledVector(dirV,-q*CD).addScaledVector(der,-q*.6*beta);
+    fuerza.addScaledVector(sust,q*CL*ent).addScaledVector(dirV,-q*(CD+(sana?0:.09))-(F.frenoG||0)*(est.n-1)**2*F.masa*G).addScaledVector(der,-q*.6*beta);
   }
   est.v.addScaledVector(fuerza, dt/F.masa);
+  // carga sobre las alas, en g: si se pasa del límite se van dañando hasta partirse
+  est.n+=((V>1?q*CL*ent/(F.masa*G):0)-est.n)*Math.min(1,dt*12);
+  est.tension=est.suelo?0:Math.max(est.n>0?est.n/F.grot:-est.n/(F.grot*.55), V/F.vne*.95);
+  if(!est.suelo&&sana){ const x=est.tension; if(x>.88){ est.dano+=dt*(x>1?.35+(x-1)*7:(x-.88)*.9); est.sacude=Math.max(est.sacude,(x-.8)*.5); if(avisoT<=0) aviso('¡Las alas crujen! Aflojá la palanca'+(V>F.vne?' y bajá la velocidad':''),.3); }
+    if(est.dano>=1) romperAla(c.alabeo?-Math.sign(c.alabeo):Math.random()<.5?1:-1); }
+  if(!sana&&!est.suelo&&est.alaI+est.alaD>1&&(est.segunda+=dt*Math.max(0,est.tension-.25)*.8)>1) romperAla(est.alaD===1?1:-1,'¡Se partieron las dos alas!');
 
   euler.setFromQuaternion(avion.quaternion);
   const efec=clamp(V/F.vref,0,1.15);
@@ -633,24 +661,31 @@ function fisica(dt, c){
   }else{
     const incl=-euler.z; // inclinación: positiva = ala derecha abajo
     let rol = c.alabeo*F.rol*efec;
-    if(c.alabeo*incl>0) rol *= clamp((F.tope-Math.abs(incl))*3,0,1); // tope de inclinación (los cazas no tienen)
+    if(c.alabeo*incl>0&&Math.abs(incl)<2) rol *= clamp((F.tope-Math.abs(incl))*3,0,1); // tope de inclinación (sólo los aviones de línea)
     // al soltar, mantiene la inclinación que le dejaste (si quedó casi derecho, termina de nivelarse)
     if(c.alabeo||Math.abs(euler.x)>1.2) est.fijo=null;
-    else{ est.fijo??=Math.abs(incl)<.07?0:incl; const d=est.fijo-incl; rol += clamp(Math.atan2(Math.sin(d),Math.cos(d))*3,-.6,.6)*efec; }
+    else{ est.fijo??=Math.abs(incl)<.07?0:incl; const d=est.fijo-incl; rol += clamp(Math.atan2(Math.sin(d),Math.cos(d))*3,-.6,.6)*efec; if(c.cabeceo>0&&Math.abs(incl)>2.5) est.fijo=Math.PI*Math.sign(incl); }
     // compensación de viraje: sostiene la nariz mientras estás inclinado
-    const phi=clamp(Math.abs(incl),0,1.05);
-    const extra=clamp(F.masa*G/Math.max(q,1)*(1/Math.cos(phi)-1)/5,0,.16);
+    const inv=Math.abs(incl)>1.6, phi=inv?0:clamp(Math.abs(incl),0,1.05), W=F.masa*G/Math.max(q,1);
+    const nMax=F.gmax*(1+.5*clamp((V-F.vg[0])/(F.vg[1]-F.vg[0]),0,1)); // yendo muy rápido, la palanca a fondo pasa el límite
+    const extra=inv?clamp((Math.cos(incl)*W-.3)/5,-.2,.16):clamp(W*(1/Math.cos(phi)-1)/5,0,.16);
     const giro=G*Math.sin(phi)*Math.tan(phi)/Math.max(V,35);
-    let cab = c.cabeceo*.58*efec + giro + (extra-alfa)*2.2*efec*(c.cabeceo?.35:1) + (enPerdida?-.5:0);
+    let cab = (c.cabeceo>0?c.cabeceo*Math.min(.95*efec,(nMax-.4)*G/Math.max(V,20)):c.cabeceo*.58*efec) + giro + (extra-alfa)*2.2*efec*(c.cabeceo?.35:1) + (enPerdida?-.5:0);
     // y en un giro sostenido la nariz también queda donde la dejaste
-    if(c.cabeceo||!est.fijo) est.nariz=null; else{ est.nariz??=clamp(euler.x,-.35,.2); if(!enPerdida) cab+=clamp((est.nariz-euler.x)*2.5,-.3,.3)*efec; }
+    if(c.cabeceo||!est.fijo||inv) est.nariz=null; else{ est.nariz??=clamp(euler.x,-.35,.2); if(!enPerdida) cab+=clamp((est.nariz-euler.x)*2.5,-.3,.3)*efec; }
     if(F.jet){ // mandos electrónicos: la palanca pide fuerza g y el sistema busca el ángulo de ataque
-      const cf=Math.cos(incl), nivel=Math.abs(incl)<1.35?Math.cos(euler.x)/Math.max(cf,.25):1;
-      const n=clamp((c.cabeceo?1:nivel)+(c.cabeceo>0?c.cabeceo*(F.gmax-1):c.cabeceo*Math.min(3,F.gmax*.6)),-3,F.gmax);
+      const cf=Math.cos(incl), nivel=Math.abs(incl)<1.35?Math.cos(euler.x)/Math.max(cf,.25):Math.abs(incl)>1.8&&!c.alabeo?Math.cos(euler.x)*cf:1;
+      const n=clamp((c.cabeceo?1:nivel)+(c.cabeceo>0?c.cabeceo*(nMax-1):c.cabeceo*Math.min(3,F.gmax*.6)),-3,nMax);
       const pide=clamp((n*F.masa*G/Math.max(q,1)-.3)/5,-.2,.25);
-      const real=clamp(q*CL/(F.masa*G),-F.gmax,F.gmax);
+      const real=clamp(q*CL*ent/(F.masa*G),-nMax,nMax);
       cab=clamp((pide-alfa)*3.2+G*(real-Math.cos(euler.x)*cf)/Math.max(V,40),-1.4,1.4)*clamp(efec*1.4,0,1);
     }
+    if(!sana){ // sin un ala la otra lo hace girar como un tirabuzón, y casi no responde
+      const falta=est.alaI-est.alaD, obj=falta*clamp(CL*1.1+.35,-1,1.6)*clamp(V/F.vref,0,1.5)*Math.min(5,F.rol*2.4); est.rolExtra+=(obj-est.rolExtra)*Math.min(1,dt*1.5);
+      rol=rol*.2+est.rolExtra; cab=c.cabeceo*.15*efec-alfa*1.6*efec+(est.alaI+est.alaD<1?Math.sin(est.tiempo2*2)*.5:0); est.tiempo2=(est.tiempo2||0)+dt; est.sacude=Math.max(est.sacude,.16);
+    }
+    // cuenta la vuelta completa del loop
+    est.bucle=cab>.05&&sana?est.bucle+cab*dt*Math.abs(Math.cos(c.alabeo)):0; if(est.bucle>6.1&&Math.abs(incl)<.9&&adel.y>-.25){ est.bucle=0; aviso('¡Loop completo!',2.5); pitido(); }
     const gui = -c.timon*.5*efec - beta*2.2*efec;
     dq.setFromEuler(new THREE.Euler(cab*dt, gui*dt, -rol*dt, 'XYZ'));
     avion.quaternion.multiply(dq).normalize();
@@ -660,17 +695,18 @@ function fisica(dt, c){
   if(!est.suelo && agl<Math.max(12,F.tren*3) && est.v.y<-2.2 && V>F.vs*.9) est.v.y+=(-2.2-est.v.y)*Math.min(1,dt*1.6);
   previo.copy(avion.position);
   avion.position.addScaledVector(est.v,dt);
-  est.perdida = !est.suelo && (enPerdida || V<F.vs);
+  est.perdida = !est.suelo && sana && (enPerdida || V<F.vs);
 
   // contacto con el suelo, el agua y edificios
   const p=avion.position, suelo=alturaSuelo(p.x,p.z);
   const piso=(suelo??0)+(enPista(p.x,p.z)?.8:0)+F.tren;
   if(chocaEdificio(p)) return estrellar('¡Choque contra un edificio!');
+  if(!est.suelo) for(const s of [-1,1]) if(est[s>0?'alaD':'alaI']===1){ punta.set(s*F.punta[0]*.85,F.punta[1],F.punta[2]*.8).applyQuaternion(avion.quaternion).add(p); if(chocaEdificio(punta)) romperAla(s,'¡Golpeaste un edificio con el ala '+(s>0?'derecha':'izquierda')+'!'); }
   if(p.y<=piso){
     if(suelo===null) return estrellar('¡Al agua!');
     if(!est.suelo){
       euler.setFromQuaternion(avion.quaternion);
-      if(est.v.y<-5.5 || Math.abs(euler.z)>.3 || euler.x<-.12) return estrellar('¡Aterrizaje demasiado brusco!');
+      if(!sana || est.v.y<-5.5 || Math.abs(euler.z)>.3 || euler.x<-.12) return estrellar('¡Aterrizaje demasiado brusco!');
       for(let i=0;i<46;i++) for(const s of [-1,1]){ punta.set(s*1.35*F.tren/1.55,-F.tren+.2,.1).applyQuaternion(avion.quaternion).add(p); parts.nace(punta.x,punta.y,punta.z,est.v.x*.25+al(2),.6+Math.random()*1.5,est.v.z*.25+al(2),1+Math.random()*1.6,.3,2.6,.72,.72,.74,.4,-.3,1.6); }
       if(est.volo){
         const suave=est.v.y>-2;
@@ -722,7 +758,7 @@ function iniciarAudio(){
     // turbina: ruido filtrado
     const n=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), d=n.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
     const src=ctx.createBufferSource(), fj=ctx.createBiquadFilter(), vj=ctx.createGain(); src.buffer=n; src.loop=true; fj.type='lowpass'; vj.gain.value=0; src.connect(fj); fj.connect(vj); vj.connect(ctx.destination); src.start();
-    audio={ctx,vol,o1,o2,filtro,fj,vj};
+    audio={ctx,ruido:n,vol,o1,o2,filtro,fj,vj};
   }catch{}
 }
 function tono(f,dur,v){
@@ -731,8 +767,12 @@ function tono(f,dur,v){
   g.gain.setValueAtTime(v,audio.ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+dur);
   o.connect(g); g.connect(audio.ctx.destination); o.start(); o.stop(audio.ctx.currentTime+dur);
 }
+function golpe(dur,v,f){ // ruido seco de metal que se parte
+  if(!audio||op.sonido==='no') return; const {ctx}=audio, s=ctx.createBufferSource(), g=ctx.createGain(), k=ctx.createBiquadFilter(); s.buffer=audio.ruido; k.type='lowpass'; k.frequency.setValueAtTime(f*8,ctx.currentTime); k.frequency.exponentialRampToValueAtTime(f,ctx.currentTime+dur);
+  g.gain.setValueAtTime(v,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur); s.connect(k); k.connect(g); g.connect(ctx.destination); s.start(0,Math.random()); s.stop(ctx.currentTime+dur);
+}
 const pitido=()=>{ tono(880,.15,.15); setTimeout(()=>tono(1320,.25,.15),110); };
-let alarmaT=0;
+let alarmaT=0, crujeT=0;
 function sonido(dt,activo){
   if(!audio) return;
   const on=activo&&op.sonido==='si'&&!est.roto;
@@ -742,6 +782,7 @@ function sonido(dt,activo){
   audio.vol.gain.value=on&&F.helice?.035+est.gas*.06:0;
   audio.vj.gain.value=on&&F.jet?.05+est.gas*.22:0; audio.fj.frequency.value=280+est.gas*(F.jet==='caza'?1500:800);
   alarmaT-=dt;
+  if(on&&est.tension>.88&&est.alaI===1&&est.alaD===1&&(crujeT-=dt)<=0){ golpe(.12+Math.random()*.15,.12+est.dano*.35,300+Math.random()*900); tono(70+Math.random()*60,.18,.12); crujeT=.08+Math.random()*.2; }
   if(on&&est.perdida&&alarmaT<=0){ tono(620,.2,.12); alarmaT=.4; }
 }
 
@@ -866,6 +907,7 @@ function hud(){
   $('dVs').textContent=(est.v.y>0?'+':'')+est.v.y.toFixed(1)+' m/s';
   $('dRum').textContent=Math.round((rumbo*180/Math.PI+360)%360)+'°';
   $('dGas').textContent=Math.round(est.gas*100)+'%';
+  { const u=est.alaI<1||est.alaD<1, k=u?1:Math.max(est.dano,est.tension-.55); $('dG').textContent=u?'ROTAS':(est.suelo?1:est.n).toFixed(1)+' g'+(est.dano>.02?' · '+Math.round((1-Math.min(1,est.dano))*100)+'%':''); $('dG').style.color=k>.33?'#ff6a5a':k>.12||est.dano>.02?'#ffd23f':''; }
   $('gasNivel').style.height=est.gas*100+'%';
   const m=$('mision');
   if(op.modo==='tour'){
@@ -885,34 +927,49 @@ function hud(){
 }
 
 /* ---------- Cámara y bucle ---------- */
-const camPos=V3(), mira=V3();
+const camPos=V3(), mira=V3(), camUp=new THREE.Vector3(0,1,0), vista={x:0,y:0,id:null}, atras=V3(); let acro=0;
+// en la cabina, arrastrar mueve la cabeza
+$('c').addEventListener('pointerdown',e=>{ if(volando&&camModo===1&&vista.id===null){ vista.id=e.pointerId; vista.px=e.clientX; vista.py=e.clientY; $('c').setPointerCapture(e.pointerId); } });
+$('c').addEventListener('pointermove',e=>{ if(e.pointerId!==vista.id) return; vista.x=clamp(vista.x+(e.clientX-vista.px)*.0045,-1.7,1.7); vista.y=clamp(vista.y+(e.clientY-vista.py)*.0035,-.75,.8); vista.px=e.clientX; vista.py=e.clientY; });
+for(const n of ['pointerup','pointercancel']) $('c').addEventListener(n,e=>{ if(e.pointerId===vista.id) vista.id=null; });
 function moverCamara(dt){
-  nave.exterior.visible = camModo!==1; nave.cabina.visible = camModo===1;
+  const ad=camModo===1; nave.cabina.visible=nave.cab.hud.visible=ad&&!est.roto; $('horizonte').style.display=ad&&!est.roto?'none':'';
+  for(const h of nave.exterior.children) h.visible=!h.userData.rota&&(!ad||h.userData.enAla); // desde adentro se ven las alas
+  if(camara.near!==(ad?.08:1)){ camara.near=ad?.08:1; camara.updateProjectionMatrix(); }
   adel.set(0,0,-1).applyQuaternion(avion.quaternion);
   arr.set(0,1,0).applyQuaternion(avion.quaternion);
-  if(camModo===1){
-    camara.position.set(...F.ojo).applyQuaternion(avion.quaternion).add(avion.position);
-    camara.quaternion.copy(avion.quaternion);
+  est.sacude=Math.max(0,(est.sacude||0)-dt*1.6); const sa=()=>(Math.random()*2-1)*est.sacude;
+  // un golpe de g aplasta un poco la cabeza en la cabina
+  if(ad&&!est.roto){
+    if(vista.id===null){ const k=Math.exp(-dt*3); vista.x*=k; vista.y*=k; }
+    camara.position.set(F.ojo[0]+sa()*.02,F.ojo[1]-clamp((est.suelo?0:est.n-1)*.006,-.03,.05)+sa()*.02,F.ojo[2]).applyQuaternion(avion.quaternion).add(avion.position);
+    camara.quaternion.copy(avion.quaternion).multiply(dq.setFromEuler(new THREE.Euler(vista.y-.1,vista.x,0,'YXZ')));
   }else{
-    const dist=F.cam[0]*(camModo===0?1:3.2), alto=F.cam[1]*(camModo===0?1:4.4);
-    const plano_=V3().set(adel.x,adel.y*.6,adel.z).normalize();
-    mira.copy(avion.position).addScaledVector(plano_,-dist); mira.y+=alto;
+    // en un loop la cámara gira con el avión en vez de quedar mirando el horizonte
+    const meta=Math.abs(adel.y)>.62?1:acro>.5&&(arr.y<.5||Math.abs(adel.y)>.45)?1:0; acro+=(meta-acro)*(1-Math.exp(-dt*(meta?5:2.2)));
+    const dist=F.cam[0]*(camModo!==2?1:3.2), alto=F.cam[1]*(camModo!==2?1:4.4);
+    const plano_=V3().set(adel.x,adel.y*.6,adel.z).normalize().lerp(adel,acro).normalize();
+    camUp.lerp(atras.set(0,1,0).lerp(arr,.25).lerp(arr,acro).normalize(),1-Math.exp(-dt*9)).normalize();
+    mira.copy(avion.position).addScaledVector(plano_,-dist).addScaledVector(atras.set(0,1,0).lerp(arr,acro),alto);
     camPos.lerp(mira, 1-Math.exp(-dt*7));
     // no atrasarse de más a alta velocidad
     if(camPos.distanceTo(mira)>dist*.35) camPos.sub(mira).setLength(dist*.35).add(mira);
     camPos.y=Math.max(camPos.y,3.5);
-    camara.position.copy(camPos);
-    camara.up.set(0,1,0).lerp(arr,.25).normalize();
+    camara.position.copy(camPos).add(atras.set(sa(),sa(),sa()).multiplyScalar(dist*.012));
+    camara.up.copy(camUp);
     camara.lookAt(mira.copy(avion.position).addScaledVector(adel,F.cam[0]*.7));
   }
+  avion.updateMatrixWorld(); visor.matrix.copy(avion.matrixWorld); visor.matrixWorldNeedsUpdate=true;
 }
 
-let ultimo=performance.now(), tHud=0;
+let ultimo=performance.now(), tHud=0, tCab=0, flexAct=0;
 function cuadro(ahora){
   const dtReal=(ahora-ultimo)/1000, dt=clamp(dtReal,0,.05); ultimo=ahora;
   if(volando){
     const c=leerControles(dt);
     for(let i=0;i<4;i++) fisica(dt/4,c);
+    for(let i=0;i<2;i++) rotura.paso(dt/2);
+    flexAct+=((est.suelo||est.roto?est.suelo?-.7:0:clamp(est.n-1,-3,12)+(est.tension>.88?(Math.random()-.5)*1.2:0))*F.flexion-flexAct)*Math.min(1,dt*9); rotura.dobla(nave,flexAct);
     for(const b of barcos){
       const x=b.g.position.x+Math.cos(b.g.rotation.y)*b.v*dt, z=b.g.position.z-Math.sin(b.g.rotation.y)*b.v*dt;
       if(alturaSuelo(x+Math.cos(b.g.rotation.y)*25,z-Math.sin(b.g.rotation.y)*25)===null && x<14000 && Math.abs(z)<22000) b.g.position.set(x,0,z);
@@ -922,6 +979,9 @@ function cuadro(ahora){
     if(est.perdida && avisoT<=0 && !est.roto) aviso('¡PÉRDIDA! Bajá la nariz y dale potencia',.2);
     moverCamara(dt);
     if((tHud-=dt)<=0){ hud(); tHud=.05; }
+    if(camModo===1&&!est.roto){ euler.setFromQuaternion(avion.quaternion); nave.cab.mandos(c,est.gas,dt); nave.cab.luz(U.uExp.value,U.uNoche.value);
+      if((tCab-=dt)<=0){ tCab=op.graficos==='baja'?.12:.06; adel.set(0,0,-1).applyQuaternion(avion.quaternion); qInv.copy(avion.quaternion).invert(); vb.copy(est.v).applyQuaternion(qInv); const V=est.v.length();
+        nave.cab.dibujar({v:V*3.6,mach:V/340,alt:Math.max(0,avion.position.y-F.tren-ALTO_TIERRA),vs:est.v.y,rumbo:(Math.atan2(adel.x,-adel.z)*180/Math.PI+360)%360,cab:euler.x,incl:-euler.z,gas:est.gas,motor:est.motor,n:est.suelo?1:est.n,alfa:V>3?Math.atan2(-vb.y,-vb.z):0,beta:V>3?Math.atan2(vb.x,-vb.z):0,dano:est.dano,alaI:est.alaI,alaD:est.alaD,perdida:est.perdida,tension:est.tension||0,suelo:est.suelo,freno:c.freno,vs1:F.vs*3.6,vne:F.vne*3.6,t:ahora/1000}); } }
   }else if(!empezado){
     // paseo de cámara detrás del menú
     const a=ahora*.00005;
@@ -932,9 +992,9 @@ function cuadro(ahora){
   if(nave.helice) nave.helice.rotation.z+=dt*(volando?8+est.gas*50:0);
   nave.giros.forEach(g=>g.rotation.z+=dt*(volando?6+est.gas*30:0));
   nave.discos.forEach(d=>{ d.rotation.z-=dt*(volando?3+est.gas*5:0); d.material.opacity=clamp(.25+est.gas,0,.8); });
-  if(nave.tren) nave.tren.visible=est.suelo||(avion.position.y<140&&est.v.length()<F.vref*1.7); // el tren se guarda solo
+  if(nave.tren) nave.tren.visible=camModo!==1&&(est.suelo||(avion.position.y<140&&est.v.length()<F.vref*1.7)); // el tren se guarda solo
   { const k=clamp((est.gas-.72)/.28,0,1), e=1/U.uExp.value, t=(1.5+est.gas*7)*e; luces.lT.color.setRGB(t,t*.35,t*.1); luces.lP.color.setScalar(k*9*e);
-    nave.fuego.forEach(f=>{ f.visible=k>0; f.scale.set(1,1,.45+k*.6+Math.random()*.07); }); } // posquemador
+    nave.fuego.forEach(f=>{ f.visible=k>0&&!f.userData.rota&&camModo!==1; f.scale.set(1,1,.45+k*.6+Math.random()*.07); }); } // posquemador
   { const f=(ahora%1300)<70?26:.5; luces.lE.color.setRGB(f,f,f).multiplyScalar(1/U.uExp.value); }
   const cerca=(l,d)=>{ for(const b of l){ const c=b.boundingSphere; b.visible=Math.hypot(c.center.x-camara.position.x,c.center.y-camara.position.y,c.center.z-camara.position.z)<d+c.radius*.5; } };
   actualizarCiudad(camara.position,2); detallar(3); cerca(palmares,calidad.palmas);
@@ -949,7 +1009,7 @@ function cuadro(ahora){
 for(let i=0;i<60&&actualizarCiudad(new THREE.Vector3(INICIO[0],50,INICIO[1]),4);i++); // lo que rodea a la pista, listo de entrada
 if(calidad.cerca>0) detallar(900);
 marcar(); aplicarHora(); gfx.blur(op.desenfoque==='si'); reiniciar(); $('aviso').textContent=''; avisoT=0;
-window.__sim={solEn,ponerHora,lista:listaCuadros,detallar,reiniciar,get F(){return F},set cam(v){camModo=v},actualizarCiudad,camara,avion,est,op,AROS,gfx,parts,renderer,explotar,festejo};
+window.__sim={romperAla,rotura,vista,fisica,solEn,ponerHora,lista:listaCuadros,detallar,reiniciar,get F(){return F},set cam(v){camModo=v},actualizarCiudad,camara,avion,est,op,AROS,gfx,parts,renderer,explotar,festejo};
 requestAnimationFrame(cuadro);
 </script>
 </body>
