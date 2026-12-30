@@ -285,7 +285,7 @@ for(let p=0;p<VIAS.length;){
 }
 VIAS=null;
 const claseSuelo=(x,z)=>{ const u=Math.floor((x-MX0)/10), v=Math.floor((z-MZ0)/10); return u<0||v<0||u>=AN||v>=AL?0:mascara[v*AN+u]; };
-const matCalles=materialCalle(U), geoArbol=geometriaArbol(), matArbol=materialArbol(U);
+const matCalles=materialCalle(U), geoArbol=geometriaArbol(), geoArbolLejos=geometriaArbol(true), matArbol=materialArbol(U);
 function mallaVias(c){
   const P=[],N=[],T=[],V=[];
   for(let i=0;i<c.vias.length;i+=6){
@@ -330,21 +330,28 @@ function armarArboles(c){
   const ok=l.filter(([x,z])=>{ const k=claseSuelo(x,z); if(k<80||k>125||k===100||k===110) return false; if(Math.hypot(x-INICIO[0]-1900,z-INICIO[1])<2600&&k===90) return false;
     return !(obstaculos.get(Math.floor(x/200)+','+Math.floor(z/200))||[]).some(o=>Math.abs((x-o.x)*o.c-(z-o.z)*o.s)<o.w+1.5&&Math.abs((x-o.x)*o.s+(z-o.z)*o.c)<o.d+1.5); });
   if(!ok.length) return [];
-  const im=new THREE.InstancedMesh(geoArbol,matArbol,ok.length);
-  ok.forEach(([x,z],i)=>{ aux.position.set(x,ALTO_TIERRA-.1,z); aux.rotation.set(0,azar()*6.28,0); const e=entre(.65,1.35); aux.scale.set(e*entre(.85,1.15),e,e); aux.updateMatrix(); im.setMatrixAt(i,aux.matrix); });
-  aux.rotation.set(0,0,0); im.computeBoundingSphere(); im.castShadow=im.receiveShadow=true; mundo.add(im); return [im];
+  // celdas de 333 m, para que la cámara descarte por partes
+  const celdas=new Map(); for(const a of ok){ const k=Math.floor(a[0]/333.4)+','+Math.floor(a[1]/333.4); celdas.get(k)?.push(a)??celdas.set(k,[a]); }
+  return [...celdas.values()].map(l=>{
+    const im=new THREE.InstancedMesh(geoArbolLejos,matArbol,l.length);
+    l.forEach(([x,z],i)=>{ aux.position.set(x,ALTO_TIERRA-.1,z); aux.rotation.set(0,azar()*6.28,0); const e=entre(.65,1.35); aux.scale.set(e*entre(.85,1.15),e,e); aux.updateMatrix(); im.setMatrixAt(i,aux.matrix); });
+    aux.rotation.set(0,0,0); im.computeBoundingSphere(); im.castShadow=im.receiveShadow=true; mundo.add(im); return im;
+  });
 }
 const listaCuadros=[...cuadrosCiudad.values()];
 function calleCercana(c){ const T=c.tramos||[]; return (x,z)=>{ let m=3600,r=null; for(let i=0;i<T.length;i+=6){ const ax=T[i+1],az=T[i+2],ux=T[i+3]-ax,uz=T[i+4]-az,k=clamp(((x-ax)*ux+(z-az)*uz)/(ux*ux+uz*uz||1),0,1),dx=ax+ux*k-x,dz=az+uz*k-z,d=dx*dx+dz*dz; if(d<m){ m=d; r=[dx,dz,(VIA[T[i]][0]+4.5)/2]; } } return r; }; }
 const vacio=c=>{ const via=calleCercana(c); return (x,z,r)=>{ const v=via(x,z); if(v&&Math.hypot(v[0],v[1])<v[2]+r) return false; const k=claseSuelo(x,z); if(k<80||k>125) return false;
   return !(obstaculos.get(Math.floor(x/200)+','+Math.floor(z/200))||[]).some(o=>Math.abs((x-o.x)*o.c-(z-o.z)*o.s)<o.w+r&&Math.abs((x-o.x)*o.s+(z-o.z)*o.c)<o.d+r); }; };
+const conoCam=new THREE.Frustum(), mCam=new THREE.Matrix4(), esfCam=new THREE.Sphere();
+function mirar(){ camara.updateMatrixWorld(); conoCam.setFromProjectionMatrix(mCam.multiplyMatrices(camara.projectionMatrix,camara.matrixWorldInverse)); }
+const enCamara=c=>{ esfCam.center.set(c.x,20,c.z); esfCam.radius=720; return conoCam.intersectsSphere(esfCam); };
 let obra=null; // cuadro que se está construyendo en detalle
 function detallar(ms){
-  const fin=performance.now()+ms;
-  for(const c of listaCuadros) if(c.mD&&c.dist>calidad.cerca+900){ mundo.remove(c.mD); c.mD.geometry.dispose(); c.mD=null; c.hecho=false; }
+  const fin=performance.now()+ms; mirar();
+  for(const c of listaCuadros) if(c.mD&&c.dist>calidad.cerca+900){ c.mD.forEach(m=>{ mundo.remove(m); m.geometry.dispose(); }); c.mD=null; c.hecho=false; }
   do{
-    if(!obra){ let m=null; for(const c of listaCuadros) if(!c.hecho&&c.mE&&c.tramos!==undefined&&c.lista.length&&c.dist<calidad.cerca&&(!m||c.dist<m.dist)) m=c; if(!m) return false; obra={c:m,g:construirDetalle(m.lista,m.x,m.z,calleCercana(m),vacio(m))}; }
-    const r=obra.g.next(); if(r.done){ const c=obra.c; c.hecho=true; obra=null; if(r.value){ c.mD=new THREE.Mesh(r.value,matDetalle); c.mD.position.set(c.x,ALTO_TIERRA,c.z); c.mD.castShadow=c.mD.receiveShadow=true; mundo.add(c.mD); } }
+    if(!obra){ let m=null; for(const c of listaCuadros) if(!c.hecho&&c.mE&&c.tramos!==undefined&&c.lista.length&&c.dist<calidad.cerca){ c.turno=c.dist+(enCamara(c)?0:700); if(!m||c.turno<m.turno) m=c; } if(!m) return false; obra={c:m,g:construirDetalle(m.lista,m.x,m.z,calleCercana(m),vacio(m))}; }
+    const r=obra.g.next(); if(r.done){ const c=obra.c; c.hecho=true; obra=null; if(r.value){ c.mD=r.value.map(g=>{ const m=new THREE.Mesh(g,matDetalle); m.position.set(c.x,ALTO_TIERRA,c.z); m.castShadow=m.receiveShadow=true; mundo.add(m); return m; }); } }
   }while(performance.now()<fin);
   return true;
 }
@@ -353,10 +360,10 @@ function actualizarCiudad(p,cupo){ // arma pocos cuadros por imagen, primero los
   const falta=[];
   for(const c of listaCuadros){
     const e=c.dist<calidad.casas, a=c.dist<calidad.arboles, v=c.dist<calidad.calles;
-    const cer=c.mD&&c.dist<calidad.cerca+500; if(c.mD) c.mD.visible=cer; c.mE?.forEach(m=>m.visible=e&&!cer); c.mA?.forEach(m=>m.visible=a); if(c.mV) c.mV.visible=v;
+    const cer=c.mD&&c.dist<calidad.cerca+500; c.mD?.forEach(m=>m.visible=cer); c.mE?.forEach(m=>m.visible=e&&!cer); c.mA?.forEach(m=>{ const s=m.boundingSphere, d=Math.hypot(s.center.x-p.x,s.center.y-p.y,s.center.z-p.z)-s.radius; m.visible=a&&d<calidad.arboles; m.geometry=d<calidad.arboles*.12?geoArbol:geoArbolLejos; }); if(c.mV) c.mV.visible=v;
     if((e&&!c.mE)||(a&&!c.mA)||(v&&c.mV===undefined)) falta.push(c);
   }
-  falta.sort((a,b)=>a.dist-b.dist);
+  mirar(); for(const c of falta) c.turno=c.dist+(enCamara(c)?0:700); falta.sort((a,b)=>a.turno-b.turno);
   for(const c of falta.slice(0,cupo)){
     if(c.mV===undefined) c.mV=mallaVias(c);
     if(!c.mE&&c.dist<calidad.casas) c.mE=armarEdificios(c);
@@ -423,9 +430,9 @@ for(const [c,h] of MAPA.terminales){
 }
 { const [x,z]=ll(25.7966,-80.2830); caja(x,ALTO_TIERRA,z,14,60,14,matBlanco); caja(x,62,z,28,12,28,mat(0x2a4c66)); registrar(x,z,28,28,74); }
 
-/* Palmeras, en cuadros de 2 km */
+/* Palmeras, en cuadros de 600 m */
 const cuadrosPalma=new Map();
-for(const [x,z] of MAPA.palmas){ const k=Math.floor(x/2000)+','+Math.floor(z/2000); if(!cuadrosPalma.has(k)) cuadrosPalma.set(k,[]); cuadrosPalma.get(k).push([x,z]); }
+for(const [x,z] of MAPA.palmas){ const k=Math.floor(x/600)+','+Math.floor(z/600); if(!cuadrosPalma.has(k)) cuadrosPalma.set(k,[]); cuadrosPalma.get(k).push([x,z]); }
 const geoPalma=geometriaPalmera(), matPalma=materialPalmera(U);
 const palmares=[...cuadrosPalma.values()].map(l=>{
   const im=new THREE.InstancedMesh(geoPalma,matPalma,l.length);

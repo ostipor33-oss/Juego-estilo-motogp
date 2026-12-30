@@ -79,7 +79,12 @@ class Malla{
     this.cara([p(-a,y-g,b,-a,b),p(-a,y-g,-b,-a,-b),p(a,y-g,-b,a,-b),p(a,y-g,b,a,b)],K.madera,CREMA); // alero visto de abajo
     const cu=.13; this.cara([p(-r,yr-.06,cu*1.6,-r,0),p(r,yr-.06,cu*1.6,r,0),p(r,yr+cu,0,r,.3),p(-r,yr+cu,0,-r,.3)],K.concreto,col); this.cara([p(r,yr-.06,-cu*1.6,r,0),p(-r,yr-.06,-cu*1.6,-r,0),p(-r,yr+cu,0,-r,.3),p(r,yr+cu,0,r,.3)],K.concreto,col);
   }
-  geometria(){ const g=new THREE.BufferGeometry(),n=this.n,at=(k,a,t,no=false)=>g.setAttribute(k,new THREE.BufferAttribute(a.slice(0,n*t),t,no)); at('position',this.P,3); at('normal',this.N,4,true); at('uv',this.U,2); at('tinte',this.T,4,true); at('celda',this.C,2); at('semilla',this.S,1); g.setIndex(n>65535?new THREE.BufferAttribute(new Uint32Array(this.I),1):new THREE.BufferAttribute(new Uint16Array(this.I),1)); g.computeBoundingSphere(); return g; }
+  geometria(){ const g=new THREE.BufferGeometry(),n=this.n,at=(k,a,t,no=false)=>g.setAttribute(k,new THREE.BufferAttribute(a.slice(0,n*t),t,no)); at('position',this.P,3); at('normal',this.N,4,true); at('uv',this.U,2); at('tinte',this.T,4,true); at('celda',this.C,2); at('semilla',this.S,1); g.setIndex(n>65535?new THREE.BufferAttribute(new Uint32Array(this.I),1):new THREE.BufferAttribute(new Uint16Array(this.I),1)); return g; }
+  celdas(cortes){ // comparten los datos; cambia el tramo que dibuja cada una
+    const base=this.geometria(), P=base.attributes.position.array, r=[];
+    for(let i=0;i<cortes.length-1;i++){ const [i0,v0]=cortes[i],[i1,v1]=cortes[i+1]; if(i1===i0) continue; const g=new THREE.BufferGeometry(); for(const k in base.attributes) g.setAttribute(k,base.attributes[k]); g.setIndex(base.index); g.setDrawRange(i0,i1-i0);
+      const c=new THREE.Box3(), p=new THREE.Vector3(); for(let v=v0;v<v1;v++) c.expandByPoint(p.fromArray(P,v*3)); g.boundingBox=c; g.boundingSphere=c.getBoundingSphere(new THREE.Sphere()); r.push(g); }
+    return r; }
 }
 // colores guardados como raíz del valor lineal: 8 bits rinden más en los oscuros
 const cq=(r,g,b)=>[r,g,b].map(v=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v)))));
@@ -160,9 +165,10 @@ function edificio(m,[,,w,d,,h,colr,te,,capa,filas],R,frente,largo){
 }
 // se construye de a poco: cada "yield" devuelve el control para no trabar la imagen
 export function* construirDetalle(lista,cx,cz,via,libre){
-  const m=new Malla(); let k=0;
-  for(const e of lista){ const [x,z,w,d,ang]=e, a=ang*Math.PI/180; let s=(Math.imul(Math.round(x*3)+70001,73856093)^Math.imul(Math.round(z*3)+90001,19349663))>>>0; const R=()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }; R(); R();
+  // en celdas de 250 m: cada una es una malla con sus propios límites y la cámara descarta las que no ve
+  const m=new Malla(), celda=e=>Math.min(3,Math.max(0,Math.floor((e[0]-cx)/250+2)))*4+Math.min(3,Math.max(0,Math.floor((e[1]-cz)/250+2))), cortes=[]; let k=0, ant=-1;
+  for(const e of [...lista].sort((a,b)=>celda(a)-celda(b))){ const ce=celda(e); if(ce!==ant){ cortes.push([m.I.length,m.n]); ant=ce; } const [x,z,w,d,ang]=e, a=ang*Math.PI/180; let s=(Math.imul(Math.round(x*3)+70001,73856093)^Math.imul(Math.round(z*3)+90001,19349663))>>>0; const R=()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }; R(); R();
     m.en(x-cx,z-cz,a,R()); const v=via(x,z), c=m.c, q=m.s, lx=v?v[0]*c-v[1]*q:0, lz=v?v[0]*q+v[1]*c:1, ex=Math.abs(lx)-w/2, ez=Math.abs(lz)-d/2, enX=ex>ez, frente=enX?[Math.sign(lx)||1,0]:[0,Math.sign(lz)||1], largo=v?Math.min(16,Math.max(0,(enX?ex:ez)-v[2])):0;
     (e[8]?edificio:casa)(m,e,R,frente,largo,(px,pz,r)=>libre(px+cx,pz+cz,r)); if(++k%6===0) yield; }
-  yield; return m.n?m.geometria():null;
+  cortes.push([m.I.length,m.n]); yield; return m.n?m.celdas(cortes):null;
 }

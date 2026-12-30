@@ -101,11 +101,12 @@ export function materialPalmera(U){
 }
 
 /* ---------- Árbol de copa ancha ---------- */
-export function geometriaArbol(){
+export function geometriaArbol(lejos=false){ // de lejos alcanza con una copa de pocas caras
   const p=[],c=[],n=[];
-  const bola=(cx,cy,cz,r,ry,k)=>{ const g=new THREE.IcosahedronGeometry(1,1), q=g.attributes.position;
+  const bola=(cx,cy,cz,r,ry,k)=>{ const g=new THREE.IcosahedronGeometry(1,lejos?0:1), q=g.attributes.position;
     for(let i=0;i<q.count;i++){ const x=q.getX(i),y=q.getY(i),z=q.getZ(i),b=1+.16*Math.sin(x*5+k*3)*Math.cos(z*6+k)+.1*Math.sin(y*9+k); p.push(cx+x*r*b,cy+y*ry*b,cz+z*r*b); n.push(x*.8,y*.8+.35,z*.8); const s=.45+.55*(y*.5+.5); c.push(.085*s*(1+.25*Math.sin(k*2)),.155*s,.035*s); } };
-  bola(0,5.3,0,2.4,1.9,1); bola(1.8,4.5,.9,1.8,1.4,2); bola(-1.5,4.6,-1.3,1.9,1.5,3); bola(-1,4.3,1.7,1.6,1.25,4); bola(1.1,4.9,-1.8,1.5,1.2,5);
+  if(lejos){ bola(0,5.1,0,2.9,2.1,1); bola(1.6,4.6,-.6,2.1,1.6,2); bola(-1.3,4.5,.7,2.2,1.6,3); }
+  else{ bola(0,5.3,0,2.4,1.9,1); bola(1.8,4.5,.9,1.8,1.4,2); bola(-1.5,4.6,-1.3,1.9,1.5,3); bola(-1,4.3,1.7,1.6,1.25,4); bola(1.1,4.9,-1.8,1.5,1.2,5); }
   for(let j=0;j<4;j++){ const a=j*1.5708,b=a+1.5708,P=(t,r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r],q=[P(b,.28,0),P(a,.28,0),P(b,.18,4),P(a,.28,0),P(a,.18,4),P(b,.18,4)]; q.forEach(v=>{ p.push(...v); n.push(v[0]*3,0,v[2]*3); c.push(.11,.08,.055); }); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); return g;
 }
