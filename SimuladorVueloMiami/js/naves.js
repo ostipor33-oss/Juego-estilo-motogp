@@ -1,6 +1,6 @@
 // Aeronaves: modelos procedurales y datos de vuelo
 import * as THREE from 'three';
-import {lienzo, loft} from './geometria.js';
+import {lienzo, loft, normalDesde} from './geometria.js';
 
 // masa kg · ala m² · empuje N · cd0 arrastre · vr rotación m/s · vs pérdida m/s · v0 salida en el aire · g máximo · rolido rad/s · tope de inclinación
 export const NAVES={
@@ -42,7 +42,7 @@ export function crearJet(tipo,mat,luces){
     const tx=lienzo(1024,512,g=>{ g.fillStyle=base; g.fillRect(0,0,1024,512); g.fillStyle=osc; if(!sr) g.fillRect(300,0,724,90),g.fillRect(300,422,724,90); for(let i=0;i<500;i++){ g.fillStyle=`rgba(${sr?70:30},${sr?70:35},${sr?74:40},.06)`; g.fillRect(Math.random()*1024,Math.random()*512,10+Math.random()*60,3+Math.random()*16); }
       g.strokeStyle=sr?'rgba(90,92,98,.35)':'rgba(35,42,48,.45)'; g.lineWidth=1; for(let x=60;x<1024;x+=74){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,512); g.stroke(); } for(const y of [64,150,362,448]){ g.beginPath(); g.moveTo(0,y); g.lineTo(1024,y); g.stroke(); }
       g.font='bold 26px system-ui'; g.fillStyle=sr?'#b03a34':'#3b444a'; g.fillText('305',250,140); g.save(); g.translate(250+44,512-140); g.scale(-1,-1); g.fillText('305',0,0); g.restore(); });
-    const mF=pint(0xffffff,sr?.55:.42,{map:tx,metalness:.25}), mW=pint(sr?0x1a1b1e:0x858e95,sr?.55:.45,{metalness:.25}), mT=pint(sr?0x1a1b1e:0x7b848b,.45,{metalness:.25}), franja=pint(sr?0x8c2a26:0x0f8f8a,.4);
+    const rel=lienzo(1024,512,g=>{ g.fillStyle='#fff'; g.fillRect(0,0,1024,512); g.fillStyle='#e4e4e4'; for(let i=0;i<60;i++) g.fillRect(Math.random()*1024,Math.random()*512,30+Math.random()*50,16+Math.random()*30); g.strokeStyle='#555'; g.lineWidth=2; for(let x=60;x<1024;x+=74){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,512); g.stroke(); } for(const y of [64,150,362,448]){ g.beginPath(); g.moveTo(0,y); g.lineTo(1024,y); g.stroke(); } g.fillStyle='#999'; for(let x=60;x<1024;x+=74) for(let y=4;y<512;y+=9) g.fillRect(x+5,y,2,2),g.fillRect(x-7,y,2,2); },false), nrm=normalDesde(rel.image,1.6), mF=pint(0xffffff,sr?.55:.42,{map:tx,metalness:.25,normalMap:nrm}), mW=pint(sr?0x1a1b1e:0x858e95,sr?.55:.45,{metalness:.25}), mT=pint(sr?0x1a1b1e:0x7b848b,.45,{metalness:.25}), franja=pint(sr?0x8c2a26:0x0f8f8a,.4);
     if(tipo==='f16'){
       pz(loft([[-7.8,.01,.01,-.1],[-7.1,.17,.17,-.08],[-6.1,.38,.38,-.02],[-5,.54,.55,.05],[-3.5,.64,.7,0],[-1.5,.86,.78,0],[1,.96,.74,0],[3.5,.85,.72,0],[5.4,.68,.66,0],[6.5,.56,.56,0]],28,2.3),mF);
       pz(loft([[-5.9,.03,.03,.42],[-5.1,.32,.38,.52],[-4.2,.44,.6,.58],[-3.2,.42,.54,.58],[-1.5,.12,.2,.62]],22,2),vidrio);

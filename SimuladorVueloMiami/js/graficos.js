@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 export const CALIDADES = {
-  alta:  {pr:1.5, msaa:4, nubes:.5,  pasos:48, luz:5, sombra:2048, blur:10, detalle:2, casas:5200, arboles:2000, calles:9000, palmas:3500},
-  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, arboles:1000, calles:5500, palmas:1800},
-  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, arboles:500, calles:3000, palmas:900}
+  alta:  {pr:1.5, msaa:4, nubes:.5,  pasos:48, luz:5, sombra:2048, blur:10, detalle:2, casas:5200, cerca:900,  arboles:2000, calles:9000, palmas:3500},
+  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, cerca:420,  arboles:1000, calles:5500, palmas:1800},
+  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, cerca:-1,  arboles:500, calles:3000, palmas:900}
 };
 const LEJOS = 60000;
 const E_SOL = 20;
