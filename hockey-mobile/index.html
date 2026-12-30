@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Frost Stick</title>
-<meta name="claude:search" content="Frost Stick is a physics-based ice hockey game for phones. You skate with your left thumb and swing the stick with your right thumb, playing 1v1, 2v2 or 3v3 against bots with goalies. It draws a 3D-style rink seen in first person, from behind or from high up, with menus in Spanish.">
+<meta name="claude:search" content="Frost Stick is a physics-based ice hockey game for phones. You skate with your left thumb and swing the stick with your right thumb, playing 1v1, 2v2 or 3v3 against bots with goalies, or training alone in a practice mode. It draws a 3D-style rink seen in first person, from behind or from high up, with menus in Spanish.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eef4ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -20,7 +20,7 @@
   .big{display:block;width:100%;margin-top:10px;padding:14px;font-size:18px;background:#2f7df6}
   @media (max-height:520px){
     .card{width:min(600px,94vw);padding:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:center}
-    .card h1,.card p,.card .big{grid-column:1/-1}
+    .card h1,.card p{grid-column:1/-1}
     h1{font-size:24px;margin:0}
     p{font-size:12px}
     .row{margin:3px 0}
@@ -41,7 +41,8 @@
   <div class="row" data-opt="level"><span>Bots</span><button data-v="0">Fácil</button><button data-v="1">Normal</button><button data-v="2">Difícil</button></div>
   <div class="row" data-opt="len"><span>Minutos</span><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div>
   <div class="row" data-opt="cam"><span>Cámara</span><button data-v="2">1ª persona</button><button data-v="0">Detrás</button><button data-v="1">Alta</button></div>
-  <button class="big" id="play">Jugar</button>
+  <button class="big" id="play">Jugar partido</button>
+  <button class="big" id="train">Práctica</button>
 </div></div>
 
 <div class="screen" id="pause" hidden><div class="card">
@@ -82,6 +83,7 @@ try {
 } catch (e) {}
 const firstPerson = () => opts.cam === 2;
 
+let practice = false, keeper = true;
 let players = [], me = null, puck = null, state = "menu";
 let score = [0, 0], clock = 180, overtime = false, faceoff = 0, banner = "", bannerT = 0, goalT = 0;
 
@@ -116,6 +118,10 @@ function makePlayer(team, role, slot) {
 }
 function newMatch() {
   players = [];
+  if (practice) {
+    players.push(makePlayer(0, "skater", 0));
+    if (keeper) players.push(makePlayer(1, "goalie", 0));
+  } else
   for (let t = 0; t < 2; t++) {
     for (let i = 0; i < opts.size; i++) players.push(makePlayer(t, "skater", i));
     players.push(makePlayer(t, "goalie", 0));
@@ -134,10 +140,35 @@ function resetPositions() {
     p.a = p.team ? Math.PI : 0;
     p.bx = p.x + Math.cos(p.a) * 1.3; p.by = p.y + Math.sin(p.a) * 1.3;
   }
+  if (practice) {
+    me.x = 12; me.y = 0; me.a = 0; me.bx = me.x + 1.3; me.by = .35;
+    newPuck();
+    return say("Práctica", 1.2);
+  }
   puck = { x: 0, y: 0, z: 1.4, vx: 0, vy: 0, vz: 0, trail: [] };
   faceoff = 1.4; goalT = 0;
   say("Saque", 1.2);
 }
+// practice: just you, an optional goalie, no clock, and a puck whenever you ask
+function newPuck() {
+  const x = me.x + Math.cos(me.a) * 1.7, y = me.y + Math.sin(me.a) * 1.7;
+  puck = { x, y, z: 0, vx: 0, vy: 0, vz: 0, trail: [] };
+  confine(puck, PUCK_R);
+  goalT = 0; faceoff = 0;
+}
+function toggleKeeper() {
+  keeper = !keeper;
+  players = players.filter(p => p.role !== "goalie");
+  if (keeper) {
+    const k = makePlayer(1, "goalie", 0);
+    k.x = GX - 1; k.bx = k.x - 1.1; k.by = 0;
+    players.push(k);
+  }
+}
+const practiceBoxes = () => [
+  { x: 8, y: 6, w: 92, h: 36, label: "DISCO", run: newPuck },
+  { x: 8, y: 48, w: 92, h: 36, label: keeper ? "ARQUERO: SÍ" : "ARQUERO: NO", run: toggleKeeper },
+];
 function say(text, t) { banner = text; bannerT = t; }
 
 /* ---------- input ---------- */
@@ -164,6 +195,10 @@ cv.addEventListener("pointerdown", e => {
   if (state !== "play") return;
   const x = e.clientX, y = e.clientY, pb = pauseBox();
   if (x >= pb.x && y <= pb.y + pb.h) return openPause();
+  if (practice) {
+    const box = practiceBoxes().find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (box) return box.run();
+  }
   if (e.pointerType === "mouse") { mouse = { x, y }; return; }
   mouse = null;
   cv.setPointerCapture(e.pointerId);
@@ -202,6 +237,10 @@ function releaseAll() {
 addEventListener("keydown", e => {
   keys[e.code] = true;
   if (e.code === "Escape" && state === "play") openPause();
+  if (practice && state === "play" && !e.repeat) {
+    if (e.code === "KeyR") newPuck();
+    if (e.code === "KeyG") toggleKeeper();
+  }
   if (e.code === "Space" && state === "play") e.preventDefault();
 });
 addEventListener("keyup", e => { keys[e.code] = false; });
@@ -489,12 +528,13 @@ function step(dt, controls) {
     }
   }
   // a puck nobody can reach gets a new face-off
-  stuck = hyp(puck.vx, puck.vy) < .4 ? stuck + dt : 0;
+  stuck = !practice && hyp(puck.vx, puck.vy) < .4 ? stuck + dt : 0;
   if (stuck > 6) { stuck = 0; puck.x = puck.y = 0; puck.z = 1.4; puck.vx = puck.vy = 0; say("Saque", 1); }
 }
 function scored(team) {
   score[team]++; goalT = 2.6;
-  say(team === me.team ? "¡GOL!" : "Gol rival", 2.4);
+  say(team === me.team ? "¡GOL!" : practice ? "En contra" : "Gol rival", practice ? 1.4 : 2.4);
+  if (practice) goalT = 1.4;
   tone(196, .9, "sawtooth", .2); tone(247, .9, "sawtooth", .16);
 }
 function update(dt) {
@@ -502,8 +542,11 @@ function update(dt) {
   if (faceoff > 0) faceoff -= dt;
   else if (goalT > 0) {
     goalT -= dt;
-    if (goalT <= 0) { if (overtime) return finish(); resetPositions(); }
-  } else {
+    if (goalT <= 0) {
+      if (practice) newPuck();
+      else { if (overtime) return finish(); resetPositions(); }
+    }
+  } else if (!practice) {
     clock -= dt;
     if (clock <= 0) {
       clock = 0;
@@ -735,9 +778,17 @@ function text(str, x, y, size, color, align = "center") {
 function drawHud() {
   const t = Math.ceil(clock), time = overtime ? "OT" : `${t / 60 | 0}:${String(t % 60).padStart(2, "0")}`;
   const top = 28;
-  text(String(score[0]), W / 2 - 62, top, 30, "#6aa8ff");
-  text(time, W / 2, top, 19, "#fff");
-  text(String(score[1]), W / 2 + 62, top, 30, "#ff7a73");
+  if (practice) {
+    text(`Goles: ${score[0]}`, W / 2, top, 22, "#fff");
+    for (const b of practiceBoxes()) {
+      g.fillStyle = "rgba(10,20,40,.7)"; g.fillRect(b.x, b.y, b.w, b.h);
+      text(b.label, b.x + b.w / 2, b.y + b.h / 2, 12, "#fff");
+    }
+  } else {
+    text(String(score[0]), W / 2 - 62, top, 30, "#6aa8ff");
+    text(time, W / 2, top, 19, "#fff");
+    text(String(score[1]), W / 2 + 62, top, 30, "#ff7a73");
+  }
   // stamina
   g.fillStyle = "rgba(5,10,20,.6)"; g.fillRect(W / 2 - 45, top + 18, 90, 6);
   g.fillStyle = "#ffd23f"; g.fillRect(W / 2 - 45, top + 18, 90 * me.stamina, 6);
@@ -804,7 +855,7 @@ function show(menu, pause) { $("menu").hidden = !menu; $("pause").hidden = !paus
 function openPause() {
   state = "pause"; releaseAll();
   $("ptitle").textContent = "Pausa";
-  $("pscore").textContent = `Vos ${score[0]} - ${score[1]} Bots`;
+  $("pscore").textContent = practice ? `Práctica · Goles: ${score[0]}` : `Vos ${score[0]} - ${score[1]} Bots`;
   $("resume").textContent = "Seguir";
   show(false, true);
 }
@@ -815,18 +866,19 @@ function finish() {
   $("resume").textContent = "Jugar de nuevo";
   show(false, true);
 }
-function start() {
-  audioStart(); newMatch(); state = "play"; show(false, false);
+function start(training = practice) {
+  practice = training; audioStart(); newMatch(); state = "play"; show(false, false);
   if (matchMedia("(pointer:coarse)").matches) {
     try { document.documentElement.requestFullscreen()?.catch(() => {}); } catch (e) {}
   }
 }
-$("play").addEventListener("click", start);
+$("play").addEventListener("click", () => start(false));
+$("train").addEventListener("click", () => start(true));
 $("resume").addEventListener("click", () => {
   if (state === "over") return start();
   audioStart(); state = "play"; show(false, false);
 });
-$("quit").addEventListener("click", () => { state = "menu"; show(true, false); });
+$("quit").addEventListener("click", () => { practice = false; newMatch(); state = "menu"; show(true, false); });
 
 let last = 0;
 function frame(now) {
