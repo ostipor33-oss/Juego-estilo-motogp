@@ -64,7 +64,7 @@
     <span id="lAlas">Alas</span><b id="dG">1.0 g</b>
   </div>
   <canvas id="mapa" width="360" height="360"></canvas>
-  <div id="credito">© OpenStreetMap</div>
+  <div id="credito" style="white-space:pre-line;text-align:right">© OpenStreetMap</div>
   <div id="mision" class="caja"></div>
   <div id="aviso"></div>
   <canvas id="horizonte" width="220" height="220"></canvas>
@@ -95,6 +95,7 @@
     <div class="fila" data-op="sonido"><label>Sonido</label><button data-v="si">Sí</button><button data-v="no">No</button></div>
     <div class="fila" data-op="graficos"><label>Gráficos</label><button data-v="alta">Altos</button><button data-v="media">Medios</button><button data-v="baja">Bajos</button></div>
     <div class="fila" data-op="desenfoque"><label>Desenfoque</label><button data-v="si">Sí</button><button data-v="no">No</button></div>
+    <p id="placa" class="ayuda"></p>
     <button id="volar">¡Despegar!</button>
     <button id="seguir">Seguir volando</button>
     <p class="ayuda">
@@ -853,10 +854,23 @@ document.querySelectorAll('[data-op]').forEach(f=>f.addEventListener('click',e=>
   const v=e.target.dataset.v; if(!v) return;
   op[f.dataset.op]=v; marcar(); aplicarHora();
   if(f.dataset.op==='nave'&&empezado) reiniciar();
-  if(f.dataset.op==='graficos') calidad=gfx.calidad(v);
+  if(f.dataset.op==='graficos'){ calidad=gfx.calidad(v); if(auto.bajo) auto.libre=true; auto.mal=0; } // si lo volvés a subir a mano, se respeta
   gfx.blur(op.desenfoque==='si');
   try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
 }));
+// si no llega a 24 fps durante 4 segundos, baja un escalón de gráficos solo
+const auto={mal:0,espera:3,bajo:false,libre:false};
+function cuidarFps(dt){
+  if(!volando||dt>1||auto.libre||op.graficos==='baja'){ auto.mal=0; return; }
+  if((auto.espera-=dt)>0) return;
+  auto.mal=gfx.fps>0&&gfx.fps<24?auto.mal+dt:0; if(auto.mal<4) return;
+  op.graficos=op.graficos==='alta'?'media':'baja'; calidad=gfx.calidad(op.graficos); auto.mal=0; auto.espera=5; auto.bajo=true; marcar();
+  aviso('Bajé los gráficos a '+(op.graficos==='media'?'Medios':'Bajos')+' para que vaya fluido',4); try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
+}
+{ // qué placa está usando el juego
+  const gl=renderer.getContext(), x=gl.getExtension('WEBGL_debug_renderer_info'), crudo=String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||''), n=(crudo.match(/ANGLE \([^,]*, *([^,(]+)/)?.[1]||crudo).replace(/ Direct3D.*| OpenGL.*/,'').trim();
+  $('placa').textContent=/swiftshader|llvmpipe|basic render|software/i.test(crudo)?'Atención: el navegador no está usando la placa de video, por eso va a ir lento. Activá la aceleración por hardware en su configuración y reinicialo.':n?'Placa de video en uso: '+n:'';
+}
 let pedido=0;
 function ponerHora(t){ if(minutosDe(t)===null) return; op.hora=t; marcar(); if(!pedido) pedido=requestAnimationFrame(()=>{ pedido=0; aplicarHora(); }); try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{} }
 $('horaBarra').addEventListener('input',e=>ponerHora(textoHora(+e.target.value)));
@@ -926,7 +940,7 @@ function hud(){
     m.innerHTML=`<b>${reloj(est.tiempo)}</b><br>${extra}`;
     m.style.display='block';
   }else m.style.display='none';
-  $('credito').textContent='© OpenStreetMap · '+gfx.fps+' fps';
+  $('credito').textContent='© OpenStreetMap\n'+gfx.fps+' fps · '+Math.round(gfx.escala*100)+'%';
   instrumentos(rumbo);
 }
 
@@ -1010,7 +1024,7 @@ function cuadro(ahora){
   if(volando) efectos(dt);
   parts.avanza(volando||!empezado?dt:0);
   AROS.forEach((a,i)=>{ a.m.visible=op.modo==='tour'&&i>=est.paso&&i<est.paso+3; a.m.material=i===est.paso?matAro:matAroSig; });
-  sonido(dt,volando);
+  sonido(dt,volando); cuidarFps(dtReal);
   gfx.render(volando||!empezado?dt:0, dtReal, empezado?avion.position:mira.set(300,100,200));
   requestAnimationFrame(cuadro);
 }
