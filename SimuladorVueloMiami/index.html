@@ -14,7 +14,7 @@
   #datos{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:auto auto;gap:1px 14px;font-variant-numeric:tabular-nums}
   #datos b{text-align:right;font-size:17px}
   #mapa{position:absolute;right:10px;top:10px;width:180px;height:180px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
-  #credito{position:absolute;right:12px;top:176px;font-size:9px;text-shadow:0 0 3px #000}
+  #credito{position:absolute;right:12px;top:165px;font-size:9px;text-shadow:0 0 3px #000}
   #horizonte{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:110px;height:110px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
   #mision{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;max-width:min(360px,calc(100vw - 420px));min-width:150px}
   #aviso{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:26px;font-weight:700;text-shadow:0 2px 8px #000;padding:0 16px}
@@ -38,7 +38,7 @@
   #seguir{width:100%;margin-top:8px;display:none}
   p.ayuda{opacity:.8;line-height:1.5;font-size:13px}
   @media (max-width:620px),(max-height:520px){
-    #mapa{width:110px;height:110px}#credito{top:108px}#botones{top:128px}#botones button{padding:5px 8px;font-size:12px}
+    #mapa{width:110px;height:110px}#credito{top:97px}#botones{top:128px}#botones button{padding:5px 8px;font-size:12px}
     #datos{font-size:12px}#datos b{font-size:13px}#horizonte{width:74px;height:74px}
     #mision{max-width:calc(100vw - 320px);font-size:11px;padding:4px 6px}#aviso{top:36%;font-size:19px}#palanca{transform:scale(.8);transform-origin:left bottom}
     #gas{height:140px}
@@ -253,7 +253,7 @@ const VIDRIOS=[0xbfd9e8,0xd7e6ee,0x9fc3d8,0xf2f2ee,0xe8d9c4,0xa9d6cf], CASAS=[0x
 const PASTEL=[0xffb3c7,0x9fe8dc,0xfff1a8,0xc9b8ff,0xffc49b,0xaee0ff,0xffffff];
 const elegir = a => a[Math.floor(azar()*a.length)];
 const geoCubo=new THREE.BoxGeometry(1,1,1), geosCasa=siluetas(), geoGalpon=geometriaCasa(true), matCasa=materialEdificio(U,true), matDetalle=materialEdificio(U,false), aux = new THREE.Object3D(), col = new THREE.Color();
-function instancias(lista,geo){ // versión liviana: comparte la forma y cambia medidas, colores y materiales
+function instancias(lista,geo,copia=false){ // versión liviana: comparte la forma y cambia medidas, colores y materiales
   const n=lista.length, g=new THREE.BufferGeometry(), pa=new Float32Array(n*4), te=new Float32Array(n*4), fi=new Float32Array(n);
   for(const k in geo.attributes) g.setAttribute(k,geo.attributes[k]);
   const im=new THREE.InstancedMesh(g, matCasa, n);
@@ -261,7 +261,7 @@ function instancias(lista,geo){ // versión liviana: comparte la forma y cambia 
     const rad=ang*Math.PI/180;
     aux.position.set(x,ALTO_TIERRA,z); aux.rotation.set(0,rad,0); aux.scale.set(w,h,d); aux.updateMatrix();
     im.setMatrixAt(i,aux.matrix); col.setHex(color); pa.set([col.r,col.g,col.b,capa],i*4); te.set(techo,i*4); fi[i]=filas;
-    registrar(x,z,w,d,h,rad);
+    if(!copia) registrar(x,z,w,d,h,rad);
   });
   g.setAttribute('iPared',new THREE.InstancedBufferAttribute(pa,4)); g.setAttribute('iTecho',new THREE.InstancedBufferAttribute(te,4)); g.setAttribute('iFila',new THREE.InstancedBufferAttribute(fi,1));
   aux.rotation.set(0,0,0);
@@ -327,7 +327,9 @@ function armarEdificios(c){
   }
   for(const e of planos){ const nave=e[2]*e[3]>1300&&e[5]<13; e.splice(6,1,nave?elegir([0xe8e8e4,0xc9d2d6,0xd8cdb8]):tono_(GALPONES),nave?[.6,.61,.6,CAPA.chapa]:elegir(TP),true,nave?CAPA.chapa:CAPA.revoque,nave?0:Math.max(1,Math.round(e[5]/3.4))); }
   c.lista=[...casas,...planos];
-  const r=[]; const gr={}; for(const e of casas) (gr[siluetaDe(e[11],e[12])]??=[]).push(e); for(const k in gr) r.push(instancias(gr[k],geosCasa[k])); if(planos.length) r.push(instancias(planos,geoGalpon));
+  const r=[]; const gr={}; for(const e of casas) (gr[siluetaDe(e[11],e[12])]??=[]).push(e); for(const k in gr) r.push(instancias(gr[k],geosCasa[k])); if(planos.length) r.push(c.mP=instancias(planos,geoGalpon));
+  // de lejos no se distingue la forma: todas las casas del cuadro en una sola orden de dibujo
+  c.mL=r.length-(planos.length?1:0)>1?instancias(casas,geosCasa.simple,true):null; if(c.mL){ c.mL.castShadow=c.mL.receiveShadow=true; c.mL.visible=false; }
   r.forEach(m=>{ m.castShadow=m.receiveShadow=true; }); return r;
 }
 function armarArboles(c){
@@ -369,7 +371,8 @@ function actualizarCiudad(p,cupo){ // arma pocos cuadros por imagen, primero los
   const falta=[];
   for(const c of listaCuadros){
     const e=c.dist<calidad.casas, a=c.dist<calidad.arboles, v=c.dist<calidad.calles;
-    const cer=c.mD&&c.dist<calidad.cerca+calidad.margen; c.mD?.forEach(m=>{ m.visible=cer; if(cer) m.renderOrder=orden(m.geometry.boundingSphere,p,c.x,c.z); }); c.mE?.forEach(m=>{ m.visible=e&&!cer; if(m.visible) m.renderOrder=orden(m.boundingSphere,p,0,0); }); c.mA?.forEach(m=>{ const s=m.boundingSphere, d=Math.hypot(s.center.x-p.x,s.center.y-p.y,s.center.z-p.z)-s.radius; m.visible=a&&d<calidad.arboles; m.renderOrder=orden(s,p,0,0); m.geometry=d<calidad.arboles*.12?geoArbol:geoArbolLejos; }); if(c.mV) c.mV.visible=v;
+    const cer=c.mD&&c.dist<calidad.cerca+calidad.margen; c.mD?.forEach(m=>{ m.visible=cer; if(cer) m.renderOrder=orden(m.geometry.boundingSphere,p,c.x,c.z); }); const lej=c.mL&&c.dist>900; if(c.mL){ c.mL.visible=e&&!cer&&lej; c.mL.renderOrder=orden(c.mL.boundingSphere,p,0,0); }
+    c.mE?.forEach(m=>{ m.visible=e&&!cer&&(!lej||m===c.mP); if(m.visible) m.renderOrder=orden(m.boundingSphere,p,0,0); }); c.mA?.forEach(m=>{ const s=m.boundingSphere, d=Math.hypot(s.center.x-p.x,s.center.y-p.y,s.center.z-p.z)-s.radius; m.visible=a&&d<calidad.arboles; m.renderOrder=orden(s,p,0,0); m.geometry=d<calidad.arboles*.12?geoArbol:geoArbolLejos; }); if(c.mV) c.mV.visible=v;
     if((e&&!c.mE)||(a&&!c.mA)||(v&&c.mV===undefined)) falta.push(c);
   }
   mirar(); for(const c of falta) c.turno=c.dist+(enCamara(c)?0:700); falta.sort((a,b)=>a.turno-b.turno);
@@ -505,9 +508,9 @@ AROS.forEach((a,i)=>{
 /* ---------- Hora del día ---------- */
 // elev/azim en grados; expo = exposición de la cámara; nubes = cobertura
 const HORAS={
-  dia:  {elev:52, azim:150, expo:.27, nubes:1.0},
-  tarde:{elev:8,  azim:262, expo:.95, nubes:1.04, luces:.45},
-  noche:{elev:38, azim:130, expo:9, nubes:.95, noche:1, luces:0, fuerza:.0075, tinte:[.62,.78,1.15], ciudad:[.0065,.0042,.0026]}
+  dia:  {elev:52, azim:150, expo:.27, nubes:1.13},
+  tarde:{elev:8,  azim:262, expo:.95, nubes:1.15, luces:.45},
+  noche:{elev:38, azim:130, expo:9, nubes:1.06, noche:1, luces:0, fuerza:.0075, tinte:[.62,.78,1.15], ciudad:[.0065,.0042,.0026]}
 };
 // Hora exacta: posición real del sol en Miami para el día de hoy
 const minutosDe=h=>{ const m=/^(\d\d):(\d\d)$/.exec(h||''); return m&&m[1]<24&&m[2]<60?m[1]*60+ +m[2]:null; };
@@ -524,7 +527,7 @@ function ambienteEn(min){
   if(elev<-7) return {...HORAS.noche, azim:(azim+180)%360, elev:clamp(-elev*.8,18,60)}; // de noche alumbra la luna, enfrente del sol
   const P=[[-7,9],[-4,6],[-1,2.6],[2,1.55],[8,.95],[20,.5],[40,.31],[52,.27],[90,.25]]; let i=0; while(i<P.length-2&&elev>P[i+1][0]) i++;
   const [e0,x0]=P[i],[e1,x1]=P[i+1], expo=Math.exp(Math.log(x0)+(Math.log(x1)-Math.log(x0))*clamp((elev-e0)/(e1-e0),0,1)), osc=1-paso(-6,-1), azul=(1-paso(-4,3))*(.45+.55*paso(-7,-3.5))/expo;
-  return {elev,azim,expo,nubes:1.02,noche:osc,luces:(1-osc)*(1-paso(0,14))*.8,ciudad:[.0065*osc,.0042*osc,.0026*osc],crepusculo:[.075*azul,.115*azul,.24*azul]};
+  return {elev,azim,expo,nubes:1.14,noche:osc,luces:(1-osc)*(1-paso(0,14))*.8,ciudad:[.0065*osc,.0042*osc,.0026*osc],crepusculo:[.075*azul,.115*azul,.24*azul]};
 }
 let horaPuesta='';
 function aplicarHora(){
@@ -854,18 +857,19 @@ document.querySelectorAll('[data-op]').forEach(f=>f.addEventListener('click',e=>
   const v=e.target.dataset.v; if(!v) return;
   op[f.dataset.op]=v; marcar(); aplicarHora();
   if(f.dataset.op==='nave'&&empezado) reiniciar();
-  if(f.dataset.op==='graficos'){ calidad=gfx.calidad(v); if(auto.bajo) auto.libre=true; auto.mal=0; } // si lo volvés a subir a mano, se respeta
+  if(f.dataset.op==='graficos'){ gfx.calidad(v); alcance(1); auto.mal=0; auto.espera=4; auto.dicho=false; }
   gfx.blur(op.desenfoque==='si');
   try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
 }));
-// si no llega a 24 fps durante 4 segundos, baja un escalón de gráficos solo
-const auto={mal:0,espera:3,bajo:false,libre:false};
+// si no llega a los fps buscados, acerca un poco el límite de dibujo; la calidad elegida no se toca
+const auto={mal:0,bien:0,espera:4,k:1,dicho:false}, META=esTactil?28:45;
+function alcance(k){ const q=CALIDADES[op.graficos]; auto.k=k; calidad={...q,casas:q.casas*k,cerca:q.cerca>0?q.cerca*k:-1,arboles:q.arboles*k,calles:q.calles*k,palmas:q.palmas*k}; U.uLejos.value=calidad.casas; }
 function cuidarFps(dt){
-  if(!volando||dt>1||auto.libre||op.graficos==='baja'){ auto.mal=0; return; }
-  if((auto.espera-=dt)>0) return;
-  auto.mal=gfx.fps>0&&gfx.fps<24?auto.mal+dt:0; if(auto.mal<4) return;
-  op.graficos=op.graficos==='alta'?'media':'baja'; calidad=gfx.calidad(op.graficos); auto.mal=0; auto.espera=5; auto.bajo=true; marcar();
-  aviso('Bajé los gráficos a '+(op.graficos==='media'?'Medios':'Bajos')+' para que vaya fluido',4); try{ localStorage.setItem('vueloMiami.op',JSON.stringify(op)); }catch{}
+  if(!volando||dt>1||!gfx.fps) return; if((auto.espera-=dt)>0) return;
+  auto.mal=gfx.fps<META?auto.mal+dt:0; auto.bien=gfx.fps>META+10?auto.bien+dt:0;
+  if(auto.mal>3&&auto.k>.5){ alcance(Math.max(.5,auto.k-.12)); auto.mal=0; auto.espera=1.5; }
+  else if(auto.bien>12&&auto.k<1){ alcance(Math.min(1,auto.k+.12)); auto.bien=0; auto.espera=4; }
+  else if(auto.mal>8&&gfx.fps<18&&!auto.dicho&&op.graficos!=='baja'){ auto.dicho=true; aviso('Este equipo no llega en '+(op.graficos==='alta'?'Altos':'Medios')+': si querés más fluidez, bajá los gráficos en el menú',6); }
 }
 { // qué placa está usando el juego
   const gl=renderer.getContext(), x=gl.getExtension('WEBGL_debug_renderer_info'), crudo=String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||''), n=(crudo.match(/ANGLE \([^,]*, *([^,(]+)/)?.[1]||crudo).replace(/ Direct3D.*| OpenGL.*/,'').trim();
@@ -982,7 +986,18 @@ function moverCamara(dt){
 
 const ciu={p:new THREE.Vector3(1e9,0,0),falta:true,casas:0};
 // de lejos, la sombra de las casas detalladas se hace con su versión simple
-gfx.sombra(R=>{ if(R<calidad.sombraSimple) return null; const l=listaCuadros.filter(c=>c.mD&&c.mE&&c.mD[0]?.visible); const v=k=>l.forEach(c=>{ c.mD.forEach(m=>m.visible=!k); c.mE.forEach(m=>m.visible=k); }); v(true); return ()=>v(false); });
+// y lo que no hace sombra dentro de la pantalla no se dibuja en el mapa de sombras
+gfx.sombra(R=>{
+  mirar(); const vuelta=[], pon=(m,v)=>{ if(m.visible!==v){ vuelta.push(m,m.visible); m.visible=v; } };
+  const ve=(s,x,z)=>{ if(!s) return true; esfCam.center.set(s.center.x+x,s.center.y,s.center.z+z); esfCam.radius=s.radius+60; return conoCam.intersectsSphere(esfCam); };
+  for(const c of listaCuadros){ if(!c.mE||c.dist>R*2) continue;
+    if(R>=calidad.sombraSimple&&c.mD?.[0]?.visible){ c.mD.forEach(m=>pon(m,false)); c.mE.forEach(m=>pon(m,true)); }
+    c.mD?.forEach(m=>{ if(m.visible&&!ve(m.geometry.boundingSphere,c.x,c.z)) pon(m,false); });
+    c.mE.forEach(m=>{ if(m.visible&&!ve(m.boundingSphere,0,0)) pon(m,false); });
+    c.mA?.forEach(m=>{ if(m.visible&&!ve(m.boundingSphere,0,0)) pon(m,false); });
+  }
+  return ()=>{ for(let i=vuelta.length-2;i>=0;i-=2) vuelta[i].visible=vuelta[i+1]; };
+});
 mundo.updateMatrixWorld(); for(const o of mundo.children) if(!barcos.some(b=>b.g===o)) o.traverse(quieto);
 let ultimo=performance.now(), tHud=0, tCab=0, flexAct=0;
 function cuadro(ahora){
@@ -1024,6 +1039,7 @@ function cuadro(ahora){
   if(volando) efectos(dt);
   parts.avanza(volando||!empezado?dt:0);
   AROS.forEach((a,i)=>{ a.m.visible=op.modo==='tour'&&i>=est.paso&&i<est.paso+3; a.m.material=i===est.paso?matAro:matAroSig; });
+  { const v=gfx.sol.shadow.camera.right<900; if(nave.exterior.userData.sr!==v){ nave.exterior.userData.sr=v; nave.exterior.traverse(o=>{ if(o.isMesh) o.receiveShadow=v; }); } }
   sonido(dt,volando); cuidarFps(dtReal);
   gfx.render(volando||!empezado?dt:0, dtReal, empezado?avion.position:mira.set(300,100,200));
   requestAnimationFrame(cuadro);

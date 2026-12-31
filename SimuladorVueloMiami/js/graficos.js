@@ -6,6 +6,8 @@ export const CALIDADES = {
   media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, cerca:420, margen:220, sombraSimple:420,  arboles:1000, calles:5500, palmas:1800},
   baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, cerca:-1, margen:0, sombraSimple:0,  arboles:500, calles:3000, palmas:900}
 };
+const TACTIL=matchMedia('(pointer:coarse)').matches, META=TACTIL?30:48; // en el celu alcanza con 30 fps estables: se prioriza la nitidez
+if(TACTIL) Object.assign(CALIDADES.alta,{msaa:2,sombra:1536});
 const LEJOS = 60000;
 const E_SOL = 20;
 
@@ -106,8 +108,7 @@ function crearAgua(u){
   for(let i=1;i<=NR;i++){ const r=9*(Math.pow(1.0515,i)-1)/.0515*.32*(i>NR-3?6:1); for(let j=0;j<NA;j++){ const a=j/NA*6.2831853; v.push(Math.cos(a)*r,0,Math.sin(a)*r); } }
   for(let j=0;j<NA;j++) idx.push(0,1+(j+1)%NA,1+j);
   for(let i=0;i<NR-1;i++) for(let j=0;j<NA;j++){ const a=1+i*NA+j,b=1+i*NA+(j+1)%NA,c=a+NA,d=b+NA; idx.push(a,b,c,b,d,c); }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.setIndex(idx);
-  const m=new THREE.ShaderMaterial({uniforms:u, vertexShader:`
+  const pos=new THREE.Float32BufferAttribute(v,3), m=new THREE.ShaderMaterial({uniforms:u, vertexShader:`
     #include <common>
     #include <logdepthbuf_pars_vertex>
     ${GLSL_OLAS}
@@ -157,7 +158,12 @@ function crearAgua(u){
       col=mix(col,vec3(.8)*luz,esp);
       gl_FragColor=vec4(col,1.);
     }`});
-  const agua=new THREE.Mesh(g,m); agua.frustumCulled=false; return agua;
+  // en 12 gajos: sólo se dibujan los que quedan delante de la cámara
+  const agua=new THREE.Object3D(), GA=12, por=NA/GA; for(let k=0;k<GA;k++){
+    const g=new THREE.BufferGeometry(), t=[]; g.setAttribute('position',pos);
+    for(let i=0;i<idx.length;i+=3){ const q=i/3, j=q<NA?q:((q-NA)>>1)%NA; if((j/por|0)===k) t.push(idx[i],idx[i+1],idx[i+2]); }
+    g.setIndex(t); const a=new THREE.Mesh(g,m); a.frustumCulled=false; a.renderOrder=5; a.userData.a=(k+.5)/GA*Math.PI*2; agua.add(a); }
+  return agua;
 }
 
 /* ---------- Nubes volumétricas ---------- */
@@ -261,11 +267,17 @@ export function crearGraficos(renderer, escena, camara, datos){
     fragmentShader:`#include <common>
       #include <logdepthbuf_pars_fragment>
       ${GLSL_CIELO}
-      uniform float uDisco,uNoche; varying vec3 vD;
+      precision highp sampler3D; uniform sampler3D uRuido; uniform vec3 uCam; uniform float uDisco,uNoche,uT; varying vec3 vD;
       float az(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
       void main(){
         #include <logdepthbuf_fragment>
         vec3 d=normalize(vD), c=cieloEn(d);
+        if(uDisco>0.&&d.y>.03){ // cirros: velos finos y altos, estirados por el viento
+          vec2 q=uCam.xz+d.xz/d.y*8200.+uT*22.; q=mat2(.86,.5,-.5,.86)*q; q.x*=.3; float b=texture(uRuido,vec3(q/26000.,.13)).r;
+          vec2 r=q+b*2600.; float n=texture(uRuido,vec3(r/9000.,.6)).g*.55+texture(uRuido,vec3(r/3100.,.27)).g*.45;
+          float ci=smoothstep(.42,.86,b*.75+n*.42)*(.35+.65*n)*smoothstep(.03,.24,d.y)*.62, m2=max(dot(d,uSolDir),0.);
+          c=mix(c,uSolCol*(.05+.1*pow(m2,6.))+ambiente()*1.15,ci);
+        }
         if(uDisco>0.){
           float m=dot(d,uSolDir); c+=uSolCol*smoothstep(.99985,.99993,m)*mix(60.,14.,uNoche);
           if(uNoche>0.&&d.y>0.){ vec3 g=d*190., i=floor(g); float h=az(i); vec3 f=fract(g)-.5; c+=vec3(.8,.9,1.)*step(.9955,h)*smoothstep(.32,.0,length(f))*.035*(h-.9955)*220.*smoothstep(0.,.25,d.y); }
@@ -277,7 +289,7 @@ export function crearGraficos(renderer, escena, camara, datos){
   const pmrem=new THREE.PMREMGenerator(renderer); let amb=null;
 
   const sol=new THREE.DirectionalLight(0xffffff,1); escena.add(sol,sol.target); sol.shadow.bias=-.0006; sol.shadow.normalBias=.6;
-  const agua=crearAgua(U); agua.renderOrder=5; escena.add(agua);
+  const agua=crearAgua(U); escena.add(agua);
   // sombra de las nubes: un mapa visto desde arriba en vez de calcularla en cada píxel
   const rtAmb=destino(1,1), mAmb=pase(FRAG_AMB), rtSombra=new THREE.WebGLRenderTarget(512,512,{depthBuffer:false}), RS=30000; let nS=0; U.uAmbT.value=rtAmb.texture; U.uSombraN.value=rtSombra.texture;
   const mSombra=pase(`varying vec2 vUv; uniform vec3 uSolDir,uSombraC; ${GLSL_NUBES}
@@ -360,16 +372,20 @@ export function crearGraficos(renderer, escena, camara, datos){
   }
   const pv=new THREE.Matrix4(), rot=new THREE.Matrix4(), camPrev=new THREE.Vector3(), prevPV=new THREE.Matrix4(); let listo=false;
   let nF=0,tF=0,fps=0,lento=0,rapido=0,antes=0,pausa=0;
-  let alSombrear=null; { const sm=renderer.shadowMap, base=sm.render; sm.render=function(...a){ const fin=sol.castShadow?alSombrear?.(sol.shadow.camera.right):null; base.apply(sm,a); fin?.(); }; }
+  let nSol=0, alSombrear=null; { const sm=renderer.shadowMap, base=sm.render; sm.render=function(...a){ const fin=sol.castShadow&&(sol.shadow.autoUpdate||sol.shadow.needsUpdate)?alSombrear?.(sol.shadow.camera.right):null; base.apply(sm,a); fin?.(); }; }
   const foco=new THREE.Vector3(), normal=new THREE.Matrix4();
   function render(dt,dtReal,avionPos){
     U.uT.value+=dt; camara.updateMatrixWorld(); camara.getWorldPosition(U.uCam.value); camara.getWorldDirection(U.uFw.value);
     const p=U.uCam.value; domo.position.copy(p); agua.position.set(Math.round(p.x/4)*4,0,Math.round(p.z/4)*4);
+    { const w=U.uFw.value, h=Math.atan2(w.z,w.x), t=Math.tan(camara.fov*Math.PI/360), med=Math.atan(t*Math.hypot(1,camara.aspect))+Math.PI/12, todo=Math.abs(w.y)>.55||p.y<20;
+      for(const a of agua.children){ const d=Math.abs(Math.atan2(Math.sin(a.userData.a-h),Math.cos(a.userData.a-h))); a.visible=todo?Math.abs(w.y)>.55||d<med+.5:d<med/Math.max(.6,Math.sqrt(1-w.y*w.y)); } }
     rot.extractRotation(camara.matrixWorld).invert(); pv.multiplyMatrices(camara.projectionMatrix,rot); U.uInvPV.value.copy(pv).invert();
     if(sol.castShadow){ // la sombra sigue al avión; más alto = más zona
       const R=[180,420,900,1700][avionPos.y<60?0:avionPos.y<220?1:avionPos.y<600?2:3], c=sol.shadow.camera, tx=2*R/q.sombra*8;
       foco.copy(avionPos).addScaledVector(U.uFw.value,R*.55); foco.y=0; foco.set(Math.round(foco.x/tx)*tx,0,Math.round(foco.z/tx)*tx);
       sol.target.position.copy(foco); sol.position.copy(foco).addScaledVector(U.uSolDir.value,5000);
+      { // volando alto las sombras del suelo no cambian: se rehacen una de cada tres imágenes
+        const s=sol.shadow; s.autoUpdate=R<900; if(R>=900&&(nSol--<=0||c.right!==R||!s.map)){ nSol=2; s.needsUpdate=true; } }
       if(c.right!==R){ c.left=c.bottom=-R; c.right=c.top=R; c.near=100; c.far=9000; c.updateProjectionMatrix(); sol.shadow.normalBias=R/300; }
     }else sol.position.copy(p).addScaledVector(U.uSolDir.value,5000), sol.target.position.copy(p);
     if(U.uNoche.value<1&&(nS--<=0||Math.hypot(p.x-U.uSombraC.value.x,p.z-U.uSombraC.value.y)>3000)){ nS=8; const t=RS/256; U.uSombraC.value.set(Math.round(p.x/t)*t,Math.round(p.z/t)*t,RS); dibujar(mSombra,rtSombra); }
@@ -395,9 +411,9 @@ export function crearGraficos(renderer, escena, camara, datos){
     mFinal.uniforms.tC.value=act.texture; mFinal.uniforms.tB.value=mips[0].texture; dibujar(mFinal,null);
     // resolución dinámica: si el equipo no llega, baja; si sobra, sube
     if(dtReal<.5){ nF++; tF+=dtReal; }
-    if(tF>=1){ fps=nF/tF; nF=tF=0; if(pausa>0) pausa--; else if(fps<48){ rapido=0; if(++lento>=2){ lento=0;
+    if(tF>=1){ fps=nF/tF; nF=tF=0; if(pausa>0) pausa--; else if(fps<META){ rapido=0; if(++lento>=2){ lento=0;
         if(antes&&fps<antes*1.05){ escala=Math.min(1,escala/.85); antes=0; pausa=25; crearDestinos(); } // achicar no ayudó: el límite es otro, vuelve la nitidez
-        else if(escala>.5){ antes=fps; escala=Math.max(.5,escala*.85); crearDestinos(); } } } else { lento=antes=0; if(fps>57&&escala<1){ if(++rapido>=12){ escala=Math.min(1,escala*1.1); rapido=0; crearDestinos(); } } } }
+        else if(escala>.5){ antes=fps; escala=Math.max(.5,escala*.85); crearDestinos(); } } } else { lento=antes=0; if(fps>META+9&&escala<1){ if(++rapido>=12){ escala=Math.min(1,escala*1.1); rapido=0; crearDestinos(); } } } }
   }
   return {U, sombra:f=>alSombrear=f, sol, escPart, calidad, hora, render, tamano, blur:v=>conBlur=v, radio:v=>uBlur.uRad.value=v, get fps(){return Math.round(fps);}, get escala(){return escala;}};
 }
