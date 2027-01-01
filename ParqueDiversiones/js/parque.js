@@ -155,7 +155,7 @@ const frente = () => J.o.t === 'vuelta' && !J.afuera ? (J.as & 1 ? -1.75 : 1.75)
 const mira = { yaw: 0, pit: 0, q: 0 }, teclas = {}, joy = { x: 0, y: 0 };
 function fundido(f) { if ($('negro').classList.contains('si')) return; $('negro').classList.add('si'); setTimeout(() => { f(); $('negro').classList.remove('si'); }, 290); }
 // corre la imagen para que el panel del editor no tape la pista
-function encuadre() { if (modo !== 'riel') return cam.clearViewOffset(); ancho <= 700 ? cam.setViewOffset(ancho, alto, 0, alto * .2, ancho, alto) : cam.setViewOffset(ancho, alto, 175, 0, ancho, alto); }
+function encuadre() { if (modo !== 'riel') return cam.clearViewOffset(); ancho <= 700 ? cam.setViewOffset(ancho, alto, 0, alto * .14, ancho, alto) : cam.setViewOffset(ancho, alto, 175, 0, ancho, alto); }
 function ponerModo(m) { modo = m; encuadre(); document.body.className = m; $('paseo').hidden = m !== 'caminar' && !(m === 'subido' && J && J.o.api.manejable); $('bSalirPaseo').hidden = m !== 'caminar'; $('bSubirA').hidden = true; $('viaje').hidden = m !== 'subido'; $('riel').hidden = m !== 'riel'; $('menu').hidden = true; $('aviso').className = ''; rejilla.visible = false; joy.x = joy.y = 0; if (m !== 'constr') { soltar(); cerrarFicha(); } }
 function subir(o) {
   if (o.api.pista && !o.api.pista.cerrada) return; Son.iniciar();
