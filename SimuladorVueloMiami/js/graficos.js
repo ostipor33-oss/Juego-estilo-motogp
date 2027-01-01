@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 
 export const CALIDADES = {
-  alta:  {pr:1.25, msaa:4, nubes:.4, pasos:40, luz:4, sombra:2048, blur:8, detalle:2, casas:4200, cerca:650, margen:250, sombraSimple:420,  arboles:2000, calles:9000, palmas:3500},
-  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, cerca:420, margen:220, sombraSimple:420,  arboles:1000, calles:5500, palmas:1800},
-  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, cerca:-1, margen:0, sombraSimple:0,  arboles:500, calles:3000, palmas:900}
+  alta:  {pr:1.25, msaa:4, nubes:.4, pasos:40, luz:4, sombra:2048, blur:8, detalle:2, casas:4200, cerca:520,  arboles:2000, calles:9000, palmas:3500},
+  media: {pr:1.0, msaa:2, nubes:.36, pasos:28, luz:3, sombra:1024, blur:6,  detalle:1, casas:2800, cerca:330,  arboles:1000, calles:5500, palmas:1800},
+  baja:  {pr:.75, msaa:0, nubes:.25, pasos:16, luz:2, sombra:0,    blur:0,  detalle:0, casas:1700, cerca:-1,  arboles:500, calles:3000, palmas:900}
 };
 const TACTIL=matchMedia('(pointer:coarse)').matches, META=TACTIL?30:48; // en el celu alcanza con 30 fps estables: se prioriza la nitidez
-if(TACTIL) Object.assign(CALIDADES.alta,{msaa:2,sombra:1536});
+if(TACTIL) Object.assign(CALIDADES.alta,{msaa:2,sombra:1536,cerca:420});
 const LEJOS = 60000;
 const E_SOL = 20;
 

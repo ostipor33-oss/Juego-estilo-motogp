@@ -32,7 +32,7 @@ export function texturasPBR(N){
   const h=new Float32Array(N*N), b8=v=>v<0?0:v>255?255:v;
   C.forEach((f,l)=>{ const o=l*N*N*4; for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){ const r=f(i,x/N,y/N),k=o+i*4; h[i]=r[0]; A[k]=b8(r[1]*255); A[k+1]=b8(r[2]*255); A[k+2]=b8(r[3]*255); A[k+3]=b8(r[0]*80); B[k+2]=b8(r[4]*255); B[k+3]=b8(r[5]*255); }
     const e=N/512*150; for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){ const k=o+i*4; B[k]=b8(128+(h[y*N+((x-1)&M)]-h[y*N+((x+1)&M)])*e); B[k+1]=b8(128+(h[((y-1)&M)*N+x]-h[((y+1)&M)*N+x])*e); } });
-  return [A,B].map(d=>{ const t=new THREE.DataArrayTexture(d,N,N,L); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=8; t.needsUpdate=true; return t; });
+  return [A,B].map(d=>{ const t=new THREE.DataArrayTexture(d,N,N,L); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=matchMedia('(pointer:coarse)').matches?4:8; t.needsUpdate=true; return t; });
 }
 export const GLSL_PBR=`uniform sampler2DArray uPA,uPB;
   float metros(float c){ return ${METROS.slice(0,-1).map((m,i)=>`c<${i}.5?${m.toFixed(2)}:`).join('')}${METROS.at(-1).toFixed(2)}; }

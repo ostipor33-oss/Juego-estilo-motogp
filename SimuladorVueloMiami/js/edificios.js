@@ -23,7 +23,16 @@ export function materialEdificio(U,simple){
       float caj(vec2 p,vec2 h,vec2 a){ vec2 d=smoothstep(h+a,h-a,abs(p)); return d.x*d.y; }`)
     .replace('#include <color_fragment>',`
       float cap0=floor(vCa+.5), capa=cap0>15.?0.:cap0, pared=step(.01,vCel.x); vec2 mt=pared>.5?vQ*vCel:vQ, aam=fwidth(mt)+1e-4; float es=metros(capa);
-      vec4 pA=texture(uPA,vec3(mt/es,capa)), pB=texture(uPB,vec3(mt/es,capa)); float macro=texture2D(uDet,mt/23.+vSe).b;
+      vec4 pA=texture(uPA,vec3(mt/es,capa)); float macro=texture2D(uDet,mt/23.+vSe).b;
+      #ifdef LEJOS
+      // casas lejanas: sin relieve, sin vidrio hundido ni marcos, que a esa distancia no se ven
+      vec3 colr=vTin*pA.rgb*1.3*(.84+.3*macro); float rug=.85, ao=.9, met=capa==7.?.55:0., luzV=0.;
+      if(pared>.5){
+        ao*=mix(.62,1.,smoothstep(0.,1.1,mt.y)); vec2 ce=floor(vQ), pm=(fract(vQ)-.5)*vCel, hw=vec2(min(1.05,vCel.x*.3),min(.72,vCel.y*.24)); pm.y-=.08; float r=azE(ce+vSe*91.), lej=smoothstep(.22,.7,max(fwidth(vQ.x),fwidth(vQ.y)));
+        float vid=mix(caj(pm,hw,aam*.6),.3,lej)*.85, cort=step(.45,r)*(1.-.5*fract(r*7.3));
+        colr=mix(colr,mix(vec3(.018,.028,.034),vec3(.32,.3,.26),cort*.6),vid); rug=mix(rug,.05,vid); luzV=vid*step(.52,fract(r*5.7+vSe))*(.6+.8*fract(r*13.)); }
+      #else
+      vec4 pB=texture(uPB,vec3(mt/es,capa));
       vec3 nG=normalize(vNormal), q1=dFdx(-vViewPosition), q2=dFdy(-vViewPosition); vec2 s1=dFdx(mt), s2=dFdy(mt); float dt=s1.x*s2.y-s2.x*s1.y; dt=dt<0.?-1.:1.;
       vec3 tT=normalize((q1*s2.y-q2*s1.y)*dt+1e-9), tB=normalize((q2*s1.x-q1*s2.x)*dt+1e-9);
       vec3 colr=vTin*pA.rgb*1.3*(.84+.3*macro); float rug=pB.b, ao=pB.a, met=capa==7.?.55:0., vid=0., luzV=0.; vec2 nxy=(pB.rg-.5)*1.7;
@@ -40,10 +49,13 @@ export function materialEdificio(U,simple){
         vec3 vidrio=mix(vec3(.018,.028,.034),mix(vec3(.34,.32,.28),vec3(.2,.17,.13),step(.8,r))*(.8+.2*step(.5,fract(pg.y*14.))),cort*.75);
         colr=mix(colr,mix(vec3(.62)*(.55+.45*vi),vidrio,vi),hueco); vid=hueco*vi; ao=mix(ao,mix(.5,1.,vi),hueco); rug=mix(rug,mix(.6,.05,vid),hueco); nxy*=1.-max(hueco,marco*.7);
         luzV=vid*step(.52,fract(r*5.7+vSe))*(.6+.8*fract(r*13.)); }
-      if(cap0>15.){ colr=vTin*(cap0<20.5?.85+.3*macro:1.); rug=cap0<20.5?.04:cap0<21.5?.12:.22; ao=1.; nxy=cap0<20.5?(texture2D(uDet,mt/2.7).rg-.5)*.12:vec2(0.); if(cap0>20.5) colr*=1.-.0*macro; }
+      if(cap0>15.){ colr=vTin*(cap0<20.5?.85+.3*macro:1.); rug=cap0<20.5?.04:cap0<21.5?.12:.22; ao=1.; nxy=cap0<20.5?(texture2D(uDet,mt/2.7).rg-.5)*.12:vec2(0.); }
+      #endif
       diffuseColor.rgb=colr;`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=rug;').replace('#include <metalnessmap_fragment>','float metalnessFactor=met;')
-    .replace('#include <normal_fragment_maps>','normal=normalize(normal+(tT*nxy.x+tB*nxy.y)*faceDirection);')
+    .replace('#include <normal_fragment_maps>',`#ifndef LEJOS
+      normal=normalize(normal+(tT*nxy.x+tB*nxy.y)*faceDirection);
+      #endif`)
     .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=ao; reflectedLight.directDiffuse*=mix(1.,ao,.55); reflectedLight.indirectSpecular*=ao;')
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=mix(vec3(1.,.66,.32),vec3(.8,.9,1.),step(.86,fract(vSe*17.)))*luzV*uCiudadLuz*1.9/uExp;'); };
   return m;
@@ -51,7 +63,7 @@ export function materialEdificio(U,simple){
 
 /* Acumulador de caras en arreglos compactos */
 class Malla{
-  constructor(){ this.n=0; this.ni=0; this.cap=4096; this.P=new Float32Array(this.cap*3); this.N=new Int8Array(this.cap*4); this.U=new Float32Array(this.cap*2); this.T=new Uint8Array(this.cap*4); this.C=new Float32Array(this.cap*2); this.S=new Float32Array(this.cap); this.I=[]; this.ox=this.oz=0; this.c=1; this.s=0; this.sem=0; }
+  constructor(){ this.n=0; this.ni=0; this.cap=16384; this.P=new Float32Array(this.cap*3); this.N=new Int8Array(this.cap*4); this.U=new Float32Array(this.cap*2); this.T=new Uint8Array(this.cap*4); this.C=new Float32Array(this.cap*2); this.S=new Float32Array(this.cap); this.I=[]; this.ox=this.oz=0; this.c=1; this.s=0; this.sem=0; }
   crecer(){ this.cap*=2; for(const k of 'PNUTCS'){ const v=new this[k].constructor(this[k].length*2); v.set(this[k]); this[k]=v; } }
   en(x,z,a,sem){ this.ox=x; this.oz=z; this.c=Math.cos(a); this.s=Math.sin(a); this.sem=sem; }
   // cara de 3 o 4 vértices [x,y,z,u,v] en sentido antihorario visto de afuera
@@ -169,6 +181,6 @@ export function* construirDetalle(lista,cx,cz,via,libre){
   const m=new Malla(), celda=e=>Math.min(3,Math.max(0,Math.floor((e[0]-cx)/250+2)))*4+Math.min(3,Math.max(0,Math.floor((e[1]-cz)/250+2))), cortes=[]; let k=0, ant=-1;
   for(const e of [...lista].sort((a,b)=>celda(a)-celda(b))){ const ce=celda(e); if(ce!==ant){ cortes.push([m.I.length,m.n]); ant=ce; } const [x,z,w,d,ang]=e, a=ang*Math.PI/180; let s=(Math.imul(Math.round(x*3)+70001,73856093)^Math.imul(Math.round(z*3)+90001,19349663))>>>0; const R=()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }; R(); R();
     m.en(x-cx,z-cz,a,R()); const v=via(x,z), c=m.c, q=m.s, lx=v?v[0]*c-v[1]*q:0, lz=v?v[0]*q+v[1]*c:1, ex=Math.abs(lx)-w/2, ez=Math.abs(lz)-d/2, enX=ex>ez, frente=enX?[Math.sign(lx)||1,0]:[0,Math.sign(lz)||1], largo=v?Math.min(16,Math.max(0,(enX?ex:ez)-v[2])):0;
-    (e[8]?edificio:casa)(m,e,R,frente,largo,(px,pz,r)=>libre(px+cx,pz+cz,r)); if(++k%6===0) yield; }
+    (e[8]?edificio:casa)(m,e,R,frente,largo,(px,pz,r)=>libre(px+cx,pz+cz,r)); if(++k%2===0) yield; }
   cortes.push([m.I.length,m.n]); yield; return m.n?m.celdas(cortes):null;
 }

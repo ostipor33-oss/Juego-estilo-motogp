@@ -5,12 +5,14 @@ import {lienzo, loft, normalDesde} from './geometria.js';
 // masa kg · ala m² · empuje N · cd0 arrastre · vr rotación m/s · vs pérdida m/s · v0 salida en el aire · g máximo · rolido rad/s · tope de inclinación
 // grot g de rotura · vg m/s desde donde la palanca puede pasar el límite · vne velocidad máxima · quiebre m desde el centro · flexion m por g · mot empuje que se pierde con el ala
 export const NAVES={
-  avioneta:{nombre:'Avioneta',masa:1100,ala:16,empuje:6800,cd0:.052,vref:45,vr:34,vs:28,v0:65,gmax:5.5,rol:1.6,tope:9,grot:6.9,vg:[78,106],vne:128,quiebre:[3,3.6],flexion:.03,mot:0,tren:1.55,cam:[17,4.5],radio:8,punta:[5.5,1.42,.7],ojo:[0,.65,-.3],helice:true},
-  f18:{nombre:'F-18',jet:'caza',masa:16700,ala:38,empuje:156e3,cd0:.0244,vref:80,vr:72,vs:62,v0:170,gmax:7.5,rol:3,tope:9,grot:9.4,vg:[290,420],vne:610,quiebre:[1.9,3.1],flexion:.018,mot:0,tren:2.1,cam:[30,6.5],radio:12,punta:[6,.2,2.4],ojo:[0,1.35,-5.6]},
-  f16:{nombre:'F-16',jet:'caza',masa:12000,ala:28,empuje:120e3,cd0:.0205,vref:78,vr:70,vs:60,v0:170,gmax:9,rol:3.4,tope:9,grot:11.2,vg:[300,440],vne:670,quiebre:[1.5,2.4],flexion:.015,mot:0,tren:1.9,cam:[26,5.5],radio:11,punta:[4.9,0,3],ojo:[0,1.2,-4.3]},
-  sr71:{nombre:'SR-71 Blackbird',jet:'caza',masa:45000,ala:167,empuje:300e3,cd0:.0031,vref:90,vr:82,vs:58,v0:280,gmax:5,rol:1.2,tope:9,grot:6.3,frenoG:.035,vg:[480,640],vne:1100,quiebre:[2.9,3.5],flexion:.03,mot:.5,tren:2.6,cam:[52,10],radio:22,punta:[8.4,0,11],ojo:[0,1.25,-12.6]},
-  a380:{nombre:'A380',jet:'linea',masa:480e3,ala:845,empuje:1240e3,cd0:.030,vref:95,vr:84,vs:72,v0:135,gmax:3,rol:.42,tope:.6,grot:3.75,vg:[170,235],vne:320,quiebre:[7.5,12],flexion:.9,mot:.5,tren:7.2,cam:[125,26],radio:50,punta:[39.5,3.2,18],ojo:[0,2,-34.5]},
-  b787:{nombre:'Boeing 787-8',jet:'linea',masa:200e3,ala:325,empuje:570e3,cd0:.0373,vref:95,vr:86,vs:75,v0:135,gmax:3,rol:.5,tope:.65,grot:3.75,vg:[170,235],vne:315,quiebre:[6,8.4],flexion:1.1,mot:.5,tren:5,cam:[92,19],radio:38,punta:[29.8,3.5,14.3],ojo:[0,1.6,-26.6]}
+  // gmax / gneg: límite estructural de cada avión, en g. Las alas se parten recién a 1,5 veces ese límite (margen de norma).
+  // fbw: la computadora de vuelo no deja pasar el límite, por más que tires de la palanca. vg: desde qué velocidad se lo puede pasar a mano
+  avioneta:{nombre:'Avioneta',masa:1100,ala:16,empuje:6800,cd0:.052,vref:45,vr:34,vs:28,v0:65,gmax:6,gneg:3,rol:1.6,tope:9,vg:[84,106],vne:128,quiebre:[3,3.6],flexion:.03,mot:0,tren:1.55,cam:[17,4.5],radio:8,punta:[5.5,1.42,.7],ojo:[0,.65,-.3],helice:true},
+  f18:{nombre:'F-18',jet:'caza',masa:16700,ala:38,empuje:156e3,cd0:.0244,vref:80,vr:72,vs:62,v0:170,gmax:7.5,gneg:3,fbw:true,rol:3,tope:9,vne:610,quiebre:[1.9,3.1],flexion:.018,mot:0,tren:2.1,cam:[30,6.5],radio:12,punta:[6,.2,2.4],ojo:[0,1.35,-5.6]},
+  f16:{nombre:'F-16',jet:'caza',masa:12000,ala:28,empuje:120e3,cd0:.0205,vref:78,vr:70,vs:60,v0:170,gmax:9,gneg:3,fbw:true,rol:3.4,tope:9,vne:670,quiebre:[1.5,2.4],flexion:.015,mot:0,tren:1.9,cam:[26,5.5],radio:11,punta:[4.9,0,3],ojo:[0,1.2,-4.3]},
+  sr71:{nombre:'SR-71 Blackbird',jet:'caza',masa:45000,ala:167,empuje:300e3,cd0:.0031,vref:90,vr:82,vs:58,v0:280,gmax:3.5,gneg:1,rol:1.2,tope:9,frenoG:.07,vg:[560,760],vne:1100,quiebre:[2.9,3.5],flexion:.03,mot:.5,tren:2.6,cam:[52,10],radio:22,punta:[8.4,0,11],ojo:[0,1.25,-12.6]},
+  a380:{nombre:'A380',jet:'linea',masa:480e3,ala:845,empuje:1240e3,cd0:.030,vref:95,vr:84,vs:72,v0:135,gmax:2.5,gneg:1,fbw:true,rol:.42,tope:.6,vne:320,quiebre:[7.5,12],flexion:.9,mot:.5,tren:7.2,cam:[125,26],radio:50,punta:[39.5,3.2,18],ojo:[0,2,-34.5]},
+  b787:{nombre:'Boeing 787-8',jet:'linea',masa:200e3,ala:325,empuje:570e3,cd0:.0373,vref:95,vr:86,vs:75,v0:135,gmax:2.5,gneg:1,fbw:true,rol:.5,tope:.65,vne:315,quiebre:[6,8.4],flexion:1.1,mot:.5,tren:5,cam:[92,19],radio:38,punta:[29.8,3.5,14.3],ojo:[0,1.6,-26.6]}
 };
 
 // superficie sustentadora entre estaciones [x, y, z del borde de ataque, cuerda, espesor]
