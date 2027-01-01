@@ -1,37 +1,55 @@
 'use strict';
 /* Montañas rusas: la pista se arma por piezas, se suaviza y el tren la recorre con física.
    Pieza = letra + pendiente: F recta, L curva izquierda, R curva derecha (g: 1 sube, 0 plana, -1 baja, -2 caída),
-   O loop, X tirabuzón. S es la estación. */
+   O loop, X tirabuzón. S es la estación.
+   T es el riel libre del editor: h largo en planta, t giro en grados (izquierda +), y desnivel, b peralte en grados,
+   m modo (n normal, c cadena, i impulso, f freno, u tramo que une solo con la estación). */
 const DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]];       // rotación r*90° => hacia dónde mira -Z
-const PASO = .5, DH = { '1': 6, '0': 0, '-1': -6, '-2': -12 }, H0 = 1.2, RC = 10, RL = 5.5, HMAX = 37.3;
+const PASO = .5, DH = { '1': 6, '0': 0, '-1': -6, '-2': -12 }, H0 = 1.2, RC = 10, RL = 5.5, HMAX = 50, RMIN = 5, RAD = PI / 180;
+// dirección para un rumbo en cuartos de vuelta, también fraccionario
+const dirDe = d => Number.isInteger(d) ? DIRS[((d % 4) + 4) % 4] : [-Math.sin(d * PI / 2), -Math.cos(d * PI / 2)];
 const AUTO_SEP = 2.4, N_AUTOS = 6, PARADA = 19.5;
 const PRECIO = { F: 60, L: 180, R: 180, O: 1500, X: 1300 };
-const precioPieza = p => PRECIO[p.k] + Math.abs(p.g || 0) * 90;
-const aTexto = ps => ps.map(p => p.k + (p.g ?? '')).join(' ');
-const aPiezas = s => s ? s.split(' ').map(t => ({ k: t[0], g: t.length > 1 ? +t.slice(1) : 0 })) : [];
+const precioPieza = p => p.k === 'T' ? Math.round(Math.hypot(p.h, p.y) * (p.m === 'c' || p.m === 'i' ? 18 : 12)) : p.r ? Math.round(PRECIO[p.k] * p.r / (p.k === 'O' ? RL : 20)) : PRECIO[p.k] + Math.abs(p.g || 0) * 90;
+const red = (n, d) => +n.toFixed(d);
+const aTexto = ps => ps.map(p => p.k === 'T' ? `T${red(p.h, 3)},${red(p.t, 4)},${red(p.y, 3)},${red(p.b, 1)},${p.m}` : p.r ? `${p.k}${p.r},${p.s}` : p.k + (p.g ?? '')).join(' ');
+function aPiezas(s) {
+  const r = []; for (const t of s ? String(s).split(' ') : []) {
+    const k = t[0], v = t.slice(1).split(','), n = v.map(Number);
+    if (k === 'T') { if (n.slice(0, 4).every(Number.isFinite) && n[0] > 0 && n[0] < 400 && Math.abs(n[1]) <= 3600) r.push({ k, h: n[0], t: n[1], y: n[2], b: n[3], m: 'ncifu'.includes(v[4]) && v[4] ? v[4] : 'n' }); }
+    else if ((k === 'O' || k === 'X') && v.length > 1) { if (n[0] >= 3 && n[0] <= 40) r.push({ k, r: n[0], s: n[1] < 0 ? -1 : 1 }); }
+    else if ('FLROX'.includes(k)) r.push({ k, g: n[0] in DH ? n[0] : 0 });
+  } return r;
+}
 
 /* Puntos nominales de una pieza desde el estado st {x,y,z,d} */
 function trazar(st, p) {
-  const f = DIRS[st.d], pts = [], add = (x, y, z, o) => pts.push({ x, y, z, b: 0, pin: false, u: null, g: 0, ...o });
+  const f = dirDe(st.d), pts = [], add = (x, y, z, o) => pts.push({ x, y, z, b: 0, pin: false, u: null, g: 0, ...o });
   const recto = (x, y, z, len, dh, o) => { const n = Math.round(len / PASO); for (let i = 0; i < n; i++) { const t = i / n; add(x + f[0] * len * t, y + dh * t, z + f[1] * len * t, typeof o === 'function' ? o(len * t) : o); } };
   let { x, y, z, d } = st;
   if (p.k === 'S') { recto(x, y, z, 24, 0, s => ({ pin: s >= 4 && s <= 20 })); return { pts, fin: { x: x + f[0] * 24, y, z: z + f[1] * 24, d } }; }
+  if (p.k === 'T') {
+    const n = Math.max(2, Math.round(p.h / PASO)), a0 = d * PI / 2, th = p.t * RAD, R = th ? p.h / th : 0, o = { b: p.b * RAD, g: p.m === 'c' ? 1 : 0, m: p.m };
+    const en = t => th ? [x + R * (Math.cos(a0 + th * t) - Math.cos(a0)), z - R * (Math.sin(a0 + th * t) - Math.sin(a0))] : [x + f[0] * p.h * t, z + f[1] * p.h * t];
+    for (let i = 0; i < n; i++) { const [u, v] = en(i / n); add(u, y + p.y * i / n, v, o); }
+    const [u, v] = en(1); let nd = (((d + p.t / 90) % 4) + 4) % 4; if (Math.abs(nd - Math.round(nd)) < 1e-4) nd = Math.round(nd) % 4; return { pts, fin: { x: u, y: y + p.y, z: v, d: nd } };
+  }
   const dh = DH[p.g || 0];
   if (p.k === 'F') { const len = p.g ? 8 : 4; recto(x, y, z, len, dh, { g: p.g }); return { pts, fin: { x: x + f[0] * len, y: y + dh, z: z + f[1] * len, d } }; }
   if (p.k === 'L' || p.k === 'R') {
-    const s = p.k === 'L' ? 1 : -1, nd = (d + s + 4) % 4, q = DIRS[nd], n = 31, B = s * (p.g > 0 ? .32 : .85);
+    const s = p.k === 'L' ? 1 : -1, nd = (d + s + 4) % 4, q = dirDe(nd), n = 31, B = s * (p.g > 0 ? .32 : .85);
     for (let i = 0; i < n; i++) { const t = i / n, a = t * PI / 2, A = RC * Math.sin(a), L = RC * (1 - Math.cos(a)); add(x + f[0] * A + q[0] * L, y + dh * t, z + f[1] * A + q[1] * L, { b: B, g: p.g }); }
     return { pts, fin: { x: x + (f[0] + q[0]) * RC, y: y + dh, z: z + (f[1] + q[1]) * RC, d: nd } };
   }
-  const q = DIRS[(d + 3) % 4];
+  const q = dirDe((d + 3) % 4).map(v => v * (p.s || 1));
   if (p.k === 'O') {
-    recto(x, y, z, 8, 0); x += f[0] * 8; z += f[1] * 8; const n = 78;
+    const RL = p.r || 5.5; recto(x, y, z, 8, 0); x += f[0] * 8; z += f[1] * 8; const n = Math.round(RL * 14.2);
     for (let i = 0; i < n; i++) { const t = i / n, a = t * TAU, A = RL * Math.sin(a) + 8 * t, L = 4 * suave(t), h = RL * (1 - Math.cos(a)); add(x + f[0] * A + q[0] * L, y + h, z + f[1] * A + q[1] * L, { pin: true, inv: 1, u: [-f[0] * Math.sin(a), Math.cos(a), -f[1] * Math.sin(a)] }); }
     x += f[0] * 8 + q[0] * 4; z += f[1] * 8 + q[1] * 4; recto(x, y, z, 8, 0); return { pts, fin: { x: x + f[0] * 8, y, z: z + f[1] * 8, d } };
   }
-  recto(x, y, z, 6, 0); x += f[0] * 6; z += f[1] * 6; const n = 46, r = 2.2;
-  for (let i = 0; i < n; i++) { const t = i / n, a = TAU * suave(t), L = r * Math.sin(a); add(x + f[0] * 20 * t + q[0] * L, y + r * (1 - Math.cos(a)), z + f[1] * 20 * t + q[1] * L, { pin: true, inv: 1, u: [-q[0] * Math.sin(a), Math.cos(a), -q[1] * Math.sin(a)] }); }
-  x += f[0] * 20; z += f[1] * 20; recto(x, y, z, 6, 0); return { pts, fin: { x: x + f[0] * 6, y, z: z + f[1] * 6, d } };
+  recto(x, y, z, 6, 0); x += f[0] * 6; z += f[1] * 6; const LX = p.r || 20, n = Math.round(LX * 2.3), r = 2.2;
+  for (let i = 0; i < n; i++) { const t = i / n, a = TAU * suave(t), L = r * Math.sin(a); add(x + f[0] * LX * t + q[0] * L, y + r * (1 - Math.cos(a)), z + f[1] * LX * t + q[1] * L, { pin: true, inv: 1, u: [-q[0] * Math.sin(a), Math.cos(a), -q[1] * Math.sin(a)] }); }
+  x += f[0] * LX; z += f[1] * LX; recto(x, y, z, 6, 0); return { pts, fin: { x: x + f[0] * 6, y, z: z + f[1] * 6, d } };
 }
 const idCelda = (x, z) => { const i = Math.floor((x + MEDIO) / T), j = Math.floor((z + MEDIO) / T); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
 /* Casillas que pisa una pieza, con su altura */
@@ -47,7 +65,7 @@ function huella(pts) {
 class Pista {
   /* suelo(idCelda, altura) devuelve un motivo si no se puede pasar */
   constructor(cx, cz, d, suelo) {
-    this.ini = { x: cx - DIRS[d][0] * 12, y: H0, z: cz - DIRS[d][1] * 12, d }; this.suelo = suelo || (() => null);
+    this.ini = { x: cx - dirDe(d)[0] * 12, y: H0, z: cz - dirDe(d)[1] * 12, d }; this.suelo = suelo || (() => null);
     this.ps = []; this.tr = [trazar(this.ini, { k: 'S' })]; this.cel = [huella(this.tr[0].pts)]; this.cerrada = false; this.cuentas();
   }
   get fin() { return this.tr[this.tr.length - 1].fin; }
@@ -63,6 +81,40 @@ class Pista {
     }
     return null;
   }
+  /* Control fino para el editor: distancia real contra los tramos anteriores, sin contar los últimos metros */
+  motivoLibre(p, tr = trazar(this.fin, p)) {
+    if (p.k === 'T' && p.t && p.h / Math.abs(p.t * RAD) < RMIN - .01) return 'Curva muy cerrada: bajá el giro o alargá el riel';
+    const H = Math.max(...tr.pts.map(q => q.y), tr.fin.y); if (tr.fin.y < H0 - .1) return 'Se mete bajo tierra: bajá menos'; if (H > HMAX) return 'Muy alto: el máximo son ' + Math.floor(HMAX) + ' metros';
+    for (const [c, y] of huella(tr.pts)) { if (c < 0) return 'Se sale del terreno'; const m = this.suelo(c, y); if (m) return m; }
+    const V = []; let s = 0, a = null; for (const t of this.tr) for (const q of t.pts) { if (a) s += Math.hypot(q.x - a.x, q.y - a.y, q.z - a.z); V.push([q, s]); a = q; }
+    const pts = tr.pts; for (let i = 0; i < pts.length; i++) { const q = pts[i]; s += Math.hypot(q.x - a.x, q.y - a.y, q.z - a.z); a = q; for (const [o, so] of V) { if (s - so < 14) break; if (p.m === 'u' && so < 12) continue; if (Math.abs(o.y - q.y) < 3 && Math.hypot(o.x - q.x, o.z - q.z) < 2.5) return 'Choca con otro tramo de la pista'; } }
+    return null;
+  }
+  /* Rearma toda la pista con otra lista; si algo no entra, la deja como estaba */
+  rehacer(ps) {
+    const viejas = this.ps, arma = (l, ver) => { this.ps = []; this.tr.length = 1; this.cel.length = 1; this.cerrada = false; this._mpn = -1; for (const p of l) { const tr = trazar(this.fin, p), m = ver && this.motivoLibre(p, tr); if (m) return m; this.ps.push(p); this.tr.push(tr); this.cel.push(huella(tr.pts)); } this.verCierre(); return null; };
+    const m = arma(ps, true); if (m) arma(viejas, false); this.cuentas(); return m;
+  }
+  /* Une la punta con la estación por el camino más corto de curva-recta-curva, con vueltas en espiral si hay que bajar mucho */
+  unir() {
+    if (this.cerrada) return []; const q = this.ini, df = dirDe(q.d), mod = a => { a = ((a % TAU) + TAU) % TAU; return a > TAU - 1e-5 ? 0 : a; }, cand = [];
+    for (const fl of [6, 18, 36]) for (const pre of [0, 8, 20, 36]) for (const R of [10, 14, 8, 20, 6]) for (const [giro, k] of [[1, 0], [1, 1], [-1, 1], [1, 2], [-1, 2], [1, 3], [-1, 3]]) {
+      const mt = { x: q.x - df[0] * fl, z: q.z - df[1] * fl }, e = this.fin, f = dirDe(e.d), fi = e.d * PI / 2, fq = q.d * PI / 2, P = [-(e.z + f[1] * pre), -(e.x + f[0] * pre)], Q = [-mt.z, -mt.x], c = (A, a, l) => [A[0] - Math.sin(a) * R * l, A[1] + Math.cos(a) * R * l];
+      for (const [i, j] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const A = c(P, fi, i), B = c(Q, fq, j), D = Math.hypot(B[0] - A[0], B[1] - A[1]); let th = Math.atan2(B[1] - A[1], B[0] - A[0]), l = D; if (i !== j) { if (D < 2 * R) continue; th += i * Math.asin(2 * R / D); l = Math.sqrt(D * D - 4 * R * R); }
+        const t1 = mod((th - fi) * i), t2 = mod((fq - th) * j), seg = [[pre, 0], [TAU * R * k, giro * 360 * k], [R * t1, i * t1 / RAD], [l, 0], [R * t2, j * t2 / RAD]].filter(v => v[0] > .05), L = seg.reduce((a, v) => a + v[0], 0), dy = q.y - e.y;
+        if (L < 1 ? Math.abs(dy) > .5 : Math.abs(dy) / L > .8) continue;
+        // reparto de la bajada: pareja, al final (pasa por arriba de lo que haya) o al principio (pasa por abajo)
+        for (const rep of dy < -4 ? [0, 1, 2] : [0]) {
+          const ys = seg.map(v => L ? dy * v[0] / L : 0); if (rep) { ys.fill(0); let falta = dy; for (let n = 0; n < seg.length && falta < -.001; n++) { const o = rep === 1 ? seg.length - 1 - n : n, c = Math.max(falta, -seg[o][0] * .9); ys[o] = c; falta -= c; } if (falta < -.001) continue; }
+          cand.push({ L: L + fl + k * 30 + rep * 4, ps: [...seg.map(([h, t], n) => ({ k: 'T', h, t, y: ys[n], b: t ? Math.sign(t) * Math.min(45, 400 / R) : 0, m: 'u' })), { k: 'T', h: fl, t: 0, y: 0, b: 0, m: 'u' }] });
+        }
+      }
+    }
+    cand.sort((a, b) => a.L - b.L); const n0 = this.ps.length;
+    for (const { ps } of cand) { let m = null; for (const p of ps) { const tr = trazar(this.fin, p); m = this.motivoLibre(p, tr); if (m) break; this.ps.push(p); this.tr.push(tr); this.cel.push(huella(tr.pts)); } if (!m) { this.verCierre(); if (this.cerrada) { this._mpn = -1; this.cuentas(); return ps; } } this.ps.length = n0; this.tr.length = this.cel.length = n0 + 1; }
+    this._mpn = -1; const e = this.fin; if (Number.isInteger(e.d) && [e.x, e.z].every(v => Math.abs(v / 2 - Math.round(v / 2)) < .01) && Math.abs((e.y - H0) / 6 - Math.round((e.y - H0) / 6)) < .01) { const r = this.completar(); if (r) return r; } this.cuentas(); return null;
+  }
   mapa() {
     if (this._mp && this._mpn === this.cel.length) return this._mp;
     const m = new Map(); this.cel.forEach((l, i) => l.forEach(([c, y]) => { let a = m.get(c); if (!a) m.set(c, a = []); if (!a.some(q => q[1] === i && Math.abs(q[0] - y) < .4)) a.push([y, i]); }));
@@ -76,7 +128,7 @@ class Pista {
     return null;
   }
   sacar() { if (!this.ps.length) return null; const p = this.ps.pop(); this.tr.pop(); this.cel.pop(); this.cerrada = false; this.cuentas(); return p; }
-  verCierre() { const a = this.fin, b = this.ini; this.cerrada = this.ps.length > 3 && a.d === b.d && Math.hypot(a.x - b.x, a.z - b.z) < .1 && Math.abs(a.y - b.y) < .1; }
+  verCierre() { const a = this.fin, b = this.ini; this.cerrada = this.ps.length > 3 && Math.abs(Math.sin((a.d - b.d) * PI / 4)) < .01 && Math.hypot(a.x - b.x, a.z - b.z) < .1 && Math.abs(a.y - b.y) < .1; }
   /* A*: busca piezas que lleven la punta de la pista de vuelta a la estación */
   completar() {
     if (this.cerrada) return [];
@@ -130,9 +182,9 @@ class Pista {
   }
   /* Recorre la pista sin dibujar para medirla */
   simular() {
-    const m = new Marcha(this); let t = 0, vMax = 0, vInv = 99, inv = 0, antes = 0; m.salir(); let hM = 0;
-    while (!m.llego && t < 400) { m.paso(1 / 60); t += 1 / 60; if (!this.cerrada && m.s >= this.largo - .3) break; vMax = Math.max(vMax, m.v); const q = this.q[this.buscar(m.s)[0]], esta = q.inv ? 1 : 0; if (esta) vInv = Math.min(vInv, m.v); if (esta && !antes) inv++; antes = esta; }
-    for (const p of this.P) hM = Math.max(hM, p.y); return { t, vMax, vInv, inv, v: m.v, h: hM, largo: this.largo };
+    const m = new Marcha(this); let t = 0, vMax = 0, corto = -1, lento = -1, vInv = 99, inv = 0, antes = 0; m.salir(); let hM = 0;
+    while (!m.llego && t < 400) { m.paso(1 / 60); t += 1 / 60; if (!this.cerrada && m.s >= this.largo - .3) break; vMax = Math.max(vMax, m.v); const q = this.q[this.buscar(m.s)[0]], esta = q.inv ? 1 : 0; if (esta) { vInv = Math.min(vInv, m.v); if (m.v < 4 && lento < 0) lento = q.i - 1; } if (m.corto && corto < 0) corto = q.i - 1; if (esta && !antes) inv++; antes = esta; }
+    for (const p of this.P) hM = Math.max(hM, p.y); return { t, corto, lento, vMax, vInv, inv, v: m.v, h: hM, largo: this.largo };
   }
 }
 const _pa = new V3(), _ta = new V3(), _ua = new V3(), _ra = new V3(), _za = new V3();
@@ -148,6 +200,8 @@ class Marcha {
       let a = -9.8 * ty - .06 - .0003 * this.v * this.v; this.v += a * h;
       const g = p.q[p.buscar(this.s)[0]].g, g2 = p.q[p.buscar(this.s - AUTO_SEP * 5)[0]].g; this.cad = false;
       if ((g > 0 || g2 > 0) && ty > .05 && this.v < 5) { this.v = Math.min(5, Math.max(this.v - a * h + 4 * h, 2)); this.cad = true; }
+      const md = p.q[p.buscar(this.s - AUTO_SEP * 2)[0]].m; if (md === 'i' && this.v < 30) this.v = Math.min(30, this.v + 14 * h); else if (md === 'f' && this.v > 6) this.v = Math.max(6, this.v - 9 * h);
+      this.corto = this.v < 3 && ty > .12 && !this.cad; // se quedaría en la subida: lo empujan despacito
       if (this.v < 3) this.v = Math.min(3, Math.max(this.v, 0) + 3 * h + Math.max(0, -a * h));
       if (p.cerrada) { const r = p.largo + PARADA - this.s, vm = Math.sqrt(2 * 7 * Math.max(r, 0)); this.freno = this.v > vm && r < 60; if (this.freno) this.v = Math.max(vm, .4); if (r <= .03) { this.llego = true; this.s = PARADA; this.v = 0; return; } }
       this.s += this.v * h;
@@ -163,7 +217,7 @@ function mallaPista(p, color, pisable) {
   let d = 0, sop = 3, lado = 0;
   for (let i = 1; i < tot; i++) {
     const ds = p.P[i].distanceTo(p.P[i - 1]); d += ds; sop += ds;
-    if (d > 1.3) { d = 0; const c = A(i, 0, -.5); l.barra(c, A(i, -.55, -.04), .06, color, 4); l.barra(c, A(i, .55, -.04), .06, color, 4); if (p.q[i].g > 0) { const e = A(i, 0, -.1); l.geoM(geoBase('caja', () => new THREE.BoxGeometry(1, 1, 1)), 0x333a44, new M4().makeBasis(R[i].clone().multiplyScalar(.3), p.U[i].clone().multiplyScalar(.12), p.T[i].clone().multiplyScalar(1)).setPosition(e)); } }
+    if (d > 1.3) { d = 0; const c = A(i, 0, -.5); l.barra(c, A(i, -.55, -.04), .06, color, 4); l.barra(c, A(i, .55, -.04), .06, color, 4); if (p.q[i].g > 0 || p.q[i].m === 'i' || p.q[i].m === 'f') { const e = A(i, 0, -.1); l.geoM(geoBase('caja', () => new THREE.BoxGeometry(1, 1, 1)), p.q[i].m === 'i' ? 0x19b6ff : p.q[i].m === 'f' ? 0xff3b30 : 0x333a44, new M4().makeBasis(R[i].clone().multiplyScalar(.3), p.U[i].clone().multiplyScalar(.12), p.T[i].clone().multiplyScalar(1)).setPosition(e)); } }
     const u = p.U[i].y, cr = p.q[i].inv && u * lado < 0; if (u) lado = u;
     if ((sop > 7 && u > .45) || cr) {
       const b = A(i, 0, -.6), y = b.y; if (y < .7) continue;
@@ -211,3 +265,8 @@ function crearRusa(pista, rot, cx, cz, color, pisable) {
   R.redibujar(); return R;
 }
 function emocionRusa(s) { return clamp(1.5 + s.vMax * .17 + s.h * .06 + s.inv * .9 + s.largo * .003, 1, 10); }
+/* Fantasma del riel que se está por poner */
+function mallaFantasma(tr, b0 = 0) {
+  const l = new Lote(), q = [...tr.pts, { ...tr.pts[tr.pts.length - 1], ...tr.fin }], pr = q.map((a, i) => { const c = q[Math.max(0, i - 1)], d = q[Math.min(q.length - 1, i + 1)], t = new V3(d.x - c.x, d.y - c.y, d.z - c.z).normalize(), u = a.u ? new V3(...a.u) : new V3(0, 1, 0).applyAxisAngle(t, -lerp(b0, a.b, Math.min(1, i / 8))), r = new V3().crossVectors(t, u).normalize().multiplyScalar(.75), p = new V3(a.x, a.y, a.z); return [p.clone().sub(r), p.clone().add(r), p]; });
+  for (let i = 1; i < pr.length; i++) { for (const k of [0, 1]) l.barra(pr[i - 1][k], pr[i][k], .17, 0xffffff, 4); if (i % 3 === 0) l.barra(pr[i][0], pr[i][1], .1, 0xffffff, 4); } return l.geometria();
+}

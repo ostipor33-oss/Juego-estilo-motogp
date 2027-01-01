@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vuelta al Mundo</title>
-<meta name="claude:search" content="Simulador 3D de parque de diversiones, estilo RollerCoaster Tycoon, en español. Se construye un parque con calesita, vuelta al mundo, barco pirata, puestos, caminos y montañas rusas a medida armadas pieza por pieza, y después se sube a cada juego en primera persona o se camina por el parque. Colores de feria, de día y de noche, con controles táctiles, mouse y teclado.">
+<meta name="claude:search" content="Simulador 3D de parque de diversiones, estilo RollerCoaster Tycoon, en español. Se construye un parque con calesita, vuelta al mundo, barco pirata, puestos, caminos y montañas rusas a medida armadas riel por riel, con largo, giro, pendiente, peralte y loops a elección, y después se sube a cada juego en primera persona o se camina por el parque. Colores de feria, de día y de noche, con controles táctiles, mouse y teclado.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="estilo.css">
@@ -54,20 +54,29 @@
 <div id="flot" hidden><button id="bGirar">Girar</button><button id="bOk" class="pri">Construir</button><button id="bNo">Cancelar</button></div>
 
 <div id="riel" class="panel" hidden>
-  <div class="cab"><b>Armá la pista</b><span id="rInfo"></span></div>
-  <div class="seg" id="rPend" role="group" aria-label="Pendiente">
-    <button data-g="1">Subir</button><button data-g="0" class="on">Plano</button><button data-g="-1">Bajar</button><button data-g="-2">Caída</button>
+  <div class="cab"><button id="rAnt" aria-label="Riel anterior">◀</button><b id="rCual"></b><button id="rSig" aria-label="Riel siguiente">▶</button></div>
+  <p id="rInfo"></p>
+  <div id="rCuerpo">
+    <div class="seg tres" id="rTipo" role="group" aria-label="Qué poner"><button data-k="T">Riel</button><button data-k="O">Loop</button><button data-k="X">Tirabuzón</button></div>
+    <div id="rT">
+      <div class="ctl"><label for="rLargo">Largo</label><output id="oLargo" for="rLargo"></output><input type="range" id="rLargo" min="4" max="30" step="1"></div>
+      <div class="ctl"><label for="rGiro">Giro</label><output id="oGiro" for="rGiro"></output><input type="range" id="rGiro" min="-180" max="180" step="5"></div>
+      <div class="ctl"><label for="rPend">Pendiente</label><output id="oPend" for="rPend"></output><input type="range" id="rPend" min="-75" max="60" step="1"></div>
+      <div class="ctl"><label for="rPer">Peralte</label><button id="rAuto">Auto</button><output id="oPer" for="rPer"></output><input type="range" id="rPer" min="-90" max="90" step="1"></div>
+      <div class="seg" id="rModo" role="group" aria-label="Tipo de riel"><button data-m="n">Normal</button><button data-m="c">Cadena</button><button data-m="i">Impulso</button><button data-m="f">Freno</button></div>
+    </div>
+    <div id="rO" hidden><div class="ctl"><label for="rRadio">Tamaño</label><output id="oRadio" for="rRadio"></output><input type="range" id="rRadio" min="3.5" max="12" step="0.5"></div>
+      </div>
+    <div id="rX" hidden><div class="ctl"><label for="rLx">Largo</label><output id="oLx" for="rLx"></output><input type="range" id="rLx" min="12" max="36" step="1"></div>
+      </div>
+    <div class="seg dos" id="rLado" role="group" aria-label="Lado" hidden><button data-s="-1">Hacia la izquierda</button><button data-s="1">Hacia la derecha</button></div>
+    <div class="colores" id="rCol"></div>
+    <label for="rNom">Nombre</label><input id="rNom" maxlength="24" autocomplete="off">
+    <div class="fila"><button id="rDespues">Seguir después</button><button id="rTirar">Descartar cambios</button></div>
   </div>
-  <div class="grid" id="rPiezas">
-    <button data-k="L"><svg viewBox="0 0 32 32"><path d="M24 29V20Q24 9 13 9H6M11 4 6 9l5 5"/></svg>Izquierda</button>
-    <button data-k="F"><svg viewBox="0 0 32 32"><path d="M16 29V4M10 10l6-6 6 6"/></svg>Recta</button>
-    <button data-k="R"><svg viewBox="0 0 32 32"><path d="M8 29V20Q8 9 19 9h7M21 4l5 5-5 5"/></svg>Derecha</button>
-    <button data-k="O"><svg viewBox="0 0 32 32"><path d="M3 27h13a10.500 10.500 0 1 0-4-.8M29 27H16"/></svg>Loop</button>
-    <button data-k="X"><svg viewBox="0 0 32 32"><path d="M3 20c5 0 5-9 9-9s3 10 7 10 5-9 10-9M3 12c5 0 6 9 9 9s4-10 7-10 5 9 10 9"/></svg>Tirabuzón</button>
-    <button id="rSacar"><svg viewBox="0 0 32 32"><path d="M10 6 4 12l6 6M4 12h15q9 0 9 8t-9 7h-6"/></svg>Deshacer</button>
-  </div>
-  <div class="colores" id="rCol"></div>
-  <div class="fila"><button id="rCompletar" class="pri">Completar circuito</button><button id="rTirar">Descartar</button></div>
+  <p class="alerta" id="rAviso" hidden></p>
+  <div class="fila"><button id="rPoner" class="pri"></button><button id="rBorrar">Borrar riel</button><button id="rMeter">Meter otro</button><button id="rSacar">Deshacer</button></div>
+  <div class="fila"><button id="rProbar">Probar tren</button><button id="rCompletar"></button></div>
 </div>
 
 <div id="paseo" hidden>

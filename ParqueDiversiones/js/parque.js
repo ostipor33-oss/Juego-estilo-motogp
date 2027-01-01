@@ -49,12 +49,13 @@ function colocar(t, x, z, r, ex = {}) {
   for (let j = z; j < z + o.h; j++) for (let i = x; i < x + o.w; i++) E.suelo[j * N + i] = o;
   if (d.rusa) {
     const p = new Pista(a, b, r, sueloPara(o.id)); for (const q of aPiezas(ex.p ?? REC[t] ?? '')) p.poner(q, true);
-    o.color = ex.c ?? (t === 'rusa2' ? C.naranja : t === 'rusa1' ? C.verde : C.rojo); o.api = crearRusa(p, r, a, b, o.color, pisable); o.emo = d.emo; if (p.cerrada) medirRusa(o); rehacerPistas();
+    o.color = ex.c ?? (t === 'rusa2' ? C.naranja : t === 'rusa1' ? C.verde : C.rojo); o.api = crearRusa(p, r, a, b, o.color, pisable); o.emo = d.emo; o.nom = ex.nom || (t === 'rusa' ? 'Mi montaña rusa' : ''); o.gasto = d.$ + (t === 'rusa' ? p.ps.reduce((a, q) => a + precioPieza(q), 0) : 0); if (p.cerrada) medirRusa(o); rehacerPistas();
     o.api.alCadena = () => { if (J && J.o === o) Son.cadena(); };
   } else if (!d.deco) { o.api = d.crear(); o.api.g.position.set(a, .02, b); o.api.g.rotation.y = r * PI / 2; o.emo = d.emo; if (o.api.manejable) o.api.alGolpe = v => { if (J && J.o === o) { Son.choque(); sacudon = Math.min(.5, v * .09); } }; }
   if (o.api) { o.api.g.traverse(m => m.userData.o = o); raiz.add(o.api.g); o.occ = o.api.seats.map(() => null); }
   o.precio = ex.pr ?? d.precio ?? Math.round((o.emo || 0) * 8 / 5) * 5; return o;
 }
+const nomDe = o => o.nom || o.def.n;
 function medirRusa(o) { const s = o.api.pista.simular(); o.med = s; o.emo = Math.round(emocionRusa(s) * 10) / 10; }
 function quitar(o) {
   if (J && J.o === o) return; for (const g of [...o.cola, ...o.occ]) if (g && g !== 'yo') { g.e = 'anda'; g.o = null; g.c = o.acc[0] ?? ENT[0]; g.x = cx(g.c); g.z = cz(g.c); g.sig = null; } for (const g of E.gente) if (g.o === o) { g.o = null; if (g.e !== 'sale') g.e = 'anda'; }
@@ -153,7 +154,9 @@ let J = null, sacudon = 0;
 const frente = () => J.o.t === 'vuelta' && !J.afuera ? (J.as & 1 ? -1.75 : 1.75) : 0;
 const mira = { yaw: 0, pit: 0, q: 0 }, teclas = {}, joy = { x: 0, y: 0 };
 function fundido(f) { if ($('negro').classList.contains('si')) return; $('negro').classList.add('si'); setTimeout(() => { f(); $('negro').classList.remove('si'); }, 290); }
-function ponerModo(m) { modo = m; document.body.className = m; $('paseo').hidden = m !== 'caminar' && !(m === 'subido' && J && J.o.api.manejable); $('bSalirPaseo').hidden = m !== 'caminar'; $('bSubirA').hidden = true; $('viaje').hidden = m !== 'subido'; $('riel').hidden = m !== 'riel'; $('menu').hidden = true; $('aviso').className = ''; rejilla.visible = false; joy.x = joy.y = 0; if (m !== 'constr') { soltar(); cerrarFicha(); } }
+// corre la imagen para que el panel del editor no tape la pista
+function encuadre() { if (modo !== 'riel') return cam.clearViewOffset(); ancho <= 700 ? cam.setViewOffset(ancho, alto, 0, alto * .2, ancho, alto) : cam.setViewOffset(ancho, alto, 175, 0, ancho, alto); }
+function ponerModo(m) { modo = m; encuadre(); document.body.className = m; $('paseo').hidden = m !== 'caminar' && !(m === 'subido' && J && J.o.api.manejable); $('bSalirPaseo').hidden = m !== 'caminar'; $('bSubirA').hidden = true; $('viaje').hidden = m !== 'subido'; $('riel').hidden = m !== 'riel'; $('menu').hidden = true; $('aviso').className = ''; rejilla.visible = false; joy.x = joy.y = 0; if (m !== 'constr') { soltar(); cerrarFicha(); } }
 function subir(o) {
   if (o.api.pista && !o.api.pista.cerrada) return; Son.iniciar();
   fundido(() => { const de = modo === 'caminar' ? 'caminar' : 'constr'; J = { o, as: o.def.rusa ? 1 : 0, afuera: false, de, max: 0, gMax: 0, gMin: 9, hMax: 0 }; ponerModo('subido'); salirYo(); });
@@ -167,7 +170,7 @@ function salirYo() {
 }
 function finViaje() {
   if (J.o.api.manejable) J.o.api.piloto = -1; $('vBot').hidden = true; const f = $('fin'), n = x => x.toFixed(1).replace('.', ',');
-  f.innerHTML = `<h2>${esc_(J.o.def.n)}</h2><dl><dt>Velocidad máxima</dt><dd>${Math.round(J.max * 3.6)} km/h</dd><dt>Altura máxima</dt><dd>${Math.round(J.hMax)} m</dd>` + (J.o.api.manejable ? `<dt>Choques</dt><dd>${J.o.api.golpes}</dd>` : `<dt>Fuerza máxima</dt><dd>${n(J.gMax)} G</dd><dt>Fuerza mínima</dt><dd>${n(J.gMin)} G</dd>`) + `</dl><div class="fila"><button class="pri" id="fOtra">Otra vuelta</button><button id="fBajar">Bajarme</button></div>`;
+  f.innerHTML = `<h2>${esc_(nomDe(J.o))}</h2><dl><dt>Velocidad máxima</dt><dd>${Math.round(J.max * 3.6)} km/h</dd><dt>Altura máxima</dt><dd>${Math.round(J.hMax)} m</dd>` + (J.o.api.manejable ? `<dt>Choques</dt><dd>${J.o.api.golpes}</dd>` : `<dt>Fuerza máxima</dt><dd>${n(J.gMax)} G</dd><dt>Fuerza mínima</dt><dd>${n(J.gMin)} G</dd>`) + `</dl><div class="fila"><button class="pri" id="fOtra">Otra vuelta</button><button id="fBajar">Bajarme</button></div>`;
   f.hidden = false; $('fOtra').onclick = () => { Son.clic(); salirYo(); }; $('fBajar').onclick = bajar;
 }
 function bajar() {
@@ -197,14 +200,14 @@ function caminar(dt) {
   if (libre(YO.x + mx, YO.z)) YO.x += mx; if (libre(YO.x, YO.z + mz)) YO.z += mz; YO.paso += Math.hypot(mx, mz); cam.up.set(0, 1, 0);
   cam.position.set(YO.x, 1.72 + (REDUCIDO ? 0 : Math.abs(Math.sin(YO.paso * 1.7)) * .05), YO.z); cam.quaternion.setFromEuler(_le.set(YO.pit, YO.yaw, 0)); fov(66);
   let m = null, md = 5; for (const o of E.objs) if (!o.def.deco && !o.def.puesto && (!o.api.pista || o.api.pista.cerrada)) { const d = Math.hypot(Math.max(Math.abs(YO.x - o.cx) - o.w * 2, 0), Math.max(Math.abs(YO.z - o.cz) - o.h * 2, 0)); if (d < md) { md = d; m = o; } }
-  if (m !== cerca || $('bSubirA').hidden === !!m) { cerca = m; $('bSubirA').hidden = !m; if (m) $('bSubirA').textContent = 'Subirme: ' + m.def.n; }
+  if (m !== cerca || $('bSubirA').hidden === !!m) { cerca = m; $('bSubirA').hidden = !m; if (m) $('bSubirA').textContent = 'Subirme: ' + nomDe(m); }
 }
 
 /* ---------- Cámara de construcción ---------- */
 const K = { x: 0, z: 20, d: 120, yaw: .5, pit: .72, X: 0, Z: 20, D: 120, Y: .5, P: .72 };
 function camaraObra(dt) {
   const q = Math.min(1, dt * 10), v = K.d * .9 * dt, s = Math.sin(K.yaw), c = Math.cos(K.yaw);
-  if (modo !== 'titulo' && !escribiendo()) { const fx = (teclas.d || teclas.arrowright ? 1 : 0) - (teclas.a || teclas.arrowleft ? 1 : 0), fz = (teclas.s || teclas.arrowdown ? 1 : 0) - (teclas.w || teclas.arrowup ? 1 : 0); K.X += (c * fx + s * fz) * v; K.Z += (-s * fx + c * fz) * v; if (teclas.q) K.Y -= dt * 1.6; if (teclas.e) K.Y += dt * 1.6; }
+  if (modo !== 'titulo' && !escribiendo() && !Ed?.prueba) { const fx = (teclas.d || teclas.arrowright ? 1 : 0) - (teclas.a || teclas.arrowleft ? 1 : 0), fz = (teclas.s || teclas.arrowdown ? 1 : 0) - (teclas.w || teclas.arrowup ? 1 : 0); K.X += (c * fx + s * fz) * v; K.Z += (-s * fx + c * fz) * v; if (teclas.q) K.Y -= dt * 1.6; if (teclas.e) K.Y += dt * 1.6; }
   K.X = clamp(K.X, -MEDIO, MEDIO); K.Z = clamp(K.Z, -MEDIO, MEDIO); K.D = clamp(K.D, 14, 210); K.P = clamp(K.P, .12, 1.45); K.x += (K.X - K.x) * q; K.z += (K.Z - K.z) * q; K.d += (K.D - K.d) * q; K.yaw += (K.Y - K.yaw) * q; K.pit += (K.P - K.pit) * q;
   const h = Math.cos(K.pit) * K.d, y0 = K.alt || 1; cam.up.set(0, 1, 0); cam.position.set(K.x + Math.sin(K.yaw) * h, y0 + Math.sin(K.pit) * K.d, K.z + Math.cos(K.yaw) * h); cam.lookAt(K.x, y0, K.z); fov(48);
 }
@@ -244,32 +247,66 @@ function avisarBorrar(o) { soltar(); abrirFicha(o); avisar('Para sacarlo, tocá 
 let pintado = -1;
 
 /* ---------- Editor de montaña rusa ---------- */
-let Ed = null, pend = 0;
-function empezarRiel(o) { soltar(); Ed = { o }; ponerModo('riel'); K.Y = o.r * PI / 2 + .75; K.P = .6; pendiente(0); verRiel(true); avisar('Elegí la pendiente y andá sumando piezas. Empezá subiendo.'); }
-function pendiente(g) { pend = g; for (const b of $('rPend').children) b.classList.toggle('on', +b.dataset.g === g); }
+let Ed = null; // { o, i: riel elegido o -1 para sumar al final, orig: pista de antes de editar, nuevo }
+const RI = { k: 'T', largo: 12, giro: 0, pend: 30, per: 0, auto: true, m: 'c', r: 6, lx: 20, lado: 1 }, CTRL = { rLargo: 'largo', rGiro: 'giro', rPend: 'pend', rPer: 'per', rRadio: 'r', rLx: 'lx' };
+const fanR = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: .7 })); fanR.visible = false; fanR.frustumCulled = false; esc.add(fanR);
+function piezaActual() {
+  if (RI.k === 'O') return { k: 'O', r: RI.r, s: RI.lado }; if (RI.k === 'X') return { k: 'X', r: RI.lx, s: RI.lado };
+  const h = RI.largo * Math.cos(RI.pend * RAD); return { k: 'T', h: red(h, 3), t: -RI.giro, y: red(RI.largo * Math.sin(RI.pend * RAD), 3), b: RI.auto ? peralteAuto() : -RI.per, m: RI.m };
+}
+const peralteAuto = () => { const h = RI.largo * Math.cos(RI.pend * RAD); return RI.giro ? -Math.sign(RI.giro) * Math.round(Math.min(50, 420 / (h / Math.abs(RI.giro * RAD)) * (RI.m === 'c' ? .4 : 1))) : 0; };
+function leerPieza(p) { // pasa un riel ya puesto a los controles
+  if (p.k === 'O') Object.assign(RI, { k: 'O', r: p.r || RL, lado: p.s || 1 }); else if (p.k === 'X') Object.assign(RI, { k: 'X', lx: p.r || 20, lado: p.s || 1 });
+  else { let q = p; if (p.k !== 'T') { const recta = p.k === 'F'; q = { h: recta ? (p.g ? 8 : 4) : RC * PI / 2, t: recta ? 0 : p.k === 'L' ? 90 : -90, y: DH[p.g || 0], b: recta ? 0 : (p.k === 'L' ? 1 : -1) * (p.g > 0 ? 18 : 49), m: p.g > 0 ? 'c' : 'n' }; } Object.assign(RI, { k: 'T', largo: Math.round(Math.hypot(q.h, q.y)), giro: Math.round(-q.t), pend: Math.round(Math.atan2(q.y, q.h) / RAD), per: Math.round(-q.b), auto: false, m: q.m === 'u' ? 'n' : q.m }); }
+}
+function empezarRiel(o) {
+  const P = o.api.pista; soltar(); cerrarFicha(); if (o.st === 'anda') terminar(o); for (const g of o.cola.splice(0)) { g.e = 'anda'; g.o = null; g.sig = null; }
+  Ed = { o, i: -1, orig: P.ps.length ? [...P.ps] : null, gasto0: o.gasto, antes: [] }; const ps = [...P.ps]; while (ps.length && ps[ps.length - 1].m === 'u') ps.pop(); if (ps.length !== P.ps.length) cambiar(ps, true); Ed.antes = [];
+  o.api.marcha.llego = true; o.api.marcha.s = PARADA; ponerModo('riel'); K.Y = o.r * PI / 2 + .75; K.P = .6; $('rNom').value = o.nom || o.def.n; if (!ps.length) Object.assign(RI, { k: 'T', largo: 12, giro: 0, pend: 30, auto: true, m: 'c' }); verRiel(true); avisar(ps.length ? 'Seguí desde la punta, o usá las flechas para corregir un riel' : 'Mové los controles y mirá el riel verde. Cuando te guste, tocá Poner.');
+}
+/* Cambia la lista entera de rieles y ajusta la plata; devuelve el motivo si no se puede */
+function cambiar(ps, sinPlata) {
+  const o = Ed.o, P = o.api.pista, ant = [...P.ps], suma = l => l.reduce((a, p) => a + precioPieza(p), 0), c = suma(ps) - suma(ant); if (!sinPlata && c > 0 && !conPlata(c)) return 'No te alcanza la plata: cuesta ' + pesos(c);
+  const m = P.rehacer(ps); if (m) return m; cobrar(-c); o.gasto += c; Ed.antes.push(ant); if (Ed.antes.length > 60) Ed.antes.shift(); return null;
+}
+function verControles() {
+  const t = RI.k; for (const b of $('rTipo').children) b.classList.toggle('on', b.dataset.k === t); $('rT').hidden = t !== 'T'; $('rO').hidden = t !== 'O'; $('rX').hidden = t !== 'X'; $('rLado').hidden = t === 'T';
+  for (const b of $('rModo').children) b.classList.toggle('on', b.dataset.m === RI.m); for (const b of $('rLado').children) b.classList.toggle('on', +b.dataset.s === RI.lado); $('rAuto').classList.toggle('on', RI.auto); if (RI.auto) RI.per = -peralteAuto() || 0;
+  for (const i in CTRL) $(i).value = RI[CTRL[i]]; const l = (v, a, b) => v ? `${Math.abs(v)}° ${v > 0 ? a : b}` : 'nada';
+  $('oLargo').textContent = RI.largo + ' m'; $('oGiro').textContent = l(RI.giro, 'derecha', 'izquierda'); $('oPend').textContent = RI.pend ? l(RI.pend, 'sube', 'baja') : 'plano'; $('oPer').textContent = l(RI.per, 'derecha', 'izquierda'); $('oRadio').textContent = Math.round(RI.r * 2) + ' m de alto'; $('oLx').textContent = RI.lx + ' m';
+}
 function verRiel(mover) {
-  const o = Ed.o, p = o.api.pista; o.api.redibujar(); rehacerPistas(); const f = p.fin; if (mover) { K.X = lerp(f.x, o.cx, .25); K.Z = lerp(f.z, o.cz, .25); K.D = 62; K.alt = f.y * .55; }
-  punta.visible = !p.cerrada; punta.position.set(f.x + DIRS[f.d][0] * 1.6, f.y + .4, f.z + DIRS[f.d][1] * 1.6); punta.rotation.y = f.d * PI / 2; const s = p.ps.length ? p.simular() : { v: 3 };
-  $('rInfo').textContent = `${Math.round(s.v * 3.6)} km/h · ${Math.round(f.y)} m de alto`; $('rSacar').disabled = !p.ps.length;
-  for (const b of $('rCol').children) b.classList.toggle('on', +b.dataset.c === o.color);
+  const o = Ed.o, P = o.api.pista; if (mover !== 0) { o.api.redibujar(); rehacerPistas(); Ed.med = P.ps.length ? P.simular() : null; }
+  const ed = Ed.i >= 0, n = P.ps.length, des = ed ? P.tr[Ed.i].fin : P.fin, p = piezaActual(), tr = ed ? P.tr[Ed.i + 1] : trazar(des, p), b0 = ed || !n ? 0 : (P.tr[n].pts.at(-1).b || 0);
+  Ed.mal = ed || P.cerrada ? null : P.motivoLibre(p, tr); fanR.geometry.dispose(); fanR.geometry = mallaFantasma(tr, b0); fanR.material.color.set(ed ? 0xffc928 : Ed.mal ? 0xff3a30 : 0x3dff74); fanR.material.depthTest = !ed; fanR.visible = ed || !P.cerrada;
+  const f = ed ? tr.pts[tr.pts.length >> 1] : tr.fin; if (mover) { K.X = f.x; K.Z = f.z; K.alt = f.y * .6; if (!Ed.visto) { K.D = 62; Ed.visto = true; } }
+  punta.visible = !P.cerrada && !ed; const dd = dirDe(tr.fin.d); punta.position.set(tr.fin.x + dd[0] * 1.6, tr.fin.y + .2, tr.fin.z + dd[1] * 1.6); punta.rotation.y = tr.fin.d * PI / 2;
+  const s = Ed.med; $('rInfo').textContent = `${Math.round((s?.v || 0) * 3.6)} km/h en la punta · ${Math.round(P.fin.y)} m de alto`; $('rCual').textContent = ed ? `Riel ${Ed.i + 1} de ${n}` : `Riel nuevo (${n} puestos)`;
+  const av = Ed.mal || (s && s.corto >= 0 ? `El tren no llega a subir el riel ${s.corto + 1}: ponele cadena o impulso` : s && s.lento >= 0 ? `El tren pasa casi parado por el riel ${s.lento + 1}: necesita más velocidad antes` : ''); $('rAviso').textContent = av; $('rAviso').hidden = !av;
+  $('rPoner').hidden = ed || P.cerrada; $('rPoner').textContent = RI.k === 'O' ? 'Poner loop' : RI.k === 'X' ? 'Poner tirabuzón' : 'Poner riel'; $('rBorrar').hidden = $('rMeter').hidden = !ed; $('rSacar').disabled = !Ed.antes.length; $('rAnt').disabled = !n || Ed.i === 0; $('rSig').disabled = !ed; $('rProbar').disabled = !n; $('rProbar').textContent = Ed.prueba ? 'Parar' : 'Probar tren';
+  $('rCompletar').textContent = P.cerrada ? 'Listo' : 'Unir con la estación'; for (const b of $('rCol').children) b.classList.toggle('on', +b.dataset.c === o.color); verControles();
 }
-function sumar(k) {
-  const p = { k, g: k === 'O' || k === 'X' ? 0 : pend }, $$ = precioPieza(p), P = Ed.o.api.pista; if (!conPlata($$)) return avisar('No te alcanza la plata: cuesta ' + pesos($$), 'mal');
-  const m = P.poner(p); if (m) return avisar(m, 'mal'); cobrar(-$$); Ed.o.gasto += $$; Son.clic(); if (k === 'O' || k === 'X') pendiente(0); verRiel(true); if (P.cerrada) terminarRiel();
+function tocado() { // se movió un control
+  if (Ed.i < 0) return verRiel(0); const P = Ed.o.api.pista, ps = [...P.ps]; while (ps.length > Ed.i + 1 && ps[ps.length - 1].m === 'u') ps.pop(); const viejo = ps[Ed.i]; ps[Ed.i] = piezaActual(); const m = cambiar(ps); if (m) { leerPieza(viejo); avisar(m, 'mal'); } verRiel(false);
 }
-function terminarRiel() { const o = Ed.o; medirRusa(o); o.precio = Math.round(o.emo * 8 / 5) * 5; Ed = null; punta.visible = false; K.alt = 1; K.D = 90; ponerModo('constr'); sucio = true; rehacerCaminos(); Son.premio(); abrirFicha(o); avisar('¡Circuito cerrado! Ya te podés subir', 'bien'); verMeta(); guardar(); }
-function tirarRiel() { const o = Ed.o; cobrar(o.gasto); Ed = null; quitar(o); punta.visible = false; K.alt = 1; ponerModo('constr'); sucio = true; }
+function ponerRiel() { const P = Ed.o.api.pista, m = Ed.mal || cambiar([...P.ps, piezaActual()]); if (m) return avisar(m, 'mal'); Son.poner(); if (RI.k !== 'T') { Object.assign(RI, { k: 'T', largo: 8, giro: 0, pend: 0, auto: true, m: 'n' }); } verRiel(true); guardar(); }
+function elegirRiel(i) { const ps = Ed.o.api.pista.ps; if (i >= ps.length || i < 0) { Ed.i = -1; Object.assign(RI, { k: 'T', giro: 0, auto: true }); } else { Ed.i = i; leerPieza(ps[i]); } Son.clic(); verRiel(true); }
+function pararPrueba() { if (!Ed?.prueba) return; const a = Ed.o.api; Ed.prueba = false; a.marcha.llego = true; a.marcha.s = PARADA; a.marcha.v = 0; a.ubicar(); verRiel(true); }
+function probarPaso(dt) { const a = Ed.o.api, M = a.marcha, P = a.pista; a.step(dt); const m = a.seats[4].matrixWorld.elements; K.X = m[12]; K.Z = m[14]; K.alt = m[13]; $('rInfo').textContent = `${Math.round(M.v * 3.6)} km/h · ${Math.round(m[13])} m de alto`; if (M.llego || (!P.cerrada && M.s >= P.largo - .4)) { const c = P.cerrada; pararPrueba(); avisar(c ? 'El tren dio la vuelta completa' : 'Hasta ahí llega la pista por ahora'); } }
+function salirRiel() { const o = Ed.o; pararPrueba(); o.nom = $('rNom').value.trim() || o.def.n; Ed = null; punta.visible = fanR.visible = false; K.alt = 1; K.D = 90; ponerModo('constr'); sucio = true; rehacerCaminos(); return o; }
+function terminarRiel() { const o = Ed.o; medirRusa(o); if (!Ed.orig) o.precio = Math.round(o.emo * 8 / 5) * 5; salirRiel(); Son.premio(); abrirFicha(o); avisar('¡Circuito cerrado! Ya te podés subir', 'bien'); verMeta(); guardar(); }
+function tirarRiel() { const o = Ed.o; pararPrueba(); if (Ed.orig) { cambiar(Ed.orig, true); o.api.redibujar(); rehacerPistas(); salirRiel(); } else { cobrar(o.gasto); salirRiel(); quitar(o); sucio = true; } guardar(); }
 
 /* ---------- Ficha ---------- */
 function abrirFicha(o) { if (o.def.deco) return; sel = o; $('ficha').hidden = false; verFicha(true); }
 function cerrarFicha() { sel = null; $('ficha').hidden = true; }
 function verFicha(todo) {
   const o = sel; if (!o) return; if (todo) {
-    const j = !o.def.puesto; $('ficha').innerHTML = `<h2>${esc_(o.def.n)}</h2><div class="alerta" id="fAl">Sin camino hasta la entrada: los visitantes no pueden llegar.</div>${j ? '<button class="pri grande" id="fSub">Subirme</button>' : ''}<dl style="margin-top:12px"><dt>${j ? 'Viajes' : 'Clientes'}</dt><dd id="fV"></dd><dt>Ganado</dt><dd id="fG"></dd>${j ? `<dt>En la fila</dt><dd id="fC"></dd><dt>Emoción</dt><dd>${String(o.emo).replace('.', ',')} de 10</dd>` : ''}${o.med ? `<dt>Velocidad máxima</dt><dd>${Math.round(o.med.vMax * 3.6)} km/h</dd><dt>Altura</dt><dd>${Math.round(o.med.h)} m</dd><dt>Largo</dt><dd>${Math.round(o.med.largo)} m</dd>` : ''}</dl><div class="precio"><span>${j ? 'Entrada' : 'Precio'}</span><button id="fMe" aria-label="Bajar precio">−</button><b id="fP"></b><button id="fMa" aria-label="Subir precio">+</button></div><div class="fila"><button id="fDe">Demoler</button><button id="fCe">Cerrar</button></div>`;
-    if (j) $('fSub').onclick = () => subir(o); const pr = d => { o.precio = clamp(o.precio + d, 0, 300); Son.clic(); verFicha(); guardar(); }; $('fMe').onclick = () => pr(j ? -5 : -1); $('fMa').onclick = () => pr(j ? 5 : 1); $('fCe').onclick = cerrarFicha; let seg = false;
+    const j = !o.def.puesto; $('ficha').innerHTML = `<h2>${esc_(nomDe(o))}</h2><div class="alerta" id="fAl">Sin camino hasta la entrada: los visitantes no pueden llegar.</div>${j && !(o.api.pista && !o.api.pista.cerrada) ? '<button class="pri grande" id="fSub">Subirme</button>' : ''}${o.def.rusa ? `<button class="grande" id="fEd" style="margin-top:8px">${o.api.pista.cerrada ? 'Editar la pista' : 'Seguir armando la pista'}</button>` : ''}<dl style="margin-top:12px"><dt>${j ? 'Viajes' : 'Clientes'}</dt><dd id="fV"></dd><dt>Ganado</dt><dd id="fG"></dd>${j ? `<dt>En la fila</dt><dd id="fC"></dd><dt>Emoción</dt><dd>${String(o.emo).replace('.', ',')} de 10</dd>` : ''}${o.med ? `<dt>Velocidad máxima</dt><dd>${Math.round(o.med.vMax * 3.6)} km/h</dd><dt>Altura</dt><dd>${Math.round(o.med.h)} m</dd><dt>Largo</dt><dd>${Math.round(o.med.largo)} m</dd>` : ''}</dl><div class="precio"><span>${j ? 'Entrada' : 'Precio'}</span><button id="fMe" aria-label="Bajar precio">−</button><b id="fP"></b><button id="fMa" aria-label="Subir precio">+</button></div><div class="fila"><button id="fDe">Demoler</button><button id="fCe">Cerrar</button></div>`;
+    if ($('fSub')) $('fSub').onclick = () => subir(o); if ($('fEd')) $('fEd').onclick = () => empezarRiel(o); const pr = d => { o.precio = clamp(o.precio + d, 0, 300); Son.clic(); verFicha(); guardar(); }; $('fMe').onclick = () => pr(j ? -5 : -1); $('fMa').onclick = () => pr(j ? 5 : 1); $('fCe').onclick = cerrarFicha; let seg = false;
     $('fDe').onclick = e => { if (!seg) { seg = true; e.target.textContent = '¿Seguro?'; return; } const g = (o.gasto || o.def.$) / 2; quitar(o); cobrar(g); sucio = true; cerrarFicha(); avisar('Demolido. Recuperaste ' + pesos(g)); guardar(); };
   }
-  $('fV').textContent = o.viajes; $('fG').textContent = pesos(o.ganado); if ($('fC')) $('fC').textContent = o.cola.length; $('fP').textContent = pesos(o.precio); $('fAl').hidden = !!o.conect;
+  $('fV').textContent = o.viajes; $('fG').textContent = pesos(o.ganado); if ($('fC')) $('fC').textContent = o.cola.length; $('fP').textContent = pesos(o.precio); $('fAl').hidden = !!o.conect; if (o.api.pista && !o.api.pista.cerrada) $('fAl').textContent = 'La pista está sin terminar.'; else if (o.med && (o.med.corto >= 0 || o.med.lento >= 0)) { $('fAl').hidden = false; $('fAl').textContent = (o.conect ? '' : 'Falta unirla con un camino. ') + 'El tren pasa muy lento en una parte: editá la pista y sumale impulso o altura.'; }
 }
 
 /* ---------- Objetivos ---------- */
@@ -282,12 +319,12 @@ const METAS = [
 function verMeta() { if (modo === 'titulo') return; while (E.meta < METAS.length && METAS[E.meta][2]()) { cobrar(METAS[E.meta][1]); if (modo !== 'subido') avisar('Objetivo cumplido: ' + METAS[E.meta][0] + (E.libre ? '' : ' (+' + pesos(METAS[E.meta][1]) + ')'), 'bien'); Son.premio(); E.meta++; } const m = METAS[E.meta]; $('meta').hidden = !m; if (m) { $('metaT').textContent = m[0]; $('metaP').textContent = E.libre ? 'Objetivo' : 'Premio: ' + pesos(m[1]); } }
 
 /* ---------- Guardado ---------- */
-function datos() { return { v: 1, n: E.nombre, l: E.libre, $: Math.round(E.plata + (Ed ? Ed.o.gasto : 0)), m: E.meta, s: E.subidas, q: nocheMeta, c: [...E.cam].map((v, i) => v ? i : -1).filter(i => i >= 0), o: E.objs.filter(o => !Ed || o !== Ed.o).map(o => [o.t, o.x, o.z, o.r, o.def.deco ? 0 : o.precio, ...(o.def.rusa ? [aTexto(o.api.pista.ps), o.color] : [])]) }; }
+function datos() { return { v: 1, n: E.nombre, l: E.libre, $: Math.round(E.plata), m: E.meta, s: E.subidas, q: nocheMeta, c: [...E.cam].map((v, i) => v ? i : -1).filter(i => i >= 0), o: E.objs.map(o => [o.t, o.x, o.z, o.r, o.def.deco ? 0 : o.precio, ...(o.def.rusa ? [aTexto(o.api.pista.ps), o.color, o.nom] : [])]) }; }
 function guardar() { if (modo === 'titulo') return; try { localStorage.setItem(GUARDA, JSON.stringify(datos())); } catch (e) { } }
-function limpiar() { if (!E) return; J = null; Ed = null; for (const o of E.objs) if (o.api) liberar(o.api.g); cerrarFicha(); punta.visible = false; }
+function limpiar() { if (!E) return; J = null; Ed = null; for (const o of E.objs) if (o.api) liberar(o.api.g); cerrarFicha(); punta.visible = fanR.visible = false; }
 function cargar(d) {
   limpiar(); E = nuevoEstado(String(d.n || 'Mi parque').slice(0, 18), !!d.l); E.plata = +d.$ || 0; E.meta = d.m | 0; E.subidas = d.s && typeof d.s === 'object' ? d.s : {}; nocheMeta = d.q ? 1 : 0; for (const c of d.c || []) if (c >= 0 && c < NN) E.cam[c | 0] = 1; for (const c of ENT) E.cam[c] = 1;
-  rehacerPistas(); const L = (d.o || []).filter(q => DEFS[q[0]]); for (const q of L) { const r = q[3] & 3, [w, h] = dims(q[0], r), x = q[1] | 0, z = q[2] | 0; if (x < 0 || z < 0 || x + w > N || z + h > N) continue; const o = colocar(q[0], x, z, r, { pr: +q[4] || 0, p: q[5], c: +q[6] || undefined }); if (o.api?.pista && !o.api.pista.cerrada) quitar(o); }
+  rehacerPistas(); const L = (d.o || []).filter(q => DEFS[q[0]]); for (const q of L) { const r = q[3] & 3, [w, h] = dims(q[0], r), x = q[1] | 0, z = q[2] | 0; if (x < 0 || z < 0 || x + w > N || z + h > N) continue; const o = colocar(q[0], x, z, r, { pr: +q[4] || 0, p: q[5], c: +q[6] || undefined, nom: typeof q[7] === 'string' ? q[7].slice(0, 24) : '' }); if (o.t !== 'rusa' && o.api?.pista && !o.api.pista.cerrada) quitar(o); }
   for (const o of E.objs) o.api?.redibujar?.(); rehacerCaminos(); portal(E.nombre); verNoche();
 }
 const aCodigo = () => btoa(unescape(encodeURIComponent(JSON.stringify(datos())))), deCodigo = s => JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
@@ -301,7 +338,7 @@ function ejemplo(n, l) {
   for (let k = 0; k < NN; k++) if (!us.has(k)) { const x = k % N, z = k / N | 0, b = x < 2 || x > 33 || z < 2 || z > 33; if (r() < (b ? .55 : z > 24 || x > 32 || z < 13 ? .24 : .08)) o.push([['arbol', 'jacaranda', 'pino', 'arbol'][r() * 4 | 0], x, z, 0, 0]); }
   return { n, l, $: 20000, c: [...s], o };
 }
-function poblar(n) { const cs = [...E.cam].map((v, i) => v ? i : -1).filter(i => i >= 0); for (let i = 0; i < n; i++) { const g = nuevoVisitante(elegir(cs)); g.t = azar(0, 150); g.z = cz(g.c); } for (const o of juegos()) { const k = Math.round(o.occ.length * azar(.5, .95)); for (const g of E.gente) if (o.cola.length < k && g.e === 'anda' && !g.o) { g.e = 'cola'; g.o = o; o.cola.push(g); } arrancar(o); const t = azar(4, (o.def.dur || 24) - 8); for (let q = 0; q < t && o.st === 'anda'; q += .1) andar(o, .1); } }
+function poblar(n) { const cs = [...E.cam].map((v, i) => v ? i : -1).filter(i => i >= 0); for (let i = 0; i < n; i++) { const g = nuevoVisitante(elegir(cs)); g.t = azar(0, 150); g.z = cz(g.c); } for (const o of juegos().filter(o => o.conect)) { const k = Math.round(o.occ.length * azar(.5, .95)); for (const g of E.gente) if (o.cola.length < k && g.e === 'anda' && !g.o) { g.e = 'cola'; g.o = o; o.cola.push(g); } arrancar(o); const t = azar(4, (o.def.dur || 24) - 8); for (let q = 0; q < t && o.st === 'anda'; q += .1) andar(o, .1); } }
 
 /* ---------- Interfaz ---------- */
 let cat = 0; const MINI = {};
@@ -313,16 +350,21 @@ function verItems() { $('items').innerHTML = CATS[cat][1].map(t => { const d = D
 $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; Son.iniciar(); Son.clic(); if (b.dataset.h) { if (H?.k === b.dataset.h) return soltar(); tomar({ k: b.dataset.h }); avisar(b.dataset.h === 'camino' ? 'Arrastrá para dibujar el camino. Con dos dedos o clic derecho movés la cámara.' : 'Arrastrá sobre caminos y adornos para borrarlos'); } else { cat = +b.dataset.i; if (H) soltar(); verItems(); verCats(); } };
 $('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; Son.iniciar(); Son.clic(); const t = b.dataset.t; if (H?.t === t) return soltar(); if (!conPlata(DEFS[t].$)) return avisar('No te alcanza la plata: cuesta ' + pesos(DEFS[t].$), 'mal'); tomar({ k: 'poner', t }); };
 $('bGirar').onclick = girar; $('bOk').onclick = construir; $('bNo').onclick = soltar;
-$('rPend').onclick = e => { const b = e.target.closest('button'); if (b) { pendiente(+b.dataset.g); Son.clic(); } };
-$('rPiezas').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.k) sumar(b.dataset.k); };
-$('rSacar').onclick = () => { const p = Ed.o.api.pista.sacar(); if (p) { const c = precioPieza(p); cobrar(c); Ed.o.gasto -= c; Son.clic(); verRiel(true); } };
+$('rTipo').onclick = e => { const b = e.target.closest('button'); if (b) { RI.k = b.dataset.k; Son.clic(); tocado(); } }; $('rModo').onclick = e => { const b = e.target.closest('button'); if (b) { RI.m = b.dataset.m; Son.clic(); tocado(); } }; $('rLado').onclick = e => { const b = e.target.closest('button'); if (b) { RI.lado = +b.dataset.s; Son.clic(); tocado(); } };
+for (const i in CTRL) { const k = CTRL[i]; $(i).addEventListener('input', e => { RI[k] = +e.target.value; if (k === 'per') RI.auto = false; if (k === 'pend' && Ed.i < 0) { if (RI.pend <= 0 && RI.m === 'c') RI.m = 'n'; else if (RI.pend > 0 && RI.m === 'n' && (Ed.med?.v || 0) < 6) RI.m = 'c'; } if (Ed.i < 0) verRiel(0); else verControles(); }); $(i).addEventListener('change', () => { if (Ed && Ed.i >= 0) tocado(); }); }
+$('rAuto').onclick = () => { RI.auto = !RI.auto; Son.clic(); tocado(); }; $('rPoner').onclick = ponerRiel; $('rAnt').onclick = () => elegirRiel(Ed.i < 0 ? Ed.o.api.pista.ps.length - 1 : Ed.i - 1); $('rSig').onclick = () => elegirRiel(Ed.i + 1);
+const sinUnion = l => { l = [...l]; while (l.length && l[l.length - 1].m === 'u') l.pop(); return l; };
+$('rBorrar').onclick = () => { const i = Ed.i, l = sinUnion(Ed.o.api.pista.ps); l.splice(i, 1); const m = cambiar(l); if (m) return avisar('No se puede sacar: ' + m.toLowerCase(), 'mal'); elegirRiel(i < l.length ? i : -1); };
+$('rMeter').onclick = () => { const i = Ed.i + 1, l = sinUnion(Ed.o.api.pista.ps); l.splice(i, 0, { k: 'T', h: 8, t: 0, y: 0, b: 0, m: 'n' }); const m = cambiar(l); if (m) return avisar('No entra otro riel ahí: ' + m.toLowerCase(), 'mal'); elegirRiel(i); };
+$('rSacar').onclick = () => { const l = Ed.antes.pop(); if (!l) return; cambiar(l, true); Ed.antes.pop(); Ed.i = -1; Son.clic(); verRiel(true); };
+$('rProbar').onclick = () => { if (Ed.prueba) return pararPrueba(); Son.iniciar(); Ed.o.api.salir(); Ed.prueba = true; fanR.visible = punta.visible = false; $('rProbar').textContent = 'Parar'; };
 $('rCompletar').onclick = () => {
-  const P = Ed.o.api.pista; if (P.ps.length < 2) return avisar('Poné primero algunas piezas: una subida y una curva alcanzan', 'mal'); const r = P.completar(); if (!r) return avisar('No encuentro cómo volver a la estación desde acá. Deshacé algunas piezas o alejate de los bordes.', 'mal');
-  const c = r.reduce((s, p) => s + precioPieza(p), 0); if (!conPlata(c)) { r.forEach(() => P.sacar()); return avisar('Cerrarlo cuesta ' + pesos(c) + ' y no te alcanza', 'mal'); } cobrar(-c); Ed.o.gasto += c; verRiel(false); terminarRiel();
+  const P = Ed.o.api.pista; pararPrueba(); if (P.cerrada) return terminarRiel(); if (P.ps.length < 2) return avisar('Poné primero algunos rieles', 'mal'); const ant = [...P.ps], r = P.unir(); if (!r) { const f = P.fin, d = dirDe(f.d), cerco = Math.max(Math.abs(f.x + d[0] * 14), Math.abs(f.z + d[1] * 14)) > MEDIO; return avisar(cerco ? 'La punta quedó de frente al cerco y no hay lugar para doblar. Deshacé el último riel y girá antes.' : 'Desde acá no hay lugar para llegar a la estación. Deshacé algún riel o dejá más espacio libre detrás de la estación.', 'mal'); }
+  const c = r.reduce((s, p) => s + precioPieza(p), 0); if (!conPlata(c)) { P.rehacer(ant); return avisar('Unirla cuesta ' + pesos(c) + ' y no te alcanza', 'mal'); } cobrar(-c); Ed.o.gasto += c; Ed.antes.push(ant); Ed.i = -1; verRiel(true); Son.premio(); avisar('Circuito cerrado. Probá el tren o tocá Listo.', 'bien'); guardar();
 };
-$('rTirar').onclick = tirarRiel;
+$('rTirar').onclick = tirarRiel; $('rDespues').onclick = () => { const o = salirRiel(); if (o.api.pista.cerrada) medirRusa(o); abrirFicha(o); guardar(); };
 $('rCol').innerHTML = [C.rojo, C.azul, C.verde, C.naranja, C.violeta, C.rosa].map(c => `<button data-c="${c}" aria-label="Color de pista" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
-$('rCol').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = Ed.o, p = o.api.pista; o.color = +b.dataset.c; liberar(o.api.g); o.api = crearRusa(p, o.r, o.cx, o.cz, o.color, pisable); o.api.alCadena = () => { if (J && J.o === o) Son.cadena(); }; o.api.g.traverse(m => m.userData.o = o); raiz.add(o.api.g); verRiel(false); };
+$('rCol').onclick = e => { const b = e.target.closest('button'); if (!b) return; pararPrueba(); const o = Ed.o, p = o.api.pista; o.color = +b.dataset.c; liberar(o.api.g); o.api = crearRusa(p, o.r, o.cx, o.cz, o.color, pisable); o.api.alCadena = () => { if (J && J.o === o) Son.cadena(); }; o.api.g.traverse(m => m.userData.o = o); raiz.add(o.api.g); verRiel(false); };
 function verNoche() { $('bNoche').textContent = nocheMeta ? 'Día' : 'Noche'; }
 $('bNoche').onclick = () => { nocheMeta = nocheMeta ? 0 : 1; verNoche(); Son.clic(); }; $('bVel').onclick = () => { vel = vel === 1 ? 3 : vel === 3 ? 0 : 1; $('bVel').textContent = vel ? vel + '×' : 'Pausa'; Son.clic(); };
 $('bCaminar').onclick = () => { Son.iniciar(); fundido(() => { Object.assign(YO, { x: 0, z: 69, yaw: 0, pit: .05 }); ponerModo('caminar'); avisar('Caminá con la palanca o WASD y acercate a un juego para subirte'); }); };
@@ -343,7 +385,7 @@ reemplazar($('bNuevo'), () => entrar(vacio(nom(), $('libre').checked))); reempla
 
 /* ---------- Entrada: dedos, mouse, teclado ---------- */
 const ptrs = new Map(), rayo = new THREE.Raycaster(), pl = new THREE.Plane(new V3(0, 1, 0), 0); let gesto = null, ultPunto = null;
-const escribiendo = () => document.activeElement?.matches('input:not([type=checkbox])');
+const escribiendo = () => document.activeElement?.matches('input:not([type=checkbox]):not([type=range])');
 function aSuelo(x, y) { rayo.setFromCamera(new THREE.Vector2(x / ancho * 2 - 1, 1 - y / alto * 2), cam); const p = rayo.ray.intersectPlane(pl, new V3()); return p; }
 const celdaEn = (x, y) => { const p = aSuelo(x, y); return p ? idCelda(p.x, p.z) : -1; };
 const pincel = () => H && (H.k !== 'poner' || DEFS[H.t].deco);
@@ -376,12 +418,13 @@ lienzo.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(c
 addEventListener('keydown', e => { if (escribiendo() || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); teclas[k] = true; if (k.startsWith('arrow') || (k === ' ' && modo === 'subido')) e.preventDefault(); if (e.repeat) return; if (k === 'r' && H) girar(); if (k === 'enter' && fan?.g && document.activeElement === document.body) construir(); if (k === 'escape') { if (H) soltar(); else if (modo === 'subido') bajar(); else if (modo === 'caminar') $('bSalirPaseo').click(); else cerrarFicha(); } if (modo === 'subido' && k === 'c') $('bCam').click(); if (modo === 'caminar' && (k === 'f' || k === 'enter') && cerca) { e.preventDefault(); subir(cerca); } });
 addEventListener('keyup', e => teclas[e.key.toLowerCase()] = false); addEventListener('blur', () => { for (const k in teclas) teclas[k] = false; });
 { const j = $('joy'), q = j.firstElementChild; let id = null; const mv = e => { const r = j.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 48, y = (e.clientY - r.top - r.height / 2) / 48; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = -y; q.style.transform = `translate(${x * 42}px,${y * 42}px)`; }, fin = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; q.style.transform = ''; }; j.onpointerdown = e => { id = e.pointerId; j.setPointerCapture(id); mv(e); }; j.onpointermove = e => { if (e.pointerId === id) mv(e); }; j.onpointerup = j.onpointercancel = fin; }
-addEventListener('resize', medir); addEventListener('pagehide', guardar);
+addEventListener('resize', () => { medir(); encuadre(); }); addEventListener('pagehide', guardar);
 
 /* ---------- Bucle ---------- */
 let ant = performance.now(), tHud = 0, tGua = 0, tSuc = 0;
 function simular(dt) {
   for (const o of E.objs) if (!o.def.deco && !o.def.puesto && !(Ed && Ed.o === o)) andar(o, dt);
+  if (Ed?.prueba) probarPaso(dt);
   for (let i = E.gente.length - 1; i >= 0; i--) if (!moverVisitante(E.gente[i], dt)) E.gente.splice(i, 1);
   const js = juegos().filter(o => o.conect), dc = E.objs.length - js.length, cap = Math.min(150, js.length ? 8 + js.reduce((s, o) => s + o.emo * 2.9, 0) + Math.min(25, dc * .3) : 4) * clamp(E.felis / 62, .35, 1.1);
   if ((E.lleg -= dt) < 0) { E.lleg = azar(.5, 1.8) * (js.length ? 1 : 4); if (E.gente.length < Math.min(150, cap)) nuevoVisitante(elegir(ENT)); }

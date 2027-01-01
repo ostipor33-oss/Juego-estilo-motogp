@@ -7,7 +7,7 @@ Es independiente del proyecto de Unity (`TallerAPista/`). Abrí `index.html`; no
 |---|---|
 | `js/motor.js` | Geometría combinada por lotes, luces, gente instanciada y sonido |
 | `js/juegos.js` | Modelos y movimiento de juegos, puestos y adornos, con precios y emoción (`DEFS`) |
-| `js/montania.js` | Pista por piezas, física del tren y cierre automático del circuito |
+| `js/montania.js` | Rieles libres y loops a medida, física del tren y unión con la estación |
 | `js/mundo.js` | Cielo, terreno, entrada, día y noche, calidad adaptable |
 | `js/parque.js` | Construcción, visitantes, plata, objetivos, cámaras, interfaz y guardado |
 

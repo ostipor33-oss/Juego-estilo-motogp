@@ -228,7 +228,7 @@ const DEFS = {
   barco: { n: 'Barco pirata', w: 5, h: 3, $: 4200, emo: 7, dur: 38, crear: crearBarco },
   martillo: { n: 'Martillo', w: 6, h: 3, $: 6500, emo: 9, dur: 46, crear: crearMartillo },
   caida: { n: 'Caída libre', w: 3, h: 3, $: 6000, emo: 9, dur: 29, crear: crearCaida },
-  rusa: { n: 'Montaña rusa a medida', w: 3, h: 6, $: 2500, emo: 5, rusa: 1, nota: 'La armás vos' },
+  rusa: { n: 'Creá tu montaña rusa', w: 3, h: 6, $: 2500, emo: 5, rusa: 1, nota: 'Riel por riel' },
   rusa1: { n: 'El Yacaré', w: 3, h: 6, $: 6800, emo: 6, rusa: 1, nota: 'Ya armada' },
   rusa2: { n: 'El Pampero', w: 3, h: 6, $: 11500, emo: 9, rusa: 1, nota: 'Ya armada, con loop' },
   pochoclos: { n: 'Pochoclos', w: 1, h: 1, $: 500, puesto: 'hambre', precio: 15, crear: crearPochoclos },
