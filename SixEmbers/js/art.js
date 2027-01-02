@@ -96,10 +96,12 @@ const ART = {
     dot(c, 54, -2, 12, '#e9c9a8'); c.fillStyle = C.white; c.fill(P('M38 12 C44 4 64 4 70 12 L72 22 L36 22Z')); dot(c, 50, -3, 2, C.ink); dot(c, 58, -3, 2, C.ink);
     cut(c, box(96, -70, 30, 140, 6), C.red, C.redD, '#f2788a', 8);
   }],
-  zero: [420, 500, c => { const p = new Path2D(); p.ellipse(0, 0, 176, 220, 0, 0, TAU); p.ellipse(0, 0, 104, 146, 0, 0, TAU, true); cut(c, p, C.bone, C.paperD, C.white, 16, 7); c.save(); c.clip(p); c.strokeStyle = C.red; c.lineWidth = 2; for (let y = -210; y < 220; y += 18) { c.beginPath(); c.moveTo(-200, y); c.lineTo(200, y); c.stroke(); } c.restore(); }],
   lanternTop: [200, 220, c => {
     cut(c, box(-64, 62, 128, 24, 6), C.brass, C.brassD, C.brassL, 6); cut(c, P('M-70 -52 C-58 -98 58 -98 70 -52Z'), C.teal, C.tealD, '#7fd6cf', 9); cut(c, circ(0, -96, 9), C.brass, C.brassD, C.brassL, 3);
     c.fillStyle = '#fff3c9'; c.fill(box(-52, -52, 104, 114, 4)); c.fillStyle = '#ffd98a'; c.fill(box(8, -52, 44, 114, 4)); [-52, -18, 18, 52].forEach(x => ln(c, [[x, -52], [x, 62]], 6, C.ink)); [-52, -18, 18, 52].forEach(x => ln(c, [[x, -52], [x, 62]], 3, C.brass));
+  }],
+  vesper: [380, 250, c => {
+    isle(c, 0, -60, 340, 176, '#8a3550', '#561730', '#3f0f24'); [-138, -100, 72, 108].forEach((x, i) => house(c, x, -62, 30, 30 + i % 2 * 16, '#f0c9a8', C.red, C.ink)); cut(c, P('M-62 -62 L-46 -118 L46 -118 L62 -62Z'), C.bone, C.paperD, C.white, 8);
   }],
   ember: [72, 72, c => { const p = new Path2D(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU - Math.PI / 2, r = i % 2 ? 17 : 29; p[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); cut(c, p, C.gold, '#ff9a4a', C.white, 5, 3.5); dot(c, -5.5, 0, 2.6, C.ink); dot(c, 5.5, 0, 2.6, C.ink); c.strokeStyle = C.ink; c.lineWidth = 1.8; c.lineCap = 'round'; c.stroke(P('M-3.5 6 C-1.5 8.5 1.5 8.5 3.5 6')); }],
   bigCannon: [300, 420, c => {

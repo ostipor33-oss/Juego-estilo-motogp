@@ -14,6 +14,9 @@ const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if
 const turn = (a, b, m) => a + clamp(angDiff(a, b), -m, m);
 const ease = t => t * t * (3 - 2 * t);
 
+/* older tablets have no Path2D.roundRect */
+if (!Path2D.prototype.roundRect) Path2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(+r || 0, Math.abs(w) / 2, Math.abs(h) / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+
 /* ---- save ---- */
 const SAVE_KEY = 'six-embers-save';
 const freshSave = () => ({
@@ -73,6 +76,7 @@ function bindInput() {
   cv.addEventListener('pointerdown', e => {
     AU.wake();
     const p = at(e);
+    if (GAME.mode === 'finale') { finaleAim(p); finaleFire(); IN.touch = e.pointerType === 'touch'; return; }
     if (e.pointerType === 'touch') {
       IN.touch = true; document.body.classList.add('touch');
       const side = (GAME.turret || p.x > V.cw * 0.5) ? 'aim' : 'move';
@@ -88,7 +92,7 @@ function bindInput() {
       for (const k in IN.sticks) if (IN.sticks[k] && IN.sticks[k].id === e.pointerId) { IN.sticks[k].x = p.x; IN.sticks[k].y = p.y; }
       return;
     }
-    IN.mouse = at(e); IN.mouseUsed = true;
+    IN.mouse = at(e); IN.mouseUsed = true; if (GAME.mode === 'finale') finaleAim(IN.mouse);
   });
   const up = e => {
     if (e.pointerType === 'touch') { for (const k in IN.sticks) if (IN.sticks[k] && IN.sticks[k].id === e.pointerId) delete IN.sticks[k]; return; }

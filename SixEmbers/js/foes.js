@@ -2,7 +2,7 @@
 /* The Ledger's fleet. ai() sets motion; the engine moves, collides and draws. */
 const aimAt = e => { /* what this ship is after */
   if (lamp) return lamp;
-  const live = allies.filter(a => !a.lost); if (live.length) { let b = live[0]; for (const a of live) if (hyp(a.x - e.x, a.y - e.y) < hyp(b.x - e.x, b.y - e.y)) b = a; return rng() < 0.0 ? me : b; }
+  const live = allies.filter(a => !a.lost); if (e.want === undefined) e.want = rng() < 0.45; if (live.length && !e.want) { let b = live[0]; for (const a of live) if (hyp(a.x - e.x, a.y - e.y) < hyp(b.x - e.x, b.y - e.y)) b = a; return b; }
   return me;
 };
 const every = (e, s, off) => { const p = s / D().rate; e.cd = e.cd === undefined ? (off === undefined ? p * 0.6 : off) : e.cd; return e.cd <= 0 ? (e.cd = p, true) : false; };
@@ -49,7 +49,7 @@ const FOES = {
   } },
   gear: { hp: 1, r: 90, hazard: true, solid: true, ai(e, dt) { e.vx = -(e.sp || 90); if (e.bob) e.y = e.y0 + Math.sin(e.t * 0.9 + e.seed) * e.bob; e.rot += dt * (e.w || 0.7); }, draw(c, e) { spr(c, 'gear', e.x, e.y, e.rot, e.r / 97); } },
   /* a ruled line with one gap */
-  rule: { hp: 1, r: 0, hazard: true, ai(e) { e.vx = -(e.sp || 170); const g = e.gap / 2, cy = e.y0 + Math.sin(e.t * (e.fq || 1)) * (e.bob || 0); e.y = cy; e.r = 0; if (Math.abs(e.x - me.x) < 12 + me.r && Math.abs(me.y - cy) > g - me.r * 0.6) hurt(1); },
+  rule: { hp: 1, r: 0, hazard: true, noTouch: true, ai(e) { e.vx = -(e.sp || 170); const g = e.gap / 2, cy = e.y0 + Math.sin(e.t * (e.fq || 1)) * (e.bob || 0); e.y = cy; e.r = 0; if (Math.abs(e.x - me.x) < 12 + me.r && Math.abs(me.y - cy) > g - me.r * 0.6) hurt(1); },
     draw(c, e) { const g = e.gap / 2; for (const [y0, y1] of [[-20, e.y - g], [e.y + g, V.H + 20]]) { c.fillStyle = C.ink; c.fillRect(e.x - 10, y0, 20, y1 - y0); c.fillStyle = C.red; c.fillRect(e.x - 6, y0, 12, y1 - y0); c.fillStyle = '#f2788a'; c.fillRect(e.x - 6, y0, 3, y1 - y0); } for (const y of [e.y - g, e.y + g]) { cut(c, circ(e.x, y, 13), C.brass, C.brassD, C.brassL, 4, 4); } } },
 };
 /* formations */

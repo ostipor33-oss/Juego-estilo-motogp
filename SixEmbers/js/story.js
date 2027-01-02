@@ -294,6 +294,8 @@ const UI = {
   flareReady: ['Flare ready', 'Bengala lista'],
   unbalanced: ['Out of balance! Hit the other pan', '¡Desparejo! Pegale al otro plato'],
   hidden: ['Hidden in the dark. Light the wicks', 'Escondido en lo oscuro. Prendé las mechas'],
+  toFinale: ['Fire the six embers', 'Lanzar las seis brasas'],
+  miss: ['Almost. Once more!', 'Casi. ¡Otra vez!'],
   soon: ['This chapter is still being built.', 'Este capítulo todavía se está construyendo.'],
   again: ['Play again', 'Jugar de nuevo'],
   theEnd: ['The end', 'Fin'],

@@ -12,7 +12,7 @@ function applyLang() { document.documentElement.lang = SAVE.lang; $('bPause').se
 function showHome() {
   GAME.mode = 'menu'; GAME.scene = 'title'; view = 'home'; AU.setSong('title'); $('hud').hidden = true;
   const n = nextChapter(), fresh = !SAVE.done.length;
-  open(`<div class="home"><div class="name"><h1>Six Embers</h1><p>${tr(UI.tagline)}</p></div>${n ? btn('go:' + n, fresh ? tr(UI.play) : `${tr(UI.cont)} ${n}`, 'big') : btn('go:1', tr(UI.again), 'big')}<div class="pair">${btn('chapters', tr(UI.chapters), 'quiet')}${btn('workshop', tr(UI.workshop), 'quiet')}${btn('logbook', tr(UI.logbook), 'quiet')}${btn('settings', tr(UI.settings), 'quiet')}</div><div class="pair">${btn('lang', SAVE.lang === 'es' ? 'English' : 'Español', 'quiet')}</div></div>`);
+  open(`<div class="home"><div class="name"><h1>Six Embers</h1><p>${tr(UI.tagline)}</p></div>${SAVE.atFinale ? btn('finale', tr(UI.toFinale), 'big') : n ? btn('go:' + n, fresh ? tr(UI.play) : `${tr(UI.cont)} ${n}`, 'big') : btn('go:1', tr(UI.again), 'big')}<div class="pair">${btn('chapters', tr(UI.chapters), 'quiet')}${btn('workshop', tr(UI.workshop), 'quiet')}${btn('logbook', tr(UI.logbook), 'quiet')}${btn('settings', tr(UI.settings), 'quiet')}</div><div class="pair">${btn('lang', SAVE.lang === 'es' ? 'English' : 'Español', 'quiet')}</div></div>`);
 }
 function showChapters() {
   view = 'chapters';
@@ -47,7 +47,7 @@ function resumeGame() { shut(); GAME.mode = 'play'; backTo = 'home'; }
 function showDead(why) { view = 'dead'; open(`<div class="sheet narrow"><h2>${tr(UI[why])}</h2><p class="help">${tr(UI.deadHint)}</p><div class="stack">${btn('retry', tr(UI.restart))}${btn('workshopD', tr(UI.workshop), 'quiet')}${btn('home', tr(UI.quit), 'quiet')}</div></div>`); }
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function finishChapter() {
-  GAME.mode = 'menu'; const n = GAME.ch; if (!SAVE.done.includes(n)) SAVE.done.push(n); SAVE.open = Math.max(SAVE.open, Math.min(6, n + 1)); const b = SAVE.best[n]; if (!b || stats.hits < b.hits || (stats.hits === b.hits && stats.t < b.t)) SAVE.best[n] = { hits: stats.hits, t: Math.round(stats.t) }; store(); $('hud').hidden = true; GAME.scene = 'cut';
+  GAME.mode = 'menu'; const n = GAME.ch; if (n < 6 && !SAVE.done.includes(n)) SAVE.done.push(n); if (n === 6) SAVE.atFinale = true; SAVE.open = Math.max(SAVE.open, Math.min(6, n + 1)); const b = SAVE.best[n]; if (!b || stats.hits < b.hits || (stats.hits === b.hits && stats.t < b.t)) SAVE.best[n] = { hits: stats.hits, t: Math.round(stats.t) }; store(); $('hud').hidden = true; GAME.scene = 'cut';
   playScene(CHAPTERS[n - 1].outro, () => n === 6 && typeof startFinale === 'function' ? startFinale() : showResults(n));
 }
 function showResults(n) {
@@ -55,14 +55,14 @@ function showResults(n) {
   open(`<div class="sheet narrow"><h2>${tr(CHAPTERS[n - 1].name)}</h2><p class="help">${tr(UI.done)}</p><div class="tally"><div>${tr(UI.time)}<b>${mmss(s.t)}</b></div><div>${tr(UI.downed)}<b>${s.downed}</b></div><div>${tr(UI.hits)}<b>${s.hits}</b></div><div>${tr(UI.sparks)}<b>${s.sparks}</b></div></div>${n < 6 && c ? `<div class="row"><canvas data-can="${n}" width="184" height="112"></canvas><div><b>${tr(UI.newCannon)}: ${tr(c.name)}</b><small>${tr(c.does)}</small></div></div>` : ''}<div class="stack">${n < 6 ? (more ? btn('go:' + (n + 1), `${tr(UI.toNext)} ${n + 1}`) : `<p>${tr(UI.soon)}</p>`) : ''}${btn('workshopR:' + n, tr(UI.workshop), 'quiet')}${btn('home', tr(UI.quit), 'quiet')}</div></div>`); paintCans();
 }
 function goChapter(n) { if (!LEVELS[n] || n > SAVE.open) return; backTo = 'home'; shut(); GAME.scene = 'cut'; AU.setSong('c' + n); me = null; GAME.ch = n; playScene(CHAPTERS[n - 1].intro, () => launch(n, 0)); }
-function launch(n, seg) { shut(); startChapter(n, seg); GAME.scene = 'world'; $('hud').hidden = false; toast(tr(CHAPTERS[n - 1].goal), 5); }
+function launch(n, seg) { shut(); startChapter(n, seg); GAME.scene = 'world'; $('hud').hidden = false; $('plates').hidden = !!LEVELS[n].turret; toast(tr(CHAPTERS[n - 1].goal), 5); }
 
 menu.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; AU.wake(); AU.play('ui'); const [a, x, y] = b.dataset.act.split(':'); if (a !== 'erase') eraseArmed = false;
   const acts = {
     go: () => goChapter(+x), chapters: showChapters, logbook: showLogbook, settings: () => { if (view !== 'pause') backTo = 'home'; showSettings(); }, home: () => { backTo = 'home'; me = null; resetWorld(); showHome(); }, workshop: () => { backTo = 'home'; showWorkshop(); }, workshopD: () => { backTo = 'dead'; showWorkshop(); }, workshopR: () => { backTo = 'results:' + x; showWorkshop(); },
     back: () => { const [v, n] = backTo.split(':'); if (v === 'pause') showPause(); else if (v === 'dead') showDead(GAME.failed || 'dead'); else if (v === 'results') showResults(+n); else showHome(); },
-    resume: resumeGame, retry: () => { backTo = 'home'; launch(GAME.ch, GAME.seg); }, buy: () => { const u = UPGRADES.find(q => q.id === x), l = SAVE.up[x], cost = u.cost[l]; if (cost && SAVE.sparks >= cost) { SAVE.sparks -= cost; SAVE.up[x]++; store(); AU.play('heal'); } showWorkshop(); },
+    resume: resumeGame, finale: startFinale, retry: () => { backTo = 'home'; launch(GAME.ch, GAME.seg); }, buy: () => { const u = UPGRADES.find(q => q.id === x), l = SAVE.up[x], cost = u.cost[l]; if (cost && SAVE.sparks >= cost) { SAVE.sparks -= cost; SAVE.up[x]++; store(); AU.play('heal'); } showWorkshop(); },
     lang: () => { SAVE.lang = x || (SAVE.lang === 'es' ? 'en' : 'es'); store(); applyLang(); x ? showSettings() : showHome(); }, diff: () => { SAVE.diff = x; store(); if (me) me.hp = Math.min(me.hp, maxPlates()); showSettings(); }, set: () => { SAVE[x] = y === '1'; store(); showSettings(); },
     erase: () => { if (!eraseArmed) { eraseArmed = true; showSettings(); return; } const l = SAVE.lang; eraseArmed = false; SAVE = freshSave(); SAVE.lang = l; store(); showHome(); }, x: () => {},
   }; (acts[a] || (() => {}))();
@@ -100,6 +100,7 @@ $('bPause').addEventListener('click', () => { pauseGame(); });
 function onKey(k, e) {
   if (k === 'm') { SAVE.music = SAVE.music ? 0 : 6; AU.vol(); store(); return; }
   if (GAME.mode === 'scene') { if (k === 'escape') endScene(); else if ((k === 'enter' || k === ' ') && e.target.tagName !== 'BUTTON') { AU.wake(); nextLine(); } return; }
+  if (GAME.mode === 'finale') { if (k === ' ' || k === 'enter') { AU.wake(); finaleFire(); } return; }
   if (GAME.mode === 'pause') { if (k === 'escape' || k === 'p') { if (view === 'pause') resumeGame(); else showPause(); } return; }
   if (GAME.mode !== 'play') { if (k === 'escape' && ['chapters', 'workshop', 'logbook', 'settings'].includes(view)) { const b = menu.querySelector('[data-act=back]'); if (b) b.click(); } return; }
   AU.wake(); if (k === 'escape' || k === 'p') pauseGame(); else if (k === 'shift' || k === 'f') flare(); else if (k === 'q') cycleCannon(-1); else if (k === 'e') cycleCannon(1); else if (k >= '1' && k <= '6') setCannon(+k - 1);

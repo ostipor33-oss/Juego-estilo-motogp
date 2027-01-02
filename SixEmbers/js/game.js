@@ -1,7 +1,7 @@
 'use strict';
 /* World state, the Heron, cannons, shots, pickups and the chapter runner. */
 const GAME = { mode: 'menu', ch: 1, t: 0, seg: 0, turret: false, dark: 0, scroll: 0, speed: 60 };
-const DIFF = { story: { plates: 9, rate: 0.6, shot: 0.8, foe: 0.8, ally: 1.7 }, normal: { plates: 6, rate: 1, shot: 1, foe: 1, ally: 1 }, hard: { plates: 4, rate: 1.35, shot: 1.2, foe: 1.25, ally: 0.75 } };
+const DIFF = { story: { plates: 9, rate: 0.6, shot: 0.8, foe: 0.8, ally: 1.7 }, normal: { plates: 6, rate: 1, shot: 1, foe: 1, ally: 1 }, hard: { plates: 4, rate: 1.35, shot: 1.2, foe: 1.2, ally: 0.95 } };
 const D = () => DIFF[SAVE.diff] || DIFF.normal;
 let me, foes = [], shots = [], inks = [], parts = [], picks = [], allies = [], wicks = [], beams = [], lamp = null, boss = null, run = null;
 let shakeAmt = 0, hitStop = 0, stats, radioQ = [];
@@ -15,9 +15,9 @@ function startChapter(n, seg) {
   resetWorld();
   const c = LEVELS[n];
   Object.assign(GAME, { ch: n, seg: seg || 0, t: 0, scroll: (seg || 0) * 900, speed: c.speed, turret: !!c.turret, dark: c.dark ? 1 : 0, mode: 'play', ending: 0, failed: null });
-  if (!seg) stats = { t: 0, hits: 0, downed: 0, sparks: 0 };
+  if (!seg || !stats) stats = { t: 0, hits: 0, downed: 0, sparks: 0 };
   me = { x: V.W * 0.2, y: V.H * 0.5, vx: 0, vy: 0, r: 15, hp: maxPlates(), inv: 1.5, flare: seg ? 1 : 0.4, can: Math.min(n, CANNONS.length) - 1, cool: 0, aim: 0, recoil: 0, charge: 0, tilt: 0, flash: 0, heat: 0 };
-  if (GAME.turret) { me.x = V.W / 2; me.y = V.H / 2 - 92; lamp = { x: V.W / 2, y: V.H / 2, r: 52, hp: 100, max: 100, flash: 0 }; }
+  if (GAME.turret) { me.x = V.W / 2 - 8; me.y = V.H / 2 - 42; lamp = { x: V.W / 2, y: V.H / 2 + 20, r: 54, hp: 100, max: 100, flash: 0 }; }
   if (c.setup) c.setup(GAME.seg);
   run = new Runner(c.segs[GAME.seg]());
   AU.setSong('c' + n); hudReset();
@@ -38,6 +38,8 @@ function spawn(type, fy, o) {
   const d = FOES[type], e = Object.assign({ type, x: V.W + 60, y: V.H * (fy === undefined ? 0.5 : fy), vx: 0, vy: 0, r: d.r, hp: d.hp * (d.hazard ? 1 : D().foe), t: 0, k: 0, rot: 0, flash: 0, seed: rng() * 10, hazard: !!d.hazard, scale: 1 }, o || {});
   e.hp *= e.tough || 1; e.max = e.hp; e.y0 = e.y; if (d.init) d.init(e); foes.push(e); return e;
 }
+let hintT = -99;
+function hint(txt) { if (GAME.t < hintT + 7 && GAME.t >= hintT) return; hintT = GAME.t; toast(tr(txt), 3); }
 const radio = k => { const l = CHAPTERS[GAME.ch - 1].radio[k]; if (l) radioQ.push(l); };
 
 /* ---- damage ---- */
@@ -50,7 +52,7 @@ function fail(why) { if (GAME.failed) return; GAME.failed = why; GAME.ending = 1
 function strike(e, dmg, x, y) {
   if (e.dead) return 0; const d = FOES[e.type] || e.def;
   if (e.shield && e.shield(e, x, y)) { AU.play('ping'); puff(x, y, 2, C.bone); return 0; }
-  const m = e.armor === undefined ? 1 : e.armor; if (m <= 0) { AU.play('ping'); puff(x, y, 2, C.bone); return 0; }
+  const m = e.armor === undefined ? 1 : e.armor; if (m <= 0) { AU.play('ping'); puff(x, y, 2, C.bone); if (e.onBlock) e.onBlock(); return 0; }
   e.hp -= dmg * m; e.flash = 0.07; AU.play(m < 0.5 ? 'ping' : 'hit'); me.flare = Math.min(1, me.flare + dmg * m * 0.00042 * (1 + 0.25 * SAVE.up.flare));
   if (e.hp <= 0) kill(e, d); return dmg * m;
 }
@@ -82,11 +84,11 @@ function nearest(x, y, skip, max, pref) { let b = null, bd = (max || 1e9) ** 2; 
 /* ---- cannons ---- */
 const GUN = [
   { rate: 0.135, dmg: 9, fire(a, x, y, p) { shoot('sBell', x, y, a + rand(-0.015, 0.015), 920, 9 * p, { r: 8 }); } },
-  { rate: 0.34, dmg: 5, fire(a, x, y, p) { for (let i = 0; i < 9; i++) shoot('sHail', x, y, a + (i - 4) * 0.075 + rand(-0.03, 0.03), rand(700, 880), 5.6 * p, { r: 6, life: 0.52 }); } },
+  { rate: 0.34, dmg: 5, fire(a, x, y, p) { for (let i = 0; i < 9; i++) shoot('sHail', x, y, a + (i - 4) * 0.075 + rand(-0.03, 0.03), rand(700, 880), 5.6 * p, { r: 6, life: 0.62 }); } },
   { rate: 0.6, dmg: 46, fire(a, x, y, p) { shoot('sHarpoon', x, y, a, 1250, 44 * p, { r: 12, pierce: true }); me.recoil = 1.8; } },
   { rate: 0.3, dmg: 17, fire(a, x, y, p) { shoot('sComet', x, y, a + rand(-0.28, 0.28), 420, 18 * p, { r: 9, home: 7, life: 2.4 }); } },
   { rate: 0.2, dmg: 9, fire(a, x, y, p) { zap(a, x, y, 11.5 * p); } },
-  { rate: 1.45, dmg: 110, charge: 0.55, fire(a, x, y, p) { beams.push({ mine: true, a, t: 0, life: 0.42, w: 46, dmg: 240 * p, hit: new Map() }); shake(5); me.recoil = 2.2; } },
+  { rate: 1.45, dmg: 110, charge: 0.55, fire(a, x, y, p) { beams.push({ mine: true, a, t: 0, life: 0.42, w: 46, dmg: 158 * p }); shake(5); me.recoil = 2.2; } },
 ];
 const SND = ['bell', 'hail', 'harpoon', 'comet', 'tempest', 'sunrise'];
 const power = () => (1 + 0.18 * SAVE.up.bore);
@@ -149,7 +151,9 @@ function updateMe(dt) {
 function autoTarget(from) {
   /* closest threat first, but prefer what can be hurt right now */
   let b = null, bs = 1e9;
-  for (const e of targets()) { let s = hyp(e.x - from.x, e.y - from.y); if (e.armor !== undefined && e.armor < 0.5) s += 900; if (e.prio) s -= e.prio; if (e.x < from.x - 60 && !GAME.turret) s += 200; if (s < bs) { bs = s; b = e; } }
+  for (const e of targets()) { let s = hyp(e.x - from.x, e.y - from.y); if (e.armor !== undefined && e.armor < 0.5) s += 900; if (e.wick) s += boss ? 250 : 700; if (e.prio) s -= e.prio; if (e.x < from.x - 60 && !GAME.turret) s += 200; if (s < bs) { bs = s; b = e; } }
+  /* in the tower, ink that is about to land is worth shooting down */
+  if (lamp) for (const i of inks) { const s = hyp(i.x - lamp.x, i.y - lamp.y) + 90; if (s < 330 && s < bs) { bs = s; b = { x: i.x, y: i.y, mvx: i.vx, mvy: i.vy }; } }
   return b;
 }
 function lead(from, e) { const sp = [920, 800, 1250, 600, 1e9, 1e9][me.can], t = Math.min(0.7, hyp(e.x - from.x, e.y - from.y) / sp); return Math.atan2(e.y + (e.mvy || 0) * t - from.y, e.x + (e.mvx || 0) * t - from.x); }
@@ -166,7 +170,7 @@ function update(dt) {
   /* foes */
   for (const e of foes) {
     const d = FOES[e.type], ox = e.x, oy = e.y; e.t += dt; e.flash = Math.max(0, e.flash - dt); d.ai(e, dt); e.x += e.vx * dt; e.y += e.vy * dt; e.mvx = (e.x - ox) / dt; e.mvy = (e.y - oy) / dt;
-    if (!GAME.ending && !e.dead && !e.ghost && hyp(e.x - me.x, e.y - me.y) < e.r * 0.82 + me.r) { if (!GAME.turret) { hurt(1); if (!e.hazard && !d.heavy) { e.hp = 0; kill(e, d); } } }
+    if (!GAME.ending && !e.dead && !e.ghost && !d.noTouch && hyp(e.x - me.x, e.y - me.y) < e.r * 0.82 + me.r) { if (!GAME.turret) { hurt(1); if (!e.hazard && !d.heavy) { e.hp = 0; kill(e, d); } } }
     if (!e.hazard && !e.dead) for (const a of guarded()) if (hitsAlly(a, e.x, e.y, e.r * 0.7)) { dent(a, d.ram || 8); e.dead = true; boomAt(e.x, e.y, 1); break; }
     if (e.x < -140 || e.x > V.W + 500 || e.y < -400 || e.y > V.H + 400) e.dead = true;
   }
@@ -178,6 +182,7 @@ function update(dt) {
     if (s.home) { const e = nearest(s.x, s.y, null, 620, q => !(q.armor <= 0)); const sp = Math.min(760, hyp(s.vx, s.vy) + 700 * dt); if (e) s.rot = turn(s.rot, angTo(s, e), s.home * dt); s.vx = Math.cos(s.rot) * sp; s.vy = Math.sin(s.rot) * sp; if (parts.length < 200 && rng() < 0.5) parts.push({ k: 'dot', x: s.x, y: s.y, vx: 0, vy: 0, t: 0, life: 0.25, s: 3, c: C.gold }); }
     s.x += s.vx * dt; s.y += s.vy * dt;
     if (s.t > s.life || s.x < -60 || s.x > V.W + 60 || s.y < -60 || s.y > V.H + 60) { s.dead = true; continue; }
+    if (GAME.turret) for (const b of inks) if (!b.dead && hyp(b.x - s.x, b.y - s.y) < b.r + s.r + 9) { b.dead = true; puff(b.x, b.y, 3, C.gold); if (!s.pierce) { s.dead = true; break; } }
     for (const w of wicks) if (!w.lit && hyp(w.x - s.x, w.y - s.y) < w.r + s.r) { lightWick(w); if (!s.pierce) s.dead = true; }
     for (const e of foes) {
       if (s.dead) break; if (e.dead || e.ghost || (s.seen && s.seen.has(e))) continue;
@@ -187,10 +192,10 @@ function update(dt) {
   }
   /* ink shots */
   for (const b of inks) {
-    b.t += dt; if (b.grav) b.vy += b.grav * dt; if (b.slow) { b.vx *= 1 - b.slow * dt; b.vy *= 1 - b.slow * dt; } b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.dead) continue; b.t += dt; if (b.grav) b.vy += b.grav * dt; if (b.slow) { b.vx *= 1 - b.slow * dt; b.vy *= 1 - b.slow * dt; } b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.t > (b.life || 12) || b.x < -40 || b.x > V.W + 120 || b.y < -60 || b.y > V.H + 60) { b.dead = true; continue; }
     if (!GAME.turret && hyp(b.x - me.x, b.y - me.y) < b.r + me.r - 3) { if (me.inv <= 0) { hurt(1); b.dead = true; } }
-    else for (const a of guarded()) if (hitsAlly(a, b.x, b.y, b.r)) { dent(a, 3); b.dead = true; puff(b.x, b.y, 3, C.red); break; }
+    else for (const a of guarded()) if (hitsAlly(a, b.x, b.y, b.r)) { dent(a, 2); b.dead = true; puff(b.x, b.y, 3, C.red); break; }
     for (const e of foes) if (e.type === 'gear' && hyp(b.x - e.x, b.y - e.y) < e.r) b.dead = true;
   }
   updateBeams(dt);
@@ -203,7 +208,7 @@ function update(dt) {
     if (p.t > 12) p.dead = true;
   }
   for (const a of allies) { a.flash = Math.max(0, a.flash - dt); }
-  if (lamp) lamp.flash = Math.max(0, lamp.flash - dt);
+  if (lamp) { lamp.flash = Math.max(0, lamp.flash - dt); if (!GAME.ending) lamp.hp = Math.min(lamp.max, lamp.hp + dt); }
   for (const w of wicks) { w.t = (w.t || 0) + dt; if (w.lit > 0) { w.lit -= dt; if (w.lit <= 0) w.lit = 0; } if (w.drift) { w.x -= GAME.speed * 1.1 * dt; if (w.x < -80) w.dead = true; } }
   updateParts(dt);
   const live = a => !a.dead; foes = foes.filter(live); shots = shots.filter(live); inks = inks.filter(live); picks = picks.filter(live); wicks = wicks.filter(live);
@@ -302,6 +307,29 @@ function drawSticks(c) {
 function drawCut(c, t) {
   BG[GAME.ch](c, t * 60, t); const x = V.W * 0.62, y = V.H * 0.34 + Math.sin(t * 1.1) * 10;
   c.save(); c.translate(x, y); c.scale(1.5, 1.5); glow(c, 'warm', -58, 4, 44, 0.5); drawHeron(c, 0, 0, Math.sin(t * 1.1) * 0.05, t, Math.min(GAME.ch, 6) - 1, -0.25, 0); c.restore();
+}
+/* the tower of Vesper Light, with its strength shown as a ring */
+function drawTower(c, t) {
+  spr(c, 'vesper', lamp.x, lamp.y + 128); spr(c, 'lanternTop', lamp.x, lamp.y, 0, 0.78, undefined, 1, lamp.flash > 0); const k = lamp.hp / lamp.max; glow(c, 'warm', lamp.x, lamp.y + 4, 150 + k * 60, 0.35 + k * 0.4); spr(c, 'ember', lamp.x, lamp.y + 4 + Math.sin(t * 2) * 3, Math.sin(t) * 0.12, 0.66);
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(27,22,34,.55)'; c.lineWidth = 9; c.beginPath(); c.arc(lamp.x, lamp.y, 92, 0, TAU); c.stroke(); c.strokeStyle = k > 0.35 ? C.gold : '#ff5a6e'; c.lineWidth = 5; c.beginPath(); c.arc(lamp.x, lamp.y, 92, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.001, k)); c.stroke();
+}
+function drawGunner(c) {
+  const x = me.x + 8, y = me.y - 32, flip = Math.cos(me.aim) < 0 ? -1 : 1; spr(c, 'mount', x, y + 15, 0, 1.3); spr(c, 'can' + me.can, x - Math.cos(me.aim) * me.recoil * 8, y - Math.sin(me.aim) * me.recoil * 8, me.aim, 1.3, 1.3 * flip, 1, me.flash > 0);
+}
+function drawAlly(c, a) {
+  if (a.lost) return; if (a.fix) glow(c, 'warm', a.x, a.y, 130, 0.35); spr(c, 'freighter', a.x, a.y, Math.sin(GAME.t * 0.8 + a.ph) * 0.03, 0.88, undefined, 1, a.flash > 0);
+  const k = a.hp / a.max; c.fillStyle = C.ink; c.fill(box(a.x - 52, a.y + 38, 104, 11, 5)); c.fillStyle = k > 0.35 ? C.gold : '#ff5a6e'; c.fill(box(a.x - 49, a.y + 41, Math.max(2, 98 * k), 5, 2));
+}
+/* darkness: a small canvas with holes of light cut in it */
+let dk = null;
+function drawDark(c) {
+  const q = 0.25, w = Math.ceil(V.W * q), h = Math.ceil(V.H * q); if (!dk) dk = document.createElement('canvas'); if (dk.width !== w || dk.height !== h) { dk.width = w; dk.height = h; }
+  const d = dk.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.globalAlpha = 1; d.clearRect(0, 0, w, h); d.fillStyle = 'rgba(4,9,15,.9)'; d.fillRect(0, 0, w, h); d.globalCompositeOperation = 'destination-out'; d.setTransform(q, 0, 0, q, 0, 0);
+  const s = sprite('glow-white').c, hole = (x, y, r, a) => { d.globalAlpha = Math.min(1, a); d.drawImage(s, x - r, y - r, r * 2, r * 2); };
+  for (let i = 0; i < 2; i++) hole(me.x + 30, me.y, 330, 1); hole(me.x + Math.cos(me.aim) * 200, me.y + Math.sin(me.aim) * 200, 260, 0.9);
+  for (const k of wicks) if (k.lit > 0) { const a = Math.min(1, k.lit / 1.2); hole(k.x, k.y, 400, a); hole(k.x, k.y, 300, a); } for (const k of shots) hole(k.x, k.y, 90, 0.9); for (const k of picks) hole(k.x, k.y, 60, 0.9); for (const k of parts) if (k.k === 'glow' || k.k === 'wave') hole(k.x, k.y, k.s * 2.2, 1 - k.t / k.life); for (const k of beams) if (k.mine) for (let i = 0; i < 12; i++) hole(k.x + Math.cos(k.a) * i * 120, k.y + Math.sin(k.a) * i * 120, 150, 1 - k.t / k.life);
+  if (boss && boss.lit !== undefined) { hole(boss.x, boss.y, 330, boss.lit * 1.3); hole(boss.x, boss.y, 300, boss.lit); }
+  c.save(); c.imageSmoothingEnabled = true; c.drawImage(dk, 0, 0, V.W, V.H); c.restore();
 }
 /* title: the lighthouse, the Heron, and one small light */
 function drawTitle(c, t) {
