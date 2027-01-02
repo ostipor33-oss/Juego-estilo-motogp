@@ -1,0 +1,4 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+export const serve = (port = 0) => new Promise(r => { const s = http.createServer((q, a) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': T[path.extname(f)] || 'text/plain' }); a.end(fs.readFileSync(f)); }); s.listen(port, '127.0.0.1', () => r({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() })); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await serve(8123)).url);

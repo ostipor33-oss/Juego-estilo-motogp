@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Six Embers</title>
+<meta name="claude:search" content="Six Embers is an original space opera game in six chapters. You fly the tugboat Tin Heron, aim a roof cannon, and fight a fleet made of giant stationery to save six young stars. Cut-paper art, six cannons, six bosses, a workshop and a logbook, in English and Spanish. A side-scrolling twin-stick shooter for keyboard, mouse, touch or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Federo&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" aria-label="Six Embers game view"></canvas>
+
+  <div id="hud" hidden>
+    <div id="plates" role="img"></div>
+    <div id="purse"><i></i><b id="sparkN">0</b></div>
+    <div id="bossbar"><span id="bossName"></span><div><i id="bossFill"></i></div></div>
+    <button id="bPause" type="button"></button>
+    <div id="toast" role="status"></div>
+    <div id="radio"><canvas id="radioFace" width="128" height="128"></canvas><p><b id="radioWho"></b><span id="radioText"></span></p></div>
+    <div id="guns"></div>
+    <button id="bFlare" type="button"><i></i><span></span></button>
+  </div>
+
+  <section id="menu"></section>
+  <section id="scene" hidden>
+    <canvas id="faceL" width="520" height="600"></canvas>
+    <div id="say"><b id="who"></b><p id="line"></p><div><button id="bSkip" type="button" class="quiet"></button><button id="bNext" type="button"></button></div></div>
+  </section>
+</main>
+<script src="js/story.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/faces.js"></script>
+<script src="js/foes.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/finale.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
