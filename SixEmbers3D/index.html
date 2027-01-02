@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Six Embers 3D</title>
+<meta name="claude:search" content="A 3D action adventure game played in the browser. One or two players run, jump, smash things, rebuild them from loose pieces, change heroes and fire big brass cannons through six chapters with six bosses. Jointed wooden and brass heroes in a realistic miniature world of planks, brass, paper and wax at dusk. An original space opera about young stars kept in lighthouses. English and Spanish; keyboard, touch or gamepad. Co-op platformer, toy-box adventure.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Federo&family=Alegreya+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body data-s="load">
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div id="party"></div>
+  <div id="bank"><span class="ic" data-i="star"></span><b id="sparks">0</b><div class="bar"><i id="fill"></i></div></div>
+  <div id="rays"></div>
+  <button id="bPause" data-i="pause" aria-label="Pause"></button>
+  <div id="boss"><b></b><div class="bar"><i></i></div></div>
+  <div id="count"></div>
+  <div class="prompt" id="pr0"><span></span><i></i></div>
+  <div class="prompt" id="pr1"><span></span><i></i></div>
+  <div class="ret" id="ret0"></div><div class="ret two" id="ret1"></div>
+  <div id="tip"></div>
+  <div id="p2"></div>
+  <div id="card"></div>
+  <div id="splat"></div>
+  <div id="pad"><button data-k="swap" data-i="swap"></button><button data-k="use" data-i="use"></button><button data-k="hit" data-i="hit"></button><button data-k="jump" data-i="jump"></button></div>
+</div>
+<div id="talk"><img id="tface" alt=""><div><b id="tname"></b><p id="ttext"></p></div><button id="skip">Skip</button></div>
+<div id="menu"><div class="loading" id="load"><h2>Six Embers</h2><p>Carving the heroes…</p><i></i></div></div>
+<script src="js/lib/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/mats.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/story.js"></script>
+<script src="js/world.js"></script>
+<script src="js/stations.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>
+{ const hot = window.claude && window.claude.hot, go = d => setTimeout(() => boot(d), 30); if (hot && hot.ready) hot.ready(go); else go(hot && hot.data); }
+</script>
+</body>
+</html>
